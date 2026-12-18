@@ -308,7 +308,7 @@ p3Router.post('/api/admin/shop/customers/:id/notes', requireAdminKey, async (req
 
 p3Router.post('/api/admin/shop/notifications/retry', requireAdminKey, async (_req,res) => {
   if (!pool) return res.status(503).json({success:false,message:'Notification queue unavailable'});
-  const due = await pool.query("SELECT id FROM shop_notification_outbox WHERE status IN ('pending','failed') AND next_attempt_at<=now() ORDER BY created_at LIMIT 25");
+  const due = await pool.query("SELECT id FROM shop_notification_outbox WHERE (status IN ('pending','failed') OR (status='processing' AND updated_at<now()-interval '10 minutes')) AND next_attempt_at<=now() ORDER BY created_at LIMIT 25");
   const results = [];
   for (const row of due.rows) results.push({id:row.id,sent:await deliverNotification(row.id)});
   res.json({success:true,processed:results.length,results});
@@ -323,7 +323,7 @@ export const notifyOrderStatusChange = async (order) => {
     `Клиент: ${order.customer_name || 'Клиент'}`,
     `Статус: ${statusLabels[order.status] || order.status}`,
   ].join('\\n');
-  const eventType = `order.status.${String(order.status).replace(/[^a-z0-9_-]/gi,'')}`;
+  const eventType = `order.status.${String(order.status).replace(/[^a-z0-9_-]/gi,'')}.${Date.now()}`;
   await pool.query(
     "INSERT INTO shop_notification_outbox(id,event_type,aggregate_id,channel,payload) VALUES($1,$2,$3,'telegram',$4::jsonb) ON CONFLICT(event_type,aggregate_id,channel) DO NOTHING",
     [id('notify'),eventType,order.id,JSON.stringify({text})]
