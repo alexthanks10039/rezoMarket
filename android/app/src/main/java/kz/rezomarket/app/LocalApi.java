@@ -17,7 +17,7 @@ final class LocalApi extends NanoHTTPD {
   LocalApi(Context context) { super("127.0.0.1", 8765); db = new Db(context); }
 
   static final class Db extends SQLiteOpenHelper {
-    Db(Context c) { super(c, "rezomarket-local.db", null, 2); }
+    Db(Context c) { super(c, "rezomarket-local-v3.db", null, 3); }
     public void onCreate(SQLiteDatabase d) {
       d.execSQL("CREATE TABLE records (type TEXT NOT NULL,id TEXT NOT NULL,json TEXT NOT NULL,created TEXT DEFAULT CURRENT_TIMESTAMP,updated TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(type,id))");
       d.execSQL("CREATE TABLE carts (session TEXT NOT NULL,product TEXT NOT NULL,qty INTEGER NOT NULL,PRIMARY KEY(session,product))");
@@ -186,7 +186,7 @@ final class LocalApi extends NanoHTTPD {
     while(c.moveToNext()){String pid=c.getString(0);int qty=c.getInt(1);JSONObject prod=record(d,"products",pid);if(prod==null)continue;int price=prod.optInt("price");JSONObject item=obj("id",pid,"productId",pid,"slug",prod.optString("slug"),"title",prod.optString("title"),"sku",prod.optString("sku"),"price",price,"quantity",qty,"lineTotal",price*qty,"product",prod);items.put(item);total+=price*qty;count+=qty;}c.close();
     return json(obj("sessionId",sid,"items",items,"totalAmount",total,"itemCount",count,"total",total));
   }
-  int countProducts(SQLiteDatabase d,String cat){Cursor c=d.rawQuery("SELECT COUNT(*) FROM records WHERE type='products'",null);int n=c.moveToFirst()?c.getInt(0):0;c.close();return n;}
+  int countProducts(SQLiteDatabase d,String cat){JSONArray a=all(d,"products");int n=0;for(int i=0;i<a.length();i++)if(cat.equals(a.optJSONObject(i).optString("categoryId")))n++;return n;}
   JSONArray byField(SQLiteDatabase d,String type,String field,String value){JSONArray src=all(d,type),out=new JSONArray();for(int i=0;i<src.length();i++){JSONObject x=src.optJSONObject(i);if(value.equals(x.optString(field)))out.put(x);}return out;}
   JSONArray ordersForPhone(SQLiteDatabase d,String phone){JSONArray src=all(d,"orders"),out=new JSONArray();for(int i=0;i<src.length();i++){JSONObject x=src.optJSONObject(i);if(phone.equals(x.optString("phone")))out.put(x);}return out;}
   String authToken(IHTTPSession s){String h=s.getHeaders().getOrDefault("authorization","");return h.startsWith("Bearer ")?h.substring(7):"";}
