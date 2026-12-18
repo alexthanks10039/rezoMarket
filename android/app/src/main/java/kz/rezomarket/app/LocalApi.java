@@ -173,7 +173,7 @@ final class LocalApi extends NanoHTTPD {
   Response admin(IHTTPSession s,String p,String m,Map<String,String> q,JSONObject b,SQLiteDatabase d)throws Exception{
     String dev=s.getHeaders().getOrDefault("x-admin-dev-mode","false");String key=s.getHeaders().getOrDefault("x-admin-key","");
     if(!p.equals("/api/admin/shop/session")&&!p.equals("/api/admin/shop/login")&&!"true".equals(dev)&&!"offline-preview-admin".equals(key))return error(401,"Включите Dev Mode для локального предпросмотра или используйте локальный ключ.");
-    if(p.equals("/api/admin/shop/session"))return json(obj("success",true,"authenticated",true,"mode","offline-preview","role","admin","user",obj("id","local-admin","email","admin@local")));
+    if(p.equals("/api/admin/shop/session"))return json(obj("success",true,"authenticated",true,"mode","offline-preview","role","admin","permissions",obj("role","admin","products","write","orders","write","settings","write"),"user",obj("id","local-admin","email","admin@local")));
     if(p.equals("/api/admin/shop/login"))return json(obj("success",true,"key","offline-preview-admin","token","offline-preview-admin"));
     if(p.equals("/api/admin/shop/products")||p.startsWith("/api/admin/shop/products/")){
       String rid=lastId(p,"products");if(p.equals("/api/admin/shop/products")&&m.equals("GET"))return json(wrap("items",all(d,"products")));
