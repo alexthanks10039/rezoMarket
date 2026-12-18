@@ -71,7 +71,8 @@ const normalizeOrderLine = ({ item, product, variant }) => {
   const stockQty = Number(variant.stockOnHand ?? 0);
   const stockLevel = variant.stockLevel || (stockQty > 0 ? 'IN_STOCK' : 'OUT_OF_STOCK');
   const inStock = stockLevel !== 'OUT_OF_STOCK' && stockQty >= quantity;
-  const price = Number(variant.price ?? item.price ?? 0);
+  // Vendure Money values are stored in minor units (default precision: 2).
+  const price = Number(variant.price ?? item.price ?? 0) / 100;
   return {
     productId: product.id,
     productSlug: product.slug,
