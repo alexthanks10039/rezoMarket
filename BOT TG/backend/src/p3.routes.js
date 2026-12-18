@@ -302,7 +302,6 @@ p3Router.get('/api/shop/account/orders', async (req,res) => {
   const items = await pool.query(
     `SELECT i.order_id,i.product_id,i.title,i.sku,i.unit_price,i.quantity,i.metadata,p.slug AS product_slug
      FROM shop_order_items i
-     JOIN shop_products p0 ON p0.id=i.product_id
      LEFT JOIN shop_products p ON p.id=i.product_id
      WHERE i.order_id=$1 ORDER BY i.id`,
     [tokenRecord.rows[0].order_id]
