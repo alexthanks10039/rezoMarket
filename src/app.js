@@ -1525,7 +1525,7 @@ const bindAdminCms = () => {
     if (!files.length) return;
     try {
       for (const file of files) {
-        if (file.size > 4 * 1024 * 1024) throw new Error(`${file.name}: максимум 4 МБ.`);
+        if (file.size > 3 * 1024 * 1024) throw new Error(`${file.name}: максимум 3 МБ.`);
         if (!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type)) throw new Error(`${file.name}: неподдерживаемый формат.`);
         if (status) status.textContent = `Загружаю ${file.name}…`;
         const dataUrl = await new Promise((resolve,reject) => {
@@ -1669,7 +1669,7 @@ const renderAdminModal = () => {
           </div>
           <div class="admin-inline"><label>Теги<input data-product-tags placeholder="Через запятую" /></label><label>Аналоги (slug)<input data-product-analogs placeholder="Через запятую" /></label></div>
           <label>Характеристики (JSON)<textarea rows="3" data-product-specs placeholder='{"Мощность":"100 Вт"}'></textarea></label>
-          <label>Загрузить изображения (JPEG, PNG, WebP, GIF · до 4 МБ на файл)<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple data-product-image-upload /></label>
+          <label>Загрузить изображения (JPEG, PNG, WebP, GIF · до 3 МБ на файл)<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple data-product-image-upload /></label>
           <label>Изображения (URL, по одному на строку)<textarea rows="3" data-product-images placeholder="/api/shop/media/… или https://…"></textarea></label>
           <div data-product-image-status aria-live="polite"></div>
           <div class="admin-inline">
