@@ -10,3 +10,6 @@ CREATE TABLE IF NOT EXISTS shop_media_assets (
   is_deleted boolean NOT NULL DEFAULT false
 );
 CREATE INDEX IF NOT EXISTS idx_shop_media_assets_created ON shop_media_assets(created_at DESC);
+
+DROP TRIGGER IF EXISTS trg_shop_media_assets_admin_history ON shop_media_assets;
+CREATE TRIGGER trg_shop_media_assets_admin_history AFTER INSERT OR UPDATE OR DELETE ON shop_media_assets FOR EACH ROW EXECUTE FUNCTION shop_log_admin_change('media_asset');
