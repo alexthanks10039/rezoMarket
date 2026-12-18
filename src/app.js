@@ -5,6 +5,7 @@ import { REZO_MARKET_PRODUCTS } from './rezo-market-products.js?v=1.5.0';
 
 const appRoot = document.querySelector('#app');
 const APP_BASE_PATH = window.location.hostname === 'alexthanks10039.github.io' ? '/rezoMarket' : '';
+const IS_LOCAL_ADMIN_PREVIEW = window.location.protocol === 'file:' || ['localhost', '127.0.0.1'].includes(window.location.hostname);
 const stripAppBasePath = (path) => APP_BASE_PATH && (path === APP_BASE_PATH || path.startsWith(APP_BASE_PATH + '/'))
   ? (path.slice(APP_BASE_PATH.length) || '/')
   : path;
@@ -2029,17 +2030,11 @@ const renderAdminModal = () => {
     <div class="admin-panel">
       <div class="admin-card admin-access-card">
         <h3>Доступ администратора</h3>
-        <p>Вход по логину и паролю. Dev Mode доступен только в development / test / preview и никогда не работает в production.</p>
+        <p>В локальном предпросмотре вход выполняется автоматически. Сервер разрешает этот режим только при отдельном включении Dev Mode в изолированной среде.</p>
         <div class="admin-dev-control">
-          <label class="admin-check admin-dev-toggle-label"><input type="checkbox" data-admin-dev-toggle /> <strong>Включить Dev Mode</strong></label>
-          <span class="admin-dev-indicator" data-admin-dev-indicator>Выключен</span>
+          <span class="admin-dev-indicator" data-admin-dev-indicator>Проверка локального режима…</span>
         </div>
-        <form class="admin-login-form" data-admin-login>
-          <label>Логин<input type="text" name="username" autocomplete="username" maxlength="120" required /></label>
-          <label>Пароль<input type="password" name="password" autocomplete="current-password" maxlength="256" required /></label>
-          <button class="button button-primary" type="submit">Войти в админку</button>
-        </form>
-        <p data-admin-status role="status" aria-live="polite">Сессия действует 8 часов и хранится только в текущей вкладке браузера.</p>
+        <p data-admin-status role="status" aria-live="polite">Проверяем доступ к локальному backend…</p>
       </div>
       <div class="admin-card">
         <h3>Импорт каталога Kaspi</h3>
@@ -2136,13 +2131,12 @@ const renderAdminModal = () => {
     </div>
   `;
 
-  const loginForm = body.querySelector('[data-admin-login]');
   const status = body.querySelector('[data-admin-status]');
-  const devToggle = body.querySelector('[data-admin-dev-toggle]');
   const devIndicator = body.querySelector('[data-admin-dev-indicator]');
-  const devEnabled = sessionStorage.getItem('rezo_market_dev_mode') === 'enabled';
-  devToggle.checked = devEnabled;
-  devIndicator.textContent = devEnabled ? 'Включён' : 'Выключен';
+  const devEnabled = IS_LOCAL_ADMIN_PREVIEW;
+  if (devEnabled) sessionStorage.setItem('rezo_market_dev_mode', 'enabled');
+  else sessionStorage.removeItem('rezo_market_dev_mode');
+  devIndicator.textContent = devEnabled ? 'Автовход включён' : 'Только локальный вход';
   const mountAdminWorkspace = async () => {
     const session = await adminRequest('/api/admin/shop/session');
     const role = session.permissions?.role || 'editor';
@@ -2156,57 +2150,15 @@ const renderAdminModal = () => {
     await adminP2.mountAdminP2(body, adminRequest);
     if (status) status.textContent = `Доступ подтверждён. Роль: ${role}.`;
   };
-  devToggle?.addEventListener('change', async () => {
-    if (!devToggle.checked) {
+  if (IS_LOCAL_ADMIN_PREVIEW) {
+    mountAdminWorkspace().catch(error => {
       sessionStorage.removeItem('rezo_market_dev_mode');
-      devIndicator.textContent = 'Выключен';
-      if (status) status.textContent = 'Dev Mode выключен. Для доступа войдите по логину и паролю.';
-      return;
-    }
-    sessionStorage.setItem('rezo_market_dev_mode', 'enabled');
-    devToggle.disabled = true;
-    try {
-      await mountAdminWorkspace();
-      devIndicator.textContent = 'Включён';
-      if (status) status.textContent = 'Dev Mode активен в разрешённой тестовой среде.';
-    } catch (error) {
-      sessionStorage.removeItem('rezo_market_dev_mode');
-      devToggle.checked = false;
-      devIndicator.textContent = 'Недоступен';
-      if (status) status.textContent = `Backend отклонил Dev Mode: ${error.message}`;
-    } finally {
-      devToggle.disabled = false;
-    }
-  });
-  loginForm?.addEventListener('submit', async event => {
-    event.preventDefault();
-    if (!loginForm.reportValidity()) return;
-    const button = loginForm.querySelector('button[type="submit"]');
-    button.disabled = true;
-    try {
-      sessionStorage.removeItem('rezo_market_dev_mode');
-      devToggle.checked = false;
-      devIndicator.textContent = 'Выключен';
-      const response = await fetch(`${api.getApiBase()}/api/admin/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          username: loginForm.elements.username.value.trim(),
-          password: loginForm.elements.password.value,
-        }),
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result.token) throw new Error(result.message || 'Не удалось войти');
-      sessionStorage.setItem('rezo_market_admin_session', result.token);
-      loginForm.elements.password.value = '';
-      await mountAdminWorkspace();
-    } catch (error) {
-      sessionStorage.removeItem('rezo_market_admin_session');
-      if (status) status.textContent = error.message || 'Не удалось войти в админ-панель.';
-    } finally {
-      button.disabled = false;
-    }
-  });
+      if (devIndicator) devIndicator.textContent = 'Недоступен';
+      if (status) status.textContent = `Автовход не выполнен: ${error.message}. Проверьте локальный backend и REZO_DEV_MODE.`;
+    });
+  } else if (status) {
+    status.textContent = 'Автоматический вход доступен только в локальном предпросмотре. Для удалённого окружения требуется отдельная защищённая авторизация.';
+  }
   body.querySelector('[data-import-file]')?.addEventListener('change', async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
