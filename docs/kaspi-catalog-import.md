@@ -121,11 +121,11 @@ API contracts:
 ## Release state — 2026-12-18
 
 - Branch: `rezo-market`.
-- Latest storefront/backend code commit: `d1c50694202778391158ccf47fe3ef14489a9bbf` (the status document was committed afterward).
+- Latest Preview code commit: `5ec11d63a38e6323d15bee13b687c36a6b4c56db` (subsequent commits update documentation only).
 - Frontend version: `1.6.0`.
-- Last READY Preview deployment: `rezo-market-get9ncoom-alexthanks10039.vercel.app`, commit `104b3873b092dfe28397f71c15f7e0f4e773b727`.
-- The READY deployment includes the P1 buyer pages, category filters, current asset version and removal of the placeholder phone. The latest category SEO refinement and final importer validation commit are newer than that deployment.
-- A new Vercel deployment was rejected with `api-deployments-free-per-day` (HTTP 402, retry after 24 hours). Production was not deployed or modified.
+- Last READY Preview deployment: `rezo-market-3873ig3iu-alexthanks10039.vercel.app`, commit `5ec11d63a38e6323d15bee13b687c36a6b4c56db`.
+- A newer READY Preview deployment now exists on commit `5ec11d63a38e6323d15bee13b687c36a6b4c56db`: `https://rezo-market-3873ig3iu-alexthanks10039.vercel.app`. It includes the latest P0/P1/P2 code changes. Runtime smoke checks confirm public catalog returns HTTP 200 with no demo products and admin import endpoints require authentication.
+- An explicit Vercel deployment API request can still be rate-limited (`api-deployments-free-per-day`, HTTP 402), although Git integration has already produced a newer READY Preview. Production was not deployed or modified.
 - Preview DB branch `br-quiet-hall-bh0wetue`: 0 real published products, 14 legacy demo products, 0 import batches, 0 source observations. Public catalog API returns an empty product list rather than exposing those demo records.
 - Unauthenticated import-history request returns HTTP 403 `Admin key required`.
 
