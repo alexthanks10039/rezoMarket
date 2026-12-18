@@ -279,6 +279,6 @@ export const notifyOrderStatusChange = async (order) => {
     "INSERT INTO shop_notification_outbox(id,event_type,aggregate_id,channel,payload) VALUES($1,$2,$3,'telegram',$4::jsonb) ON CONFLICT(event_type,aggregate_id,channel) DO NOTHING",
     [id('notify'),eventType,order.id,JSON.stringify({text})]
   );
-  const found = await pool.query('SELECT id FROM shop_notification_outbox WHERE event_type=$1 AND aggregate_id=$2 AND channel=\\'telegram\\' LIMIT 1',[eventType,order.id]);
+  const found = await pool.query('SELECT id FROM shop_notification_outbox WHERE event_type=$1 AND aggregate_id=$2 AND channel=$3 LIMIT 1',[eventType,order.id,'telegram']);
   return { sent:found.rows[0] ? await deliverNotification(found.rows[0].id) : false };
 };
