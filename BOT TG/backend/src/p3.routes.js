@@ -209,7 +209,7 @@ p3Router.post('/api/shop/selection-request', async (req,res) => {
     partSize?`Размер: ${partSize}`:'',
     message?`Запрос: ${message}`:'',
     comment?`Комментарий: ${comment}`:'',
-  ].filter(Boolean).join('\\n');
+  ].filter(Boolean).join('\n');
   const client=await pool.connect();
   try {
     await client.query('BEGIN');
@@ -305,6 +305,15 @@ p3Router.post('/api/admin/shop/customers/:id/notes', requireAdminKey, async (req
   res.status(201).json({success:true,note:result.rows[0]});
 });
 
+p3Router.get('/api/admin/shop/notifications', requireAdminKey, async (_req,res) => {
+  if (!pool) return res.status(503).json({success:false,message:'Notification queue unavailable'});
+  const [counts, recent] = await Promise.all([
+    pool.query("SELECT status,count(*)::int AS total FROM shop_notification_outbox GROUP BY status"),
+    pool.query("SELECT id,event_type,aggregate_id,status,attempts,next_attempt_at,last_error,created_at,sent_at FROM shop_notification_outbox ORDER BY created_at DESC LIMIT 50")
+  ]);
+  res.json({success:true,counts:counts.rows,items:recent.rows});
+});
+
 p3Router.post('/api/admin/shop/notifications/retry', requireAdminKey, async (_req,res) => {
   if (!pool) return res.status(503).json({success:false,message:'Notification queue unavailable'});
   const due = await pool.query("SELECT id FROM shop_notification_outbox WHERE (status IN ('pending','failed') OR (status='processing' AND updated_at<now()-interval '10 minutes')) AND next_attempt_at<=now() ORDER BY created_at LIMIT 25");
@@ -321,8 +330,9 @@ export const notifyOrderStatusChange = async (order) => {
     `Заказ: ${order.id}`,
     `Клиент: ${order.customer_name || 'Клиент'}`,
     `Статус: ${statusLabels[order.status] || order.status}`,
-  ].join('\\n');
-  const eventType = `order.status.${String(order.status).replace(/[^a-z0-9_-]/gi,'')}.${Date.now()}`;
+  ].join('\n');
+  const eventVersion = order.updated_at ? new Date(order.updated_at).getTime() : Date.now();
+  const eventType = `order.status.${String(order.status).replace(/[^a-z0-9_-]/gi,'')}.${eventVersion}`;
   await pool.query(
     "INSERT INTO shop_notification_outbox(id,event_type,aggregate_id,channel,payload) VALUES($1,$2,$3,'telegram',$4::jsonb) ON CONFLICT(event_type,aggregate_id,channel) DO NOTHING",
     [id('notify'),eventType,order.id,JSON.stringify({text})]
