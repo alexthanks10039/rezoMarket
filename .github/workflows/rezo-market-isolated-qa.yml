@@ -3,10 +3,10 @@ name: REZO MARKET isolated QA
 on:
   push:
     branches:
-      - qa/p2-p3-virtual-journey
+      - main
   pull_request:
     branches:
-      - rezo-market
+      - main
 
 permissions:
   contents: read
