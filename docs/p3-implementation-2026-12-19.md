@@ -115,3 +115,14 @@ A focused source audit found and fixed several gaps in the initial Telegram impl
 - No always-on notification worker/cron has been provisioned. The authenticated retry endpoint remains the manual recovery mechanism; scheduling requires a supported runtime and configured secret.
 - Manager Telegram routing is not provisioned; current delivery target is the owner chat. Customer Telegram notifications are intentionally absent until Telegram identity linking and consent are implemented.
 - P3.5 abandoned-cart/repeat-sales automation remains unimplemented.
+
+
+## P3.5 continuation — scheduled outbox recovery
+
+- Added an authenticated internal route `GET /api/internal/cron/shop-notifications`.
+- It checks `Authorization: Bearer <CRON_SECRET>` using a constant-time comparison and refuses to run when the secret is missing.
+- The route reclaims stale processing records and retries up to 25 due Telegram outbox entries per run, reporting sent/failed counts without exposing message payloads.
+- Added a Vercel Cron entry at `0 9 * * *` (daily, Hobby-compatible cadence). New order notifications are still attempted immediately during checkout; the scheduled task is recovery for failed/pending delivery, not the primary notification path.
+- Before deployment, configure a strong `CRON_SECRET` in the Preview environment. Vercel Cron sends it as a Bearer token when configured. Do not reuse Telegram/admin secrets.
+- Abandoned-cart marketing and repeat-purchase campaigns are not enabled. The current cart schema has no verified customer contact/marketing-consent record, so sending reminders from anonymous session IDs would be unsafe and ineffective. Next implementation step is an explicit checkout opt-in + recovery-contact record, then a consent-aware campaign scheduler.
+- No deployment or environment variable change was made in this pass.
