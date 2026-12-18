@@ -250,6 +250,14 @@ p3Router.get('/api/admin/shop/customers/:id', requireAdminKey, async (req,res) =
   res.json({success:true,customer:customer.rows[0],orders:orders.rows,notes:notes.rows});
 });
 
+p3Router.patch('/api/admin/shop/customers/:id/manager', requireAdminKey, async (req,res) => {
+  if (!pool) return res.status(503).json({success:false,message:'CRM database unavailable'});
+  const managerId = clean(req.body?.managerId,160) || null;
+  const result = await pool.query('UPDATE shop_customers SET manager_id=$1,updated_at=now() WHERE id=$2 RETURNING *',[managerId,req.params.id]);
+  if (!result.rowCount) return res.status(404).json({success:false,message:'Customer not found'});
+  res.json({success:true,customer:result.rows[0]});
+});
+
 p3Router.post('/api/admin/shop/customers/:id/notes', requireAdminKey, async (req,res) => {
   if (!pool) return res.status(503).json({success:false,message:'CRM database unavailable'});
   const body = clean(req.body?.body,3000);
