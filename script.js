@@ -1,4 +1,4 @@
-import { initApp } from './src/app.js?v=20260625';
+import { initApp } from './src/app.js?v=20261218-rezo';
 
 initApp().catch((error) => {
   console.error('[app.init_error]', error);
