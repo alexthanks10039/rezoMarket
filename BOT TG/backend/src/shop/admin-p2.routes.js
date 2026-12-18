@@ -172,6 +172,22 @@ adminP2Router.patch('/api/admin/shop/selection-requests/:id', async (req, res) =
   } catch (error) { return fail(res,error,'Selection request update failed'); }
 });
 
+adminP2Router.get('/api/admin/shop/history', async (req, res) => {
+  if (!pool) return res.status(503).json({ success:false,message:'Database unavailable' });
+  try {
+    const limit=Math.min(200,Math.max(1,Number(req.query.limit)||100));
+    const entityType=clean(req.query.entity_type,80)||null;
+    const result=await pool.query(
+      `SELECT id,entity_type,entity_id,action,actor,before_data,after_data,created_at
+       FROM shop_admin_change_log
+       WHERE ($1::text IS NULL OR entity_type=$1)
+       ORDER BY created_at DESC,id DESC LIMIT $2`,
+      [entityType,limit]
+    );
+    return res.json({success:true,items:result.rows});
+  } catch(error){return fail(res,error,'Change history unavailable');}
+});
+
 adminP2Router.get('/api/admin/shop/analytics', async (_req, res) => {
   if (!pool) return res.status(503).json({ success:false,message:'Database unavailable' });
   try {
