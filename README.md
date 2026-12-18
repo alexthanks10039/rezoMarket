@@ -1,7 +1,7 @@
 # REZO MARKET
 
 **Основная ветка: `main`**  
-**Текущий HEAD на момент обновления: `fb83b13310785596457563812c21c80407395903`.**
+**Последний подтверждённый HEAD main: `746a3b66b6229d68ab0e2f57bd9738186a02b18e`.**
 
 REZO MARKET — headless commerce-платформа с собственным storefront, каталогом, поиском, корзиной, заказами, CRM, Telegram-интеграцией и AI/RAG-контуром.
 
@@ -42,6 +42,11 @@ REZO MARKET — headless commerce-платформа с собственным s
 - Preview статический и демонстрационный: backend API, авторизация, заявки, заказы, Telegram и платежи не подключены.
 - Актуальный статус публикации проверять в [Actions](https://github.com/alexthanks10039/rezoMarket/actions/workflows/rezo-market-preview.yml). Сам URL не считается подтверждением успешного деплоя.
 
+## P5 — комплексный QA
+
+- Требования P5, включая тестирование каждой функции на нескольких параметрах и повторах, полный CJM и построчный аудит исходников: [docs/p5-quality-assurance-plan.md](docs/p5-quality-assurance-plan.md).
+- P5 запланирован и не считается пройденным до выполнения всех критериев приёмки.
+
 ## Статус проверки
 
 - Последний известный isolated QA: syntax/compose проходил, полный commerce E2E завершился ошибкой выбора каталожного провайдера (`neon` вместо ожидаемого `opensearch`). Ошибки последующих проверок могли быть каскадными.
@@ -71,6 +76,7 @@ RAG API: `http://127.0.0.1:8010/health`
 - [Branching & Release](docs/branching-and-release.md)
 - [P2–P3 virtual journey QA](docs/p2-p3-virtual-journey-qa-2026-12-19.md)
 - [P3 implementation](docs/p3-implementation-2026-12-19.md)
+- [P5 quality assurance plan](docs/p5-quality-assurance-plan.md)
 - [Current architecture](docs/architecture-current.md)
 - [Deployment](docs/deployment.md)
 - [Vendure/Svet architecture](docs/vendure-svet-architecture.md)
