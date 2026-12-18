@@ -705,12 +705,15 @@ p3Router.get('/api/internal/cron/shop-automation', async (req,res) => {
   const client=await pool.connect();
   try {
     await client.query('BEGIN');
+    const abandonedHours = process.env.INTEGRATION_ENVIRONMENT === 'isolated'
+      ? Math.max(0, Number(process.env.SHOP_CART_ABANDONED_HOURS) || 24)
+      : 24;
     const abandoned=await client.query(
       `WITH eligible AS (
          SELECT c.session_id,c.customer_id,c.updated_at
          FROM shop_carts c
          WHERE c.recovery_state='eligible' AND c.customer_id IS NOT NULL
-           AND c.updated_at<now()-interval '24 hours'
+           AND c.updated_at<now()-($1::text || ' hours')::interval
            AND EXISTS(SELECT 1 FROM shop_cart_items i WHERE i.session_id=c.session_id)
          ORDER BY c.updated_at FOR UPDATE SKIP LOCKED LIMIT 100
        ), inserted AS (
@@ -722,7 +725,7 @@ p3Router.get('/api/internal/cron/shop-automation', async (req,res) => {
        )
        UPDATE shop_carts c SET recovery_state='task_created',recovery_task_created_at=now(),updated_at=now()
        FROM eligible e WHERE c.session_id=e.session_id
-       RETURNING c.session_id`
+       RETURNING c.session_id`,[abandonedHours]
     );
     const repeat=await client.query(
       `INSERT INTO shop_manager_tasks(id,customer_id,order_id,task_type,title,description,due_at,dedupe_key)
