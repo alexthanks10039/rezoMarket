@@ -1002,6 +1002,7 @@ const renderAccount = async () => {
   }
   try {
     const response = await api.fetchAccountOrders(token);
+    const profile = await api.fetchAccountProfile(token);
     const rows = (response.orders || []).map(order => `
       <article class="glass-card" style="padding:20px;margin:12px 0">
         <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><strong>Заказ №${escapeHtml(order.id)}</strong><span>${escapeHtml(order.status)}</span></div>
@@ -1009,7 +1010,33 @@ const renderAccount = async () => {
         <ul>${order.items.map(item => `<li>${escapeHtml(item.title)} × ${item.quantity}</li>`).join('')}</ul>
         <button class="button button-secondary" type="button" data-reorder="${escapeHtml(order.id)}">Повторить заказ</button>
       </article>`).join('');
-    target.innerHTML = `<p>Здравствуйте, ${escapeHtml(response.customer?.name || '')}.</p>${rows || '<p>Заказов пока нет.</p>'}<button class="button button-ghost" type="button" data-account-logout>Выйти из кабинета на этом устройстве</button>`;
+    const addresses = (profile.addresses || []).map(address => `
+      <article class="glass-card" style="padding:12px;margin:8px 0">
+        <strong>${escapeHtml(address.label)} ${address.is_default ? '· Основной' : ''}</strong>
+        <p>${escapeHtml(address.recipient_name)} · ${escapeHtml(address.phone)}<br>${escapeHtml(address.city)}, ${escapeHtml(address.address)}</p>
+        <button class="button button-ghost" type="button" data-address-remove="${escapeHtml(address.id)}">Удалить адрес</button>
+      </article>`).join('');
+    const favorites = (profile.favorites || []).map(item => `
+      <article class="glass-card" style="padding:12px;margin:8px 0">
+        <strong>${escapeHtml(item.title)}</strong><p>${escapeHtml(item.sku || item.slug || '')}</p>
+        <button class="button button-ghost" type="button" data-favorite-remove="${escapeHtml(item.id)}">Убрать из избранного</button>
+      </article>`).join('');
+    target.innerHTML = `
+      <p>Здравствуйте, ${escapeHtml(response.customer?.name || '')}.</p>
+      <h2>Заказы</h2>${rows || '<p>Заказов пока нет.</p>'}
+      <h2>Адреса доставки</h2>${addresses || '<p>Сохранённых адресов пока нет.</p>'}
+      <form data-address-form class="page-panel" style="padding:16px;margin:12px 0">
+        <h3>Добавить адрес</h3>
+        <input name="label" placeholder="Название, например Дом" maxlength="80" />
+        <input name="recipientName" placeholder="Получатель" required maxlength="160" />
+        <input name="phone" type="tel" placeholder="Телефон" required maxlength="40" />
+        <input name="city" placeholder="Город" required maxlength="120" />
+        <input name="address" placeholder="Улица, дом, квартира" required maxlength="500" />
+        <label><input name="isDefault" type="checkbox" /> Сделать основным</label>
+        <button class="button button-secondary" type="submit">Сохранить адрес</button>
+      </form>
+      <h2>Избранное</h2>${favorites || '<p>Избранных товаров пока нет.</p>'}
+      <button class="button button-ghost" type="button" data-account-logout>Выйти из кабинета на этом устройстве</button>`;
     target.querySelectorAll('[data-reorder]').forEach(button=>button.addEventListener('click',async()=>{
       const order=(response.orders||[]).find(item=>item.id===button.dataset.reorder);
       if(!order)return;
