@@ -160,7 +160,7 @@ export const quoteCheckout = async (items=[]) => {
     const product=r.rows[0], quantity=Math.max(1,Math.floor(Number(item.quantity)||1));
     if(!product || product.price==null) { unavailable.push({productId:key,title:item.title,reason:'not_found_or_unpriced'}); continue; }
     const stockQty=product.stock_quantity == null ? null : Number(product.stock_quantity), inStock=stockQty == null ? null : stockQty>=quantity;
-    const line={productId:product.id,productSlug:product.slug,sku:product.sku,title:product.title,requestedQuantity:quantity,quantity,unitPrice:Number(product.price),lineTotal:Number(product.price)*quantity,currencyCode:product.currency||'KZT',stockQty,inStock,stockLevel:inStock?'IN_STOCK':'OUT_OF_STOCK'};
+    const line={productId:product.id,productSlug:product.slug,sku:product.sku,title:product.title,requestedQuantity:quantity,quantity,unitPrice:Number(product.price),lineTotal:Number(product.price)*quantity,currencyCode:product.currency||'KZT',stockQty,inStock,stockLevel:inStock===null?'UNKNOWN':inStock?'IN_STOCK':'OUT_OF_STOCK'};
     lines.push(line);
     if(inStock===false) unavailable.push({...line,reason:'insufficient_stock'});
   }
