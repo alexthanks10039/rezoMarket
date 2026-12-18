@@ -1517,6 +1517,32 @@ const loadAdminCatalog = async () => {
 
 const bindAdminCms = () => {
   const productForm = document.querySelector('[data-admin-product-form]');
+  const imageUpload = productForm?.querySelector('[data-product-image-upload]');
+  imageUpload?.addEventListener('change', async event => {
+    const files = [...(event.target.files || [])];
+    const status = productForm.querySelector('[data-product-image-status]');
+    const textarea = productForm.querySelector('[data-product-images]');
+    if (!files.length) return;
+    try {
+      for (const file of files) {
+        if (file.size > 4 * 1024 * 1024) throw new Error(`${file.name}: максимум 4 МБ.`);
+        if (!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type)) throw new Error(`${file.name}: неподдерживаемый формат.`);
+        if (status) status.textContent = `Загружаю ${file.name}…`;
+        const dataUrl = await new Promise((resolve,reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error('Не удалось прочитать файл.'));
+          reader.readAsDataURL(file);
+        });
+        const result = await adminRequest('/api/admin/shop/media',{method:'POST',body:JSON.stringify({filename:file.name,mimeType:file.type,dataBase64:dataUrl})});
+        const current = textarea.value.split('\\n').map(value=>value.trim()).filter(Boolean);
+        current.push(result.asset.url);
+        textarea.value = current.join('\\n');
+      }
+      if (status) status.textContent = 'Изображения загружены и добавлены в карточку. Не забудьте сохранить товар.';
+    } catch(error) { if(status) status.textContent = error.message; }
+    finally { event.target.value = ''; }
+  });
   productForm?.addEventListener('submit', async event => {
     event.preventDefault();
     const value = selector => productForm.querySelector(selector)?.value ?? '';
@@ -1548,7 +1574,7 @@ const bindAdminCms = () => {
     try {
       payload.specs = JSON.parse(value('[data-product-specs]') || '{}');
       if (!payload.specs || typeof payload.specs !== 'object' || Array.isArray(payload.specs)) throw new Error('Характеристики должны быть JSON-объектом.');
-      if (payload.images.some(image => !/^https:\/\//i.test(image))) throw new Error('Изображения должны быть указаны по HTTPS.');
+      if (payload.images.some(image => !(/^https:\/\//i.test(image) || /^\/api\/shop\/media\/[a-f0-9-]+$/i.test(image)))) throw new Error('Изображения должны быть HTTPS-ссылками или загруженными медиа REZO MARKET.');
       const id = value('[data-product-id]');
       await adminRequest(id ? `/api/admin/shop/products/${encodeURIComponent(id)}` : '/api/admin/shop/products', {
         method:id ? 'PATCH' : 'POST', body:JSON.stringify(payload),
@@ -1643,7 +1669,9 @@ const renderAdminModal = () => {
           </div>
           <div class="admin-inline"><label>Теги<input data-product-tags placeholder="Через запятую" /></label><label>Аналоги (slug)<input data-product-analogs placeholder="Через запятую" /></label></div>
           <label>Характеристики (JSON)<textarea rows="3" data-product-specs placeholder='{"Мощность":"100 Вт"}'></textarea></label>
-          <label>Изображения (HTTPS URL, по одному на строку)<textarea rows="3" data-product-images></textarea></label>
+          <label>Загрузить изображения (JPEG, PNG, WebP, GIF · до 4 МБ на файл)<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple data-product-image-upload /></label>
+          <label>Изображения (URL, по одному на строку)<textarea rows="3" data-product-images placeholder="/api/shop/media/… или https://…"></textarea></label>
+          <div data-product-image-status aria-live="polite"></div>
           <div class="admin-inline">
             <label>Публикация<select data-product-status><option value="draft">Черновик</option><option value="published">Опубликован</option></select></label>
             <label class="admin-check"><input type="checkbox" data-product-active checked /> Активен</label>
