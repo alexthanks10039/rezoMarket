@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { test } from 'node:test';
 
 const backendUrl = (process.env.INTEGRATION_BACKEND_URL || 'http://127.0.0.1:3000').replace(/\\/$/, '');
@@ -42,6 +43,8 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
   let selectedProduct;
   let quote;
   let createdOrder;
+  let idempotencyKey;
+  let customerAccessToken;
 
   await t.test('catalog returns indexed products', async () => {
     const { body } = await request('/api/shop/products?limit=5');
@@ -82,10 +85,14 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
 
   await t.test('order creation stores Vendure id, code and state', async () => {
     const marker = Date.now();
+    idempotencyKey = `integration-checkout:${marker}`;
+    customerAccessToken = randomBytes(32).toString('hex');
     const { body } = await request('/api/shop/orders', {
       method: 'POST',
+      headers: { 'idempotency-key': idempotencyKey },
       body: JSON.stringify({
         sessionId: `integration_${marker}`,
+        customerAccessToken,
         customerName: 'Commerce Integration Test',
         phone: `7700${String(marker).slice(-7)}`,
         city: 'Almaty',
@@ -107,6 +114,25 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
     assert.equal(body.order.vendureCurrencyCode, 'KZT');
     assert.equal(body.vendure.ok, true);
     createdOrder = body.order;
+  });
+
+  await t.test('checkout idempotency returns the same order and per-order token', async () => {
+    const { body } = await request('/api/shop/orders', {
+      method: 'POST',
+      headers: { 'idempotency-key': idempotencyKey },
+      body: JSON.stringify({
+        sessionId: 'integration-idempotency-retry',
+        customerAccessToken,
+        customerName: 'Commerce Integration Test',
+        phone: '77000000000',
+        items: [{ productId: selectedProduct.slug, quantity: 1 }],
+      }),
+    });
+
+    assert.equal(body.success, true);
+    assert.equal(body.duplicate, true);
+    assert.equal(body.order.id, createdOrder.id);
+    assert.equal(body.customerAccessToken, customerAccessToken);
   });
 
   await t.test('local order remains linked to the same Vendure order', async () => {
