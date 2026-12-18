@@ -1,4 +1,5 @@
 import * as api from './api.js?v=1.5.0';
+import * as adminP2 from './admin-p2.js';
 import * as cartStore from './cart-store.js?v=1.5.0';
 import { REZO_MARKET_PRODUCTS } from './rezo-market-products.js?v=1.5.0';
 
@@ -1650,6 +1651,7 @@ const renderAdminModal = () => {
       const connected = await loadImportHistory();
       await loadAdminCatalog();
       bindAdminCms();
+      if (connected) await adminP2.mountAdminP2(body, adminRequest);
       if (status) status.textContent = connected ? 'Доступ подтверждён. CMS подключена.' : 'Ключ не принят. Проверьте значение ADMIN_KEY.';
     } catch (error) {
       if (status) status.textContent = error.message;
