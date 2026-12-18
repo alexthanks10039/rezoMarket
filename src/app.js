@@ -561,7 +561,12 @@ const renderCategory = async ({ params }) => {
     }
     setAppContent(section);
   } catch (error) {
-    setAppContent(renderEmptyState('Категория не найдена', 'Попробуйте вернуться в каталог.', 'В каталог', '/catalog'));
+    const category = DEMO_CATEGORIES.find(item => item.slug === slug);
+    const products = DEMO_PRODUCTS.filter(product => product.category?.slug === slug);
+    if (!category) { setAppContent(renderEmptyState('Категория не найдена', 'Попробуйте вернуться в каталог.', 'В каталог', '/catalog')); return; }
+    const section = document.createElement('section'); section.className = 'section';
+    section.innerHTML = '<div class="section-heading"><span class="kicker">Демо-категория</span><h1>' + escapeHtml(category.title) + '</h1><p>' + escapeHtml(category.description) + '</p></div><div class="grid grid-4" data-demo-category-grid></div>';
+    const grid = section.querySelector('[data-demo-category-grid]'); products.forEach(product => grid.appendChild(renderProductCard(product))); setAppContent(section);
   }
 };
 
@@ -641,7 +646,11 @@ const renderProduct = async ({ params }) => {
 
     setAppContent(section);
   } catch (error) {
-    setAppContent(renderEmptyState('Товар не найден', 'Проверьте ссылку или вернитесь в каталог.', 'В каталог', '/catalog'));
+    const product = DEMO_PRODUCTS.find(item => item.slug === slug);
+    if (!product) { setAppContent(renderEmptyState('Товар не найден', 'Проверьте ссылку или вернитесь в каталог.', 'В каталог', '/catalog')); return; }
+    const section = document.createElement('section'); section.className = 'section product-page';
+    section.innerHTML = '<div class="product-header"><div class="product-image demo-product-art"><span>' + escapeHtml(product.categoryTitle) + '</span><strong>' + escapeHtml(product.art || 'DEMO') + '</strong></div><div class="product-details"><span class="badge badge-warning">Демонстрационный товар</span><h1>' + escapeHtml(product.title) + '</h1><p class="product-subtitle">' + escapeHtml(product.subtitle || product.sku) + '</p><div class="product-price-large"><strong>' + formatPrice(product.price) + '</strong></div>' + renderMarketplaceActions(product) + '<p class="demo-order-note">Демонстрационная карточка. Цена и описание приведены для примера и не являются подтверждённым предложением.</p><a class="button button-primary" data-link href="/catalog">Вернуться в каталог</a></div></div><div class="product-info-grid"><article class="product-info-card"><h3>Описание</h3><p>' + escapeHtml(product.description || '') + '</p></article><article class="product-info-card"><h3>Характеристики</h3><ul class="spec-list"><li><strong>Артикул:</strong> ' + escapeHtml(product.sku || 'Демо') + '</li><li><strong>Категория:</strong> ' + escapeHtml(product.categoryTitle || '') + '</li></ul></article></div>';
+    setAppContent(section);
   }
 };
 
