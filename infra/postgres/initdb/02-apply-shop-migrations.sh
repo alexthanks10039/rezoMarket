@@ -10,6 +10,7 @@ fi
 
 : "${POSTGRES_USER:=postgres}"
 : "${SVET_DB_NAME:=svet_ai_db}"
+: "${SVET_DB_USER:=svet}"
 
 if [[ ! -d /migrations ]]; then
   echo "Migration directory /migrations is not mounted." >&2
