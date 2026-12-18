@@ -149,6 +149,7 @@ export const saveAnalyticsEvent = async (event) => {
 
 export const quoteCheckout = async (items=[]) => {
   if (!pool) return null;
+  if (!Array.isArray(items) || !items.length) return {ok:false,source:'neon',lines:[],unavailable:[],totalQuantity:0,subTotalWithTax:0,shippingWithTax:0,totalWithTax:0,currencyCode:'KZT',message:'Cart is empty'};
   const lines=[], unavailable=[];
   for (const item of Array.isArray(items)?items:[]) {
     const key=item.productId||item.slug||item.sku;
