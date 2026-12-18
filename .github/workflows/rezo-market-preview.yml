@@ -70,7 +70,7 @@ jobs:
           PY
 
       - name: Upload static preview
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v4
         with:
           path: preview-dist
 
