@@ -196,6 +196,16 @@ export const quoteVendureCheckout = async ({ items = [] } = {}) => {
     }
   }
 
+  const currencies = [...new Set(lines.map((line) => line.currencyCode))];
+  const invalidPrice = lines.some((line) => !Number.isFinite(line.unitPrice) || line.unitPrice < 0);
+  const currencyMismatch = currencies.length > 1;
+  if (currencyMismatch) {
+    unavailable.push({ reason: 'mixed_currency', currencies });
+  }
+  if (invalidPrice) {
+    unavailable.push({ reason: 'invalid_price' });
+  }
+
   const subTotalWithTax = lines.reduce((sum, line) => sum + line.lineTotal, 0);
   return {
     ok: unavailable.length === 0 && lines.length === normalizedItems.length,
