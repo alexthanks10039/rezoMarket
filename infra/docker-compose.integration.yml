@@ -100,6 +100,8 @@ services:
       OWNER_ID: ""
       TELEGRAM_MANAGER_CHAT_ID: ""
       TELEGRAM_DRY_RUN: "true"
+      SMS_DRY_RUN: "true"
+      OTP_SECRET: ${OTP_SECRET:?Set OTP_SECRET in infra/.env.integration}
       INTEGRATION_ENVIRONMENT: isolated
       INTEGRATION_DATABASE_ISOLATED: "true"
       INTEGRATION_ALLOW_SIDE_EFFECTS: "true"
