@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { pool } from './shop/db.js';
+import { notifyOrderStatusChange } from './p3.routes.js';
 import {
   answerCallbackQuery,
   editMessage,
@@ -284,6 +285,7 @@ const handleShopOrderCallback = async ({ data, chatId, messageId }) => {
       return;
     }
     order = updated.rows[0];
+    await notifyOrderStatusChange(order).catch(error => console.error('[telegram.order_status_notification]',error));
   }
   const items = await pool.query('SELECT title,sku,unit_price,quantity FROM shop_order_items WHERE order_id=$1 ORDER BY id',[orderId]);
   const text = [
