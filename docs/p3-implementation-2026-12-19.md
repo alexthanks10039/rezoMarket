@@ -126,3 +126,17 @@ A focused source audit found and fixed several gaps in the initial Telegram impl
 - Before deployment, configure a strong `CRON_SECRET` in the Preview environment. Vercel Cron sends it as a Bearer token when configured. Do not reuse Telegram/admin secrets.
 - Abandoned-cart marketing and repeat-purchase campaigns are not enabled. The current cart schema has no verified customer contact/marketing-consent record, so sending reminders from anonymous session IDs would be unsafe and ineffective. Next implementation step is an explicit checkout opt-in + recovery-contact record, then a consent-aware campaign scheduler.
 - No deployment or environment variable change was made in this pass.
+
+
+## P3 continuation — QA safety and legacy cleanup (2026-12-19)
+
+- The existing commerce integration test performs side effects: it creates a real local/Vendure order, triggers an owner Telegram notification through checkout, and runs a Vendure-to-OpenSearch product sync. It is not a dry-run test.
+- Added a fail-closed guard to `test/integration/commerce-flow.test.js`. Before any HTTP request, the suite now requires all of:
+  - `INTEGRATION_ENVIRONMENT=isolated`
+  - `INTEGRATION_DATABASE_ISOLATED=true`
+  - `INTEGRATION_ALLOW_SIDE_EFFECTS=true`
+  - an explicit `INTEGRATION_ADMIN_KEY` or `ADMIN_KEY`
+- Removed the implicit `change_me_admin_key` fallback from the integration test. This prevents an accidental request from silently using a known placeholder credential.
+- Replaced the generated synthetic Vendure customer email domain `@mir-salnikov.local` with `@rezo-market.local`. No customer email is sent to this reserved local domain.
+- These are source-only changes on `qa/p2-p3-virtual-journey`. The test suite itself was not run against any backend; no order, Telegram message, catalog sync, migration, or deployment was performed.
+- The Cron entry exists in `vercel.json`; the earlier statement that no Cron was provisioned is superseded. Runtime scheduling and the configured Preview `CRON_SECRET` still require deployment verification.
