@@ -1,4 +1,4 @@
-import { initApp } from './src/app.js?v=1.2.2';
+import { initApp } from './src/app.js?v=1.3.0';
 
 initApp().catch((error) => {
   console.error('[app.init_error]', error);
