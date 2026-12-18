@@ -5,7 +5,7 @@ services:
   postgres:
     container_name: rezomarket-integration-postgres
     restart: "no"
-    ports:
+    ports: !override
       - "127.0.0.1:15433:5432"
     environment:
       POSTGRES_USER: ${INTEGRATION_POSTGRES_USER:-postgres}
@@ -25,7 +25,7 @@ services:
   redis:
     container_name: rezomarket-integration-redis
     restart: "no"
-    ports:
+    ports: !override
       - "127.0.0.1:16380:6379"
     volumes:
       - integration_redis_data:/data
@@ -33,7 +33,7 @@ services:
   opensearch:
     container_name: rezomarket-integration-opensearch
     restart: "no"
-    ports:
+    ports: !override
       - "127.0.0.1:19201:9200"
       - "127.0.0.1:19601:9600"
     volumes:
@@ -42,7 +42,7 @@ services:
   vendure-server:
     container_name: rezomarket-integration-vendure
     restart: "no"
-    ports:
+    ports: !override
       - "127.0.0.1:13002:3002"
     environment:
       NODE_ENV: test
@@ -89,7 +89,7 @@ services:
       dockerfile: Dockerfile.integration
     container_name: rezomarket-integration-backend
     restart: "no"
-    ports:
+    ports: !override
       - "127.0.0.1:13000:3000"
     environment:
       NODE_ENV: test
