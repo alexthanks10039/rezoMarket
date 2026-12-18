@@ -282,7 +282,7 @@ const renderHero = () => {
         </div>
         <div class="hero-stat hero-stat-cta">
           <strong>В каталог</strong>
-          <p>Переходите в каталог и выбирайте нужные запчасти за несколько кликов.</p>
+          <p>Переходите в каталог и выбирайте нужные товары за несколько кликов.</p>
           <a class="button button-primary" data-link href="${getRouteHref('/catalog')}">В каталог</a>
         </div>
       </div>
@@ -401,7 +401,7 @@ const renderTrustSection = () => {
       <div class="trust-card"><strong>Про подбор</strong><span>По названию, размеру, модели</span></div>
       <div class="trust-card trust-card-cta">
         <strong>Больше деталей</strong>
-        <p>Переходите в каталог и выбирайте подходящие запчасти.</p>
+        <p>Переходите в каталог и выбирайте подходящие товары.</p>
         <a class="button button-primary button-sm" data-link href="${getRouteHref('/catalog')}">В каталог</a>
       </div>
       <div class="trust-card"><strong>Связь</strong><span>WhatsApp / Telegram</span></div>
@@ -411,7 +411,7 @@ const renderTrustSection = () => {
 };
 
 const renderHome = async () => {
-  setPageTitle('REZO MARKET — каталог запчастей и уплотнений');
+  setPageTitle('REZO MARKET — каталог товаров');
   addAnalytics({ eventType: 'shop_home_view', source: 'frontend' });
   const page = document.createElement('div');
   page.innerHTML = `<section class="hero-section rezo-hero"><div class="hero-copy glass-card"><p class="eyebrow">REZO MARKET · АЛМАТЫ</p><h1>Покупайте нужное. Просто и удобно.</h1><p class="hero-text">Каталог товаров с удобным поиском и понятной навигацией. Изучайте ассортимент и выбирайте подходящие позиции.</p><form class="search-row" data-home-search><input name="q" type="search" placeholder="Например: название товара, бренд или категория" autocomplete="off"><button class="button button-primary" type="submit">Найти товар</button></form><div class="hero-actions"><a class="button button-secondary" data-link href="${getRouteHref('/catalog')}">Перейти в каталог</a><a class="button button-ghost" data-link href="${getRouteHref('/selection')}">Помогите подобрать</a></div><div class="hero-proof"><span>По категориям</span><span>По названию</span><span>По характеристикам</span></div></div><div class="hero-orbit glass-card"><div class="orbit-glow"></div><div class="orbit-label">PARTS<br><strong>FINDER</strong></div><div class="orbit-chip orbit-chip-one">SEALS</div><div class="orbit-chip orbit-chip-two">BEARINGS</div><div class="orbit-chip orbit-chip-three">BELTS</div><div class="orbit-caption">Удобный поиск по каталогу</div></div></section>`;
@@ -455,7 +455,7 @@ const renderCatalog = async () => {
     page: Math.max(1, Number(params.page) || 1),
     limit: 24,
   };
-  setPageTitle('Каталог запчастей — REZO MARKET');
+  setPageTitle('Каталог товаров — REZO MARKET');
   addAnalytics({ eventType: 'catalog_view', source: 'frontend' });
   const page = document.createElement('div');
   page.appendChild(renderLoading('Загружаем каталог деталей...'));
@@ -469,7 +469,7 @@ const renderCatalog = async () => {
     const totalPages = Math.max(1, Math.ceil(total / filters.limit));
     const section = document.createElement('section');
     section.className = 'section catalog-page';
-    section.innerHTML = `<div class="catalog-breadcrumb"><a data-link href="${getRouteHref('/')}">Главная</a><span>/</span><span>Каталог</span></div><div class="section-heading"><span class="kicker">Каталог деталей</span><h1>Запчасти и комплектующие</h1><p>Выберите категорию или отфильтруйте товары по бренду, размеру, материалу и наличию.</p></div><div class="catalog-layout"><aside class="catalog-sidebar"><div class="catalog-side-block"><h3>Категории</h3><a class="catalog-side-link ${!params.category ? 'active' : ''}" data-link href="${getRouteHref('/catalog')}">Все категории</a>${state.categories.map(category => `<a class="catalog-side-link ${params.category === category.slug ? 'active' : ''}" data-link href="${getRouteHref('/catalog/' + category.slug)}">${escapeHtml(category.title)}<small>${Number(category.productsCount || 0)}</small></a>`).join('')}</div><div class="catalog-side-block"><h3>Нужна помощь?</h3><p>Не знаете точный артикул? Отправьте нам параметры старой детали.</p><a class="button button-secondary button-sm" data-link href="${getRouteHref('/selection')}">Помощь с выбором</a></div></aside><div class="catalog-main"><form class="catalog-filter-panel glass-card" data-catalog-filters><div class="catalog-search-line"><input name="q" type="search" value="${escapeHtml(filters.q)}" placeholder="Артикул, размер, бренд или модель"><button class="button button-primary" type="submit">Найти</button></div><div class="catalog-filter-grid"><label>Бренд<select name="brand"><option value="">Все бренды</option>${(options.brands || []).map(v => `<option value="${escapeHtml(v)}" ${filters.brand === v ? 'selected' : ''}>${escapeHtml(v)}</option>`).join('')}</select></label><label>Размер<input name="size" value="${escapeHtml(filters.size)}" placeholder="35x62x10"></label><label>Тип техники<select name="applianceType"><option value="">Любой тип</option>${(options.applianceTypes || []).map(v => `<option value="${escapeHtml(v)}" ${filters.applianceType === v ? 'selected' : ''}>${escapeHtml(v)}</option>`).join('')}</select></label><label>Материал<select name="material"><option value="">Любой материал</option>${(options.materials || []).map(v => `<option value="${escapeHtml(v)}" ${filters.material === v ? 'selected' : ''}>${escapeHtml(v)}</option>`).join('')}</select></label><label>Наличие<select name="inStock"><option value="">Любое</option><option value="true" ${filters.inStock === 'true' ? 'selected' : ''}>В наличии</option><option value="false" ${filters.inStock === 'false' ? 'selected' : ''}>Под заказ</option></select></label><label>Сортировка<select name="sort"><option value="newest" ${filters.sort === 'newest' ? 'selected' : ''}>Сначала новые</option><option value="price_asc" ${filters.sort === 'price_asc' ? 'selected' : ''}>Сначала дешевле</option><option value="price_desc" ${filters.sort === 'price_desc' ? 'selected' : ''}>Сначала дороже</option><option value="in_stock" ${filters.sort === 'in_stock' ? 'selected' : ''}>Сначала в наличии</option><option value="discount" ${filters.sort === 'discount' ? 'selected' : ''}>По скидке</option></select></label></div><div class="catalog-filter-actions"><button class="button button-primary" type="submit">Применить фильтры</button><a class="button button-ghost" data-link href="${getRouteHref('/catalog')}">Сбросить</a></div></form><div class="catalog-results-head"><strong>${total} ${formatItemsCount(total)}</strong><span>Страница ${filters.page} из ${totalPages}</span></div><div class="grid grid-3 catalog-product-grid" data-catalog-products></div><div class="catalog-pagination" data-catalog-pagination></div></div></div>`;
+    section.innerHTML = `<div class="catalog-breadcrumb"><a data-link href="${getRouteHref('/')}">Главная</a><span>/</span><span>Каталог</span></div><div class="section-heading"><span class="kicker">Каталог товаров</span><h1>Товары и комплектующие</h1><p>Выберите категорию или отфильтруйте товары по бренду, размеру, материалу и наличию.</p></div><div class="catalog-layout"><aside class="catalog-sidebar"><div class="catalog-side-block"><h3>Категории</h3><a class="catalog-side-link ${!params.category ? 'active' : ''}" data-link href="${getRouteHref('/catalog')}">Все категории</a>${state.categories.map(category => `<a class="catalog-side-link ${params.category === category.slug ? 'active' : ''}" data-link href="${getRouteHref('/catalog/' + category.slug)}">${escapeHtml(category.title)}<small>${Number(category.productsCount || 0)}</small></a>`).join('')}</div><div class="catalog-side-block"><h3>Нужна помощь?</h3><p>Не знаете точный артикул? Отправьте нам параметры старой детали.</p><a class="button button-secondary button-sm" data-link href="${getRouteHref('/selection')}">Помощь с выбором</a></div></aside><div class="catalog-main"><form class="catalog-filter-panel glass-card" data-catalog-filters><div class="catalog-search-line"><input name="q" type="search" value="${escapeHtml(filters.q)}" placeholder="Артикул, размер, бренд или модель"><button class="button button-primary" type="submit">Найти</button></div><div class="catalog-filter-grid"><label>Бренд<select name="brand"><option value="">Все бренды</option>${(options.brands || []).map(v => `<option value="${escapeHtml(v)}" ${filters.brand === v ? 'selected' : ''}>${escapeHtml(v)}</option>`).join('')}</select></label><label>Размер<input name="size" value="${escapeHtml(filters.size)}" placeholder="35x62x10"></label><label>Тип техники<select name="applianceType"><option value="">Любой тип</option>${(options.applianceTypes || []).map(v => `<option value="${escapeHtml(v)}" ${filters.applianceType === v ? 'selected' : ''}>${escapeHtml(v)}</option>`).join('')}</select></label><label>Материал<select name="material"><option value="">Любой материал</option>${(options.materials || []).map(v => `<option value="${escapeHtml(v)}" ${filters.material === v ? 'selected' : ''}>${escapeHtml(v)}</option>`).join('')}</select></label><label>Наличие<select name="inStock"><option value="">Любое</option><option value="true" ${filters.inStock === 'true' ? 'selected' : ''}>В наличии</option><option value="false" ${filters.inStock === 'false' ? 'selected' : ''}>Под заказ</option></select></label><label>Сортировка<select name="sort"><option value="newest" ${filters.sort === 'newest' ? 'selected' : ''}>Сначала новые</option><option value="price_asc" ${filters.sort === 'price_asc' ? 'selected' : ''}>Сначала дешевле</option><option value="price_desc" ${filters.sort === 'price_desc' ? 'selected' : ''}>Сначала дороже</option><option value="in_stock" ${filters.sort === 'in_stock' ? 'selected' : ''}>Сначала в наличии</option><option value="discount" ${filters.sort === 'discount' ? 'selected' : ''}>По скидке</option></select></label></div><div class="catalog-filter-actions"><button class="button button-primary" type="submit">Применить фильтры</button><a class="button button-ghost" data-link href="${getRouteHref('/catalog')}">Сбросить</a></div></form><div class="catalog-results-head"><strong>${total} ${formatItemsCount(total)}</strong><span>Страница ${filters.page} из ${totalPages}</span></div><div class="grid grid-3 catalog-product-grid" data-catalog-products></div><div class="catalog-pagination" data-catalog-pagination></div></div></div>`;
     const grid = section.querySelector('[data-catalog-products]');
     if (response.items?.length) response.items.forEach(product => grid.appendChild(renderProductCard(product)));
     else grid.appendChild(renderEmptyState('Ничего не найдено', 'Измените фильтры или отправьте запрос на подбор.', 'Помочь с выбором', '/selection'));
@@ -564,7 +564,7 @@ const renderProduct = async ({ params }) => {
       <div class="product-info-grid">
         <article class="product-info-card">
           <h3>Описание</h3>
-          <p>${escapeHtml(product.description || 'Описание и параметры уточняются. Свяжитесь с менеджером для проверки совместимости.')}</p>
+          <p>${escapeHtml(product.description || 'Описание и характеристики уточняются. Свяжитесь с менеджером, если нужна дополнительная информация.')}</p>
         </article>
         <article class="product-info-card">
           <h3>Характеристики</h3>
@@ -590,7 +590,7 @@ const renderProduct = async ({ params }) => {
     const analogsGrid = section.querySelector('[data-analogs-grid]');
     const analogs = product.analogs || [];
     if (!analogs.length) {
-      analogsGrid.appendChild(renderEmptyState('Нет аналогов', 'Попробуйте подобрать деталь через менеджера.', 'Помощь с выбором', '/selection'));
+      analogsGrid.appendChild(renderEmptyState('Нет аналогов', 'Свяжитесь с менеджером, чтобы уточнить информацию о товаре.', 'Помощь с выбором', '/selection'));
     } else {
       analogs.forEach((analog) => analogsGrid.appendChild(renderProductCard(analog)));
     }
@@ -798,7 +798,7 @@ const renderSearch = async () => {
         <h2>Найдите товар по названию или категории</h2>
       </div>
       <form class="search-form" data-search-form>
-        <input name="q" type="search" placeholder="Введите артикул, размер или модель" value="${searchTerm}" />
+        <input name="q" type="search" placeholder="Введите название, бренд или ключевое слово" value="${searchTerm}" />
         <button class="button button-primary" type="submit">Искать</button>
       </form>
       <div class="grid grid-4" data-search-grid></div>
@@ -814,7 +814,7 @@ const renderSearch = async () => {
   });
 
   if (!searchTerm) {
-    grid.appendChild(renderEmptyState('Начните поиск', 'Введите артикул, размер или модель техники.', 'Перейти в каталог', '/catalog'));
+    grid.appendChild(renderEmptyState('Начните поиск', 'Введите название, бренд или ключевое слово техники.', 'Перейти в каталог', '/catalog'));
     return;
   }
 
@@ -838,7 +838,7 @@ const renderAssistant = () => {
   addAnalytics({ eventType: 'assistant_opened', source: 'frontend' });
 
   const messages = [
-    { role: 'assistant', text: 'Опишите артикул, размер или модель техники — проверю каталог и подскажу, что уточнить менеджеру.' },
+    { role: 'assistant', text: 'Опишите, что ищете, — проверю каталог и подскажу, как быстрее найти нужный товар.' },
   ];
 
   const section = document.createElement('section');
@@ -904,7 +904,7 @@ const renderAssistant = () => {
       messages.push({ role: 'assistant', text: response.answer, meta: `${providerTitle}${response.model ? ` · ${response.model}` : ''}` });
       status.textContent = response.provider === 'local'
         ? 'AI-ключ не найден: показана локальная подсказка по каталогу.'
-        : `Ответ сформирован через ${providerTitle}. Совместимость всё равно подтверждает менеджер.`;
+        : `Ответ сформирован через ${providerTitle}. Наличие и детали заказа подтверждает менеджер.`;
       renderMessages();
     } catch (error) {
       messages.pop();
@@ -951,8 +951,8 @@ const renderSelection = () => {
       <label>Имя<input name="name" type="text" placeholder="Ваше имя" required /></label>
       <label>Телефон<input name="phone" type="tel" placeholder="+7 700 123 45 67" required /></label>
       <label>Модель техники<input name="applianceModel" type="text" placeholder="Например: Samsung WW80" /></label>
-      <label>Размер детали<input name="partSize" type="text" placeholder="Например: 35x62x10" /></label>
-      <label>Что нужно найти<textarea name="message" placeholder="Опишите деталь или проблему" required></textarea></label>
+      <label>Характеристики товара<input name="partSize" type="text" placeholder="Например: размер, модель или артикул" /></label>
+      <label>Что нужно найти<textarea name="message" placeholder="Опишите, какой товар вы ищете" required></textarea></label>
       <label>Комментарий<textarea name="comment" placeholder="Дополнительные детали"></textarea></label>
       <div class="selection-actions">
         <button class="button button-primary" type="submit">Отправить запрос</button>
@@ -1007,7 +1007,7 @@ const renderContacts = () => {
   setPageTitle('О магазине — REZO MARKET');
   const section = document.createElement('section');
   section.className = 'section';
-  section.innerHTML = `<div class="section-heading"><span class="kicker">О магазине</span><h1>REZO MARKET</h1><p>REZO MARKET — онлайн-магазин с каталогом товаров разных категорий. Ассортимент и характеристики отображаются в каталоге.</p></div><div class="grid grid-2"><article class="contact-card glass-card"><h3>Подбор деталей</h3><p>Помогаем сориентироваться в каталоге и уточнить информацию о товарах.</p><a class="button button-primary" data-link href="${getRouteHref('/selection')}">Оставить запрос</a></article><article class="contact-card glass-card"><h3>Каталог</h3><p>Каталог развивается: новые категории и товары добавляются по мере наполнения.</p><a class="button button-secondary" data-link href="${getRouteHref('/catalog')}">Открыть каталог</a></article></div>`;
+  section.innerHTML = `<div class="section-heading"><span class="kicker">О магазине</span><h1>REZO MARKET</h1><p>REZO MARKET — онлайн-магазин с каталогом товаров разных категорий. Ассортимент и характеристики отображаются в каталоге.</p></div><div class="grid grid-2"><article class="contact-card glass-card"><h3>Помощь с выбором</h3><p>Помогаем сориентироваться в каталоге и уточнить информацию о товарах.</p><a class="button button-primary" data-link href="${getRouteHref('/selection')}">Оставить запрос</a></article><article class="contact-card glass-card"><h3>Каталог</h3><p>Каталог развивается: новые категории и товары добавляются по мере наполнения.</p><a class="button button-secondary" data-link href="${getRouteHref('/catalog')}">Открыть каталог</a></article></div>`;
   setAppContent(section);
 };
 
@@ -1015,7 +1015,7 @@ const renderHowToOrder = () => {
   setPageTitle('Как заказать — REZO MARKET');
   const section = document.createElement('section');
   section.className = 'section';
-  section.innerHTML = `<div class="section-heading"><span class="kicker">Как заказать</span><h1>От поиска до подходящей детали</h1><p>Если точного артикула нет, не нужно угадывать. Передайте параметры менеджеру.</p></div><div class="grid grid-3 steps-grid"><article class="step-card glass-card"><strong>01</strong><h3>Найдите товар</h3><p>Найдите товар через каталог или поиск по названию и характеристикам.</p></article><article class="step-card glass-card"><strong>02</strong><h3>Уточните совместимость</h3><p>Сверьте характеристики или отправьте запрос на подбор аналога.</p></article><article class="step-card glass-card"><strong>03</strong><h3>Оформите заказ</h3><p>Менеджер подтвердит наличие, стоимость и способ получения.</p></article></div><div class="section-footer"><a class="button button-primary" data-link href="${getRouteHref('/catalog')}">Перейти в каталог</a></div>`;
+  section.innerHTML = `<div class="section-heading"><span class="kicker">Как заказать</span><h1>От поиска до заказа</h1><p>Если не нашли нужный товар, отправьте запрос менеджеру.</p></div><div class="grid grid-3 steps-grid"><article class="step-card glass-card"><strong>01</strong><h3>Найдите товар</h3><p>Найдите товар через каталог или поиск по названию и характеристикам.</p></article><article class="step-card glass-card"><strong>02</strong><h3>Уточните детали</h3><p>Сравните характеристики или задайте вопрос менеджеру.</p></article><article class="step-card glass-card"><strong>03</strong><h3>Оформите заказ</h3><p>Менеджер подтвердит наличие, стоимость и способ получения.</p></article></div><div class="section-footer"><a class="button button-primary" data-link href="${getRouteHref('/catalog')}">Перейти в каталог</a></div>`;
   setAppContent(section);
 };
 
@@ -1023,7 +1023,7 @@ const renderOffer = () => {
   setPageTitle('Условия заказа — REZO MARKET');
   const section = document.createElement('section');
   section.className = 'section legal-page';
-  section.innerHTML = `<div class="section-heading"><span class="kicker">Информация покупателю</span><h1>Условия заказа</h1><p>Перед подтверждением заказа менеджер уточняет совместимость, наличие, стоимость и способ получения.</p></div><div class="legal-content"><article><h3>1. Подбор товара</h3><p>Проверьте размеры, маркировку, материал и совместимость. Если есть сомнения, отправьте запрос на подбор.</p></article><article><h3>2. Наличие и стоимость</h3><p>Окончательные наличие и цена подтверждаются менеджером перед оформлением заказа.</p></article><article><h3>3. Оплата и получение</h3><p>Доступные способы оплаты, доставки или самовывоза согласовываются при подтверждении заказа.</p></article><article><h3>4. Возврат и обмен</h3><p>Условия возврата и обмена согласовываются с продавцом и применяются в соответствии с законодательством Республики Казахстан.</p></article></div><div class="section-footer"><a class="button button-primary" data-link href="${getRouteHref('/selection')}">Связаться с нами</a></div>`;
+  section.innerHTML = `<div class="section-heading"><span class="kicker">Информация покупателю</span><h1>Условия заказа</h1><p>Перед подтверждением заказа менеджер уточняет совместимость, наличие, стоимость и способ получения.</p></div><div class="legal-content"><article><h3>1. Подбор товара</h3><p>Проверьте описание и характеристики товара. Если есть вопросы, свяжитесь с менеджером.</p></article><article><h3>2. Наличие и стоимость</h3><p>Окончательные наличие и цена подтверждаются менеджером перед оформлением заказа.</p></article><article><h3>3. Оплата и получение</h3><p>Доступные способы оплаты, доставки или самовывоза согласовываются при подтверждении заказа.</p></article><article><h3>4. Возврат и обмен</h3><p>Условия возврата и обмена согласовываются с продавцом и применяются в соответствии с законодательством Республики Казахстан.</p></article></div><div class="section-footer"><a class="button button-primary" data-link href="${getRouteHref('/selection')}">Связаться с нами</a></div>`;
   setAppContent(section);
 };
 
@@ -1062,7 +1062,7 @@ const renderAdmin = () => {
 };
 
 routeDefinitions = [
-  { pattern: /^\/$/, title: 'REZO MARKET — запчасти и комплектующие', action: renderHome },
+  { pattern: /^\/$/, title: 'REZO MARKET — онлайн-магазин товаров', action: renderHome },
   { pattern: /^\/catalog\/?$/, title: 'Каталог — REZO MARKET', action: renderCatalog },
   { pattern: /^\/catalog\/([^/]+)\/?$/, title: 'Категория каталога', action: renderCategory },
   { pattern: /^\/product\/([^/]+)\/?$/, title: 'Карточка товара', action: renderProduct },
