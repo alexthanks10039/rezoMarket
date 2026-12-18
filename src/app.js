@@ -1842,6 +1842,7 @@ routeDefinitions = [
   { pattern: /^\/selection\/?$/, title: 'Помощь с выбором', action: renderSelection },
   { pattern: /^\/assistant\/?$/, title: 'AI-помощник', action: renderAssistant },
   { pattern: /^\/cart\/?$/, title: 'Корзина', action: renderCart },
+  { pattern: /^\/account\/?$/, title: 'Личный кабинет', action: renderAccount },
   { pattern: /^\/contacts\/?$/, title: 'О магазине', action: renderContacts },
   { pattern: /^\/how-to-order\/?$/, title: 'Как заказать', action: renderHowToOrder },
   { pattern: /^\/delivery\/?$/, title: 'Доставка', action: renderDelivery },
