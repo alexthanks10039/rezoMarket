@@ -36,7 +36,7 @@ Database migration: `006_p2_content_orders_settings.sql`
 
 ## Database migration
 
-Migration 006 is additive and was applied to the isolated Neon Preview branch `rezo-market-p0-preview` (`br-quiet-hall-bh0wetue`) only. It adds the content pages table, supporting indexes and audit triggers for orders, store settings, sales channels, selection requests and content pages.
+Migration 006 is additive and was applied to the isolated Neon Preview branch `rezo-market-p0-preview` (`br-quiet-hall-bh0wetue`) only. It adds the content pages table, supporting indexes and audit triggers for orders, store settings, sales channels, selection requests and content pages. Neon Object Storage is enabled on this branch and the `rezo-market-media` public-read bucket is provisioned.
 
 Production Neon branch `main` was not modified.
 
