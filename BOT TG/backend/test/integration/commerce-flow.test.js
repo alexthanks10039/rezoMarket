@@ -15,6 +15,7 @@ const assertSafeIntegrationTarget = () => {
     TELEGRAM_DRY_RUN: process.env.TELEGRAM_DRY_RUN === 'true',
     SMS_DRY_RUN: process.env.SMS_DRY_RUN === 'true',
     OTP_SECRET: Boolean(process.env.OTP_SECRET && process.env.OTP_SECRET.length >= 32),
+    CRON_SECRET: Boolean(process.env.CRON_SECRET && process.env.CRON_SECRET.length >= 32),
     INTEGRATION_ADMIN_KEY: Boolean(adminKey),
   };
   const missing = Object.entries(required).filter(([, ok]) => !ok).map(([key]) => key);
@@ -120,6 +121,7 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
         contactMethod: 'phone',
         deliveryMethod: 'pickup',
         comment: `Automated integration test ${marker}`,
+        marketingConsent: true,
         source: 'integration-test',
         sourcePage: '/integration-test',
         items: [{ productId: selectedProduct.slug, quantity: 1 }],
@@ -252,6 +254,23 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
     assert.equal(removedFavorite.body.success,true);
     const removedAddress=await request(`/api/shop/account/addresses/${encodeURIComponent(savedAddress.body.address.id)}`,{method:'DELETE',headers:authHeaders});
     assert.equal(removedAddress.body.success,true);
+
+    const recoverySessionId=`integration_recovery_${randomBytes(8).toString('hex')}`;
+    await request('/api/shop/cart',{method:'POST',body:JSON.stringify({sessionId:recoverySessionId})});
+    await request('/api/shop/cart/items',{method:'POST',body:JSON.stringify({sessionId:recoverySessionId,productId:selectedProduct.slug,quantity:1})});
+    const savedRecovery=await request('/api/shop/cart/recovery-contact',{
+      method:'POST',
+      headers:authHeaders,
+      body:JSON.stringify({sessionId:recoverySessionId,consent:true}),
+    });
+    assert.equal(savedRecovery.body.success,true);
+    const automation=await request('/api/internal/cron/shop-automation',{
+      headers:{Authorization:`Bearer ${process.env.CRON_SECRET}`},
+    });
+    assert.equal(automation.body.success,true);
+    assert.ok(automation.body.abandonedCartTasks>=1);
+    const managerTasks=await request('/api/admin/shop/automation/tasks?status=all',{headers:{'x-admin-key':adminKey}});
+    assert.ok(managerTasks.body.items.some(task=>task.task_type==='abandoned_cart'&&task.cart_session_id===recoverySessionId));
 
     const replay = await request('/api/shop/account/verify-otp', {
       method:'POST',
