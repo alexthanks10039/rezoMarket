@@ -38,7 +38,7 @@ const deliverNotification = async (outboxId) => {
   try {
     await client.query('BEGIN');
     const claimed = await client.query(
-      "SELECT * FROM shop_notification_outbox WHERE id=$1 AND status IN ('pending','failed') AND next_attempt_at<=now() FOR UPDATE SKIP LOCKED",
+      "SELECT * FROM shop_notification_outbox WHERE id=$1 AND (status IN ('pending','failed') OR (status='processing' AND updated_at<now()-interval '10 minutes')) AND next_attempt_at<=now() FOR UPDATE SKIP LOCKED",
       [outboxId]
     );
     if (!claimed.rows[0]) { await client.query('COMMIT'); return false; }
@@ -94,6 +94,7 @@ p3Router.post('/api/shop/orders', async (req, res) => {
   let order;
   try {
     await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[idempotencyKey]);
     const duplicate = await client.query('SELECT * FROM shop_orders WHERE idempotency_key=$1 LIMIT 1', [idempotencyKey]);
     if (duplicate.rows[0]) {
       order = await loadOrder(client, duplicate.rows[0].id);
@@ -189,6 +190,44 @@ p3Router.post('/api/shop/orders', async (req, res) => {
     notifications:{ telegram:telegramSent?'sent':'queued' },
     vendure,
   });
+});
+
+p3Router.post('/api/shop/selection-request', async (req,res) => {
+  if (!pool) return res.status(503).json({success:false,message:'Selection request storage unavailable'});
+  const body=req.body||{};
+  const name=clean(body.name,160), phone=clean(body.phone,40), message=clean(body.message,2000);
+  const applianceModel=clean(body.applianceModel,200), partSize=clean(body.partSize,200), comment=clean(body.comment,1000);
+  if (!name || normalizePhone(phone).length<7 || !(message||applianceModel||partSize)) {
+    return res.status(400).json({success:false,message:'Укажите имя, корректный телефон и параметры для подбора'});
+  }
+  const requestId=id('selection');
+  const notificationText=[
+    '🧩 Новая заявка на подбор REZO MARKET',
+    `Заявка: ${requestId}`,
+    `Клиент: ${name}`,
+    `Телефон: ${phone}`,
+    applianceModel?`Модель: ${applianceModel}`:'',
+    partSize?`Размер: ${partSize}`:'',
+    message?`Запрос: ${message}`:'',
+    comment?`Комментарий: ${comment}`:'',
+  ].filter(Boolean).join('\\n');
+  const client=await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      "INSERT INTO product_selection_requests(id,name,phone,message,appliance_model,part_size,status,source,metadata) VALUES($1,$2,$3,$4,$5,$6,'new','website',$7::jsonb)",
+      [requestId,name,phone,message||comment||null,applianceModel||null,partSize||null,JSON.stringify({comment})]
+    );
+    await enqueue(client,'selection.created',requestId,{text:notificationText});
+    await client.query('COMMIT');
+  } catch(error) {
+    await client.query('ROLLBACK');
+    console.error('[p3.selection.persistence]',error);
+    return res.status(503).json({success:false,message:'Не удалось сохранить заявку'});
+  } finally { client.release(); }
+  const queued=await pool.query("SELECT id FROM shop_notification_outbox WHERE aggregate_id=$1 AND event_type='selection.created' AND channel='telegram' LIMIT 1",[requestId]);
+  const sent=queued.rows[0]?await deliverNotification(queued.rows[0].id):false;
+  res.status(201).json({success:true,selection:{id:requestId,name,phone,message,applianceModel,partSize,status:'new'},notification:sent?'sent':'queued'});
 });
 
 p3Router.get('/api/shop/account/orders', async (req,res) => {
