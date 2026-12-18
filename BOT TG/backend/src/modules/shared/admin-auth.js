@@ -8,19 +8,39 @@ const roleSecrets = () => [
 
 const roleForKey = (key) => roleSecrets().find(([, value]) => secret(value) === secret(key))?.[0] || null;
 
-const canAccess = (role, method, path) => {
-  if (role === 'owner') return true;
-  const route = String(path || '');
+const isRead = (method) => String(method || 'GET').toUpperCase() === 'GET';
+const isMethod = (method, allowed) => allowed.includes(String(method || 'GET').toUpperCase());
+
+/**
+ * Role policy is deliberately allow-list based. Admin routes are mounted in
+ * several routers, so a broad "manager can do anything except DELETE" rule
+ * would silently grant access to newly-added sensitive endpoints.
+ */
+export const canAccess = (role, method, path) => {
+  const route = String(path || '').split('?')[0].replace(/\/+$/, '') || '/';
   const verb = String(method || 'GET').toUpperCase();
+
+  if (role === 'owner') return true;
+
   if (role === 'manager') {
+    // Owner-only configuration, channel credentials, imports and audit history.
+    if (/^\/api\/admin\/shop\/(?:settings|channels|imports|history)(?:\/|$)/.test(route)) return false;
     if (verb === 'DELETE') return false;
-    if (/\/settings(?:\/|$)/.test(route) && verb !== 'GET') return false;
-    if (/\/history(?:\/|$)/.test(route) && verb !== 'GET') return false;
-    return true;
+
+    // Manager work areas. Unknown/new routes are denied until explicitly added.
+    const allowedRoute =
+      /^\/api\/admin\/shop\/(?:session|orders|products|categories|selection-requests|pages|media|analytics|customers|automation|notifications)(?:\/|$)/.test(route);
+    return allowedRoute && isMethod(verb, ['GET', 'POST', 'PUT', 'PATCH']);
   }
+
   if (role === 'editor') {
-    return route.includes('/session') || (route.includes('/pages') && ['GET', 'POST', 'PATCH'].includes(verb));
+    if (route === '/api/admin/shop/session') return isRead(verb);
+    if (route === '/api/admin/shop/pages') return isMethod(verb, ['GET', 'POST']);
+    if (/^\/api\/admin\/shop\/pages\/[^/]+$/.test(route)) return isMethod(verb, ['GET', 'PATCH']);
+    if (route === '/api/admin/shop/media') return verb === 'POST';
+    return false;
   }
+
   return false;
 };
 
