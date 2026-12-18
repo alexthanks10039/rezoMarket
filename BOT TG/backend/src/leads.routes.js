@@ -14,7 +14,7 @@ const normalizeLead = (body) => {
     id: `lead_${now.getTime()}`,
     name: String(body.name || '').trim(),
     phone: String(body.phone || '').trim(),
-    service: body.service || 'Магазин Мир Сальников',
+    service: body.service || 'REZO MARKET',
     objectType: body.objectType || body.contactObjectType || body.object || '',
     address: body.address || body.district || body.contactArea || '',
     comment: body.comment || body.message || '',
