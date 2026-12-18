@@ -9,11 +9,14 @@ const assertSafeIntegrationTarget = () => {
     INTEGRATION_ENVIRONMENT: process.env.INTEGRATION_ENVIRONMENT === 'isolated',
     INTEGRATION_DATABASE_ISOLATED: process.env.INTEGRATION_DATABASE_ISOLATED === 'true',
     INTEGRATION_ALLOW_SIDE_EFFECTS: process.env.INTEGRATION_ALLOW_SIDE_EFFECTS === 'true',
+    INTEGRATION_VENDURE_ISOLATED: process.env.INTEGRATION_VENDURE_ISOLATED === 'true',
+    INTEGRATION_OPENSEARCH_ISOLATED: process.env.INTEGRATION_OPENSEARCH_ISOLATED === 'true',
+    TELEGRAM_DRY_RUN: process.env.TELEGRAM_DRY_RUN === 'true',
     INTEGRATION_ADMIN_KEY: Boolean(adminKey),
   };
   const missing = Object.entries(required).filter(([, ok]) => !ok).map(([key]) => key);
   if (missing.length) {
-    throw new Error(`Integration test blocked. Use a disposable isolated stack and explicitly set: ${missing.join(', ')}. This suite creates real orders, sends Telegram notifications and triggers catalog sync.`);
+    throw new Error(`Integration test blocked. Use a disposable isolated stack and explicitly set: ${missing.join(', ')}. This suite creates real orders and triggers catalog sync. Vendure and OpenSearch must be disposable isolated services; Telegram must run in dry-run mode.`);
   }
 };
 
