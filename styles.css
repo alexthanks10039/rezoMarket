@@ -1753,7 +1753,15 @@ textarea {
 
   .mobile-nav {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .mobile-nav-item {
+    min-width: 0;
+  }
+
+  .mobile-nav-item > span:last-child {
+    white-space: nowrap;
   }
 
   .admin-launcher {
