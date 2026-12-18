@@ -2129,6 +2129,8 @@ export const initApp = async () => {
     state.categories = DEMO_CATEGORIES.map(category => ({ ...category, productsCount: DEMO_PRODUCTS.filter(product => product.category?.slug === category.slug).length }));
   }
 
+  // The shell is rendered before catalog data arrives; refresh footer links now.
+  renderFooter();
   await refreshCart();
   updateCartBadge();
   renderRoute();
