@@ -13,6 +13,7 @@ import { sendOwnerLeadNotification } from '../telegram.service.js';
 import * as shopStore from './store.js';
 import * as shopDb from './db.js';
 import * as catalogImport from './catalog-import.service.js';
+import { requireAdminKey } from '../modules/shared/admin-auth.js';
 
 export const shopRouter = Router();
 
@@ -28,14 +29,6 @@ const parseBoolean = (value) => {
 const parseNumber = (value) => {
   const result = Number(value);
   return Number.isNaN(result) ? undefined : result;
-};
-
-const requireAdminKey = (req, res, next) => {
-  const key = req.headers['x-admin-key'] || req.query.adminKey || req.body?.adminKey;
-  if (!shopStore.isAdminKeyValid(key)) {
-    return res.status(403).json({ success: false, message: 'Admin key required' });
-  }
-  return next();
 };
 
 shopRouter.get('/api/shop/categories', async (_req, res) => {
