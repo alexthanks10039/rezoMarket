@@ -554,7 +554,7 @@ const renderHome = async () => {
   setPageTitle('REZO MARKET — товары на каждый день');
   addAnalytics({ eventType: 'shop_home_view', source: 'frontend' });
   const page = document.createElement('div');
-  page.innerHTML = '<section class="rezo-home-banner"><div class="rezo-banner-content"><span class="rezo-banner-kicker">REZO MARKET · ALMATY</span><h1>Всё нужное.<br><em>В одном месте.</em></h1><p>Открывайте каталог, находите интересные товары и выбирайте удобный способ покупки.</p><div class="rezo-banner-actions"><a class="button button-primary rezo-banner-cta" data-link href="/catalog">Перейти в каталог <span>↗</span></a><a class="rezo-banner-about" data-link href="/contacts">Познакомиться с нами</a></div><div class="rezo-banner-foot"><span>01 / DISCOVER</span><span>Товары для повседневной жизни</span></div></div><div class="rezo-banner-art"><div class="rezo-art-ring ring-a"></div><div class="rezo-art-ring ring-b"></div><div class="rezo-art-orb orb-a"></div><div class="rezo-art-orb orb-b"></div><div class="rezo-art-glass"><span>REZO</span><strong>MARKET</strong><small>SHOP · DISCOVER · CHOOSE</small></div><span class="rezo-art-tag tag-a">YOUR DAILY PICKS</span><span class="rezo-art-tag tag-b">ALMATY / KZ</span></div></section><section class="section rezo-home-products"><div class="section-heading"><span class="kicker">Витрина</span><h2>Популярное для знакомства</h2><p>Демонстрационные карточки показывают, как будет выглядеть каталог после наполнения ассортиментом.</p></div><div class="grid grid-4" data-home-demo-grid></div><div class="section-footer"><a class="button button-primary" data-link href="/catalog">Смотреть весь каталог ↗</a></div></section>';
+  page.innerHTML = '<section class="rezo-home-banner"><div class="rezo-banner-content"><span class="rezo-banner-kicker">REZO MARKET · ALMATY</span><h1>Всё нужное.<br><em>В одном месте.</em></h1><p>Открывайте каталог, находите интересные товары и выбирайте удобный способ покупки.</p><div class="rezo-banner-actions"><a class="button button-primary rezo-banner-cta" data-link href="/catalog">Перейти в каталог <span>↗</span></a><a class="rezo-banner-about" data-link href="/contacts">Познакомиться с нами</a><a class="rezo-banner-about" data-link href="/sitemap">Карта сайта ↗</a></div><div class="rezo-banner-foot"><span>01 / DISCOVER</span><span>Товары для повседневной жизни</span></div></div><div class="rezo-banner-art"><div class="rezo-art-ring ring-a"></div><div class="rezo-art-ring ring-b"></div><div class="rezo-art-orb orb-a"></div><div class="rezo-art-orb orb-b"></div><div class="rezo-art-glass"><span>REZO</span><strong>MARKET</strong><small>SHOP · DISCOVER · CHOOSE</small></div><span class="rezo-art-tag tag-a">YOUR DAILY PICKS</span><span class="rezo-art-tag tag-b">ALMATY / KZ</span></div></section><section class="section rezo-home-products"><div class="section-heading"><span class="kicker">Витрина</span><h2>Популярное для знакомства</h2><p>Демонстрационные карточки показывают, как будет выглядеть каталог после наполнения ассортиментом.</p></div><div class="grid grid-4" data-home-demo-grid></div><div class="section-footer"><a class="button button-primary" data-link href="/catalog">Смотреть весь каталог ↗</a></div></section>';
   const grid = page.querySelector('[data-home-demo-grid]');
   DEMO_PRODUCTS.forEach(product => grid.appendChild(renderProductCard(product)));
   setAppContent(page);
@@ -571,6 +571,23 @@ const renderHome = async () => {
     console.warn('[home.catalog_preview]', error.message);
   }
 };
+
+const SITEMAP_SECTIONS = [
+  { title: 'Магазин', links: [['Главная','/'],['Каталог товаров','/catalog'],['Корзина','/cart'],['Помощь с выбором','/selection'],['AI-помощник','/assistant'],['Личный кабинет','/account']] },
+  { title: 'Информация', links: [['О магазине','/contacts'],['Как заказать','/how-to-order'],['Доставка','/delivery'],['Оплата','/payment'],['Возврат и обмен','/returns'],['Условия покупки','/offer']] },
+  { title: 'Управление', links: [['Админ-панель','/admin']] },
+];
+const renderSitemap = () => {
+  setPageTitle('Карта сайта — REZO MARKET', 'Все основные разделы и страницы REZO MARKET в одном месте.');
+  const page = document.createElement('section');
+  page.className = 'section sitemap-page';
+  page.innerHTML = `<div class="catalog-breadcrumb"><a data-link href="${getRouteHref('/')}">Главная</a><span>/</span><span>Карта сайта</span></div>
+    <div class="section-heading"><span class="kicker">Навигация</span><h1>Карта сайта</h1><p>Все основные разделы REZO MARKET собраны в одном месте.</p></div>
+    <div class="sitemap-grid">${SITEMAP_SECTIONS.map((section,index)=>`<section class="sitemap-card"><span class="sitemap-index">0${index+1}</span><h2>${section.title}</h2><ul>${section.links.map(([label,href])=>`<li><a data-link href="${getRouteHref(href)}"><span>${label}</span><span aria-hidden="true">↗</span></a></li>`).join('')}</ul></section>`).join('')}</div>
+    <p class="sitemap-note">Список статический и будет обновляться вручную по мере добавления разделов.</p>`;
+  setAppContent(page);
+};
+
 const renderCatalog = async () => {
   const params = getQueryParams();
   const filters = {
@@ -2129,6 +2146,7 @@ const renderAdmin = () => {
 
 routeDefinitions = [
   { pattern: /^\/$/, title: 'REZO MARKET — онлайн-магазин товаров', action: renderHome },
+  { pattern: /^\/sitemap\/?$/, title: 'Карта сайта — REZO MARKET', action: renderSitemap },
   { pattern: /^\/catalog\/?$/, title: 'Каталог — REZO MARKET', action: renderCatalog },
   { pattern: /^\/catalog\/([^/]+)\/?$/, title: 'Категория каталога', action: renderCategory },
   { pattern: /^\/product\/([^/]+)\/?$/, title: 'Карточка товара', action: renderProduct },
