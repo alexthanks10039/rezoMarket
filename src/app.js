@@ -569,27 +569,71 @@ const renderCategory = async ({ params }) => {
       return;
     }
     const response = await api.fetchCategory(slug);
+    const categoryQuery = getQueryParams();
+    const categoryFilters = {
+      brand: categoryQuery.brand || '',
+      minPrice: categoryQuery.minPrice || '',
+      maxPrice: categoryQuery.maxPrice || '',
+      sort: categoryQuery.sort || 'newest',
+      page: Math.max(1, Number(categoryQuery.page) || 1),
+      limit: 24,
+    };
+    const [catalogPage, filterOptions] = state.hasRealCatalogProducts
+      ? await Promise.all([api.fetchProducts({ category: slug, ...categoryFilters }), api.fetchFilterOptions().catch(() => ({}))])
+      : [{ items: [], total: 0 }, {}];
     const section = document.createElement('section');
     section.className = 'section';
     section.innerHTML = `
       <div class="section-heading">
         <span class="kicker">${response.category.title}</span>
         <h2>${response.category.title} - купить в Алматы</h2>
-        <p>${response.category.description}</p>
+        <p>${escapeHtml(response.category.description || 'Товары категории REZO MARKET.')}</p>
       </div>
+      <form class="catalog-filter-panel glass-card category-filter-panel" data-category-filter>
+        <div class="catalog-filter-grid">
+          <label>Бренд<select name="brand"><option value="">Все бренды</option>${(filterOptions.brands || []).map(value => `<option value="${escapeHtml(value)}" ${categoryFilters.brand === value ? 'selected' : ''}>${escapeHtml(value)}</option>`).join('')}</select></label>
+          <label>Цена от, ₸<input name="minPrice" type="number" min="0" step="1" value="${escapeHtml(categoryFilters.minPrice)}" placeholder="От"></label>
+          <label>Цена до, ₸<input name="maxPrice" type="number" min="0" step="1" value="${escapeHtml(categoryFilters.maxPrice)}" placeholder="До"></label>
+          <label>Сортировка<select name="sort"><option value="newest" ${categoryFilters.sort === 'newest' ? 'selected' : ''}>Сначала новые</option><option value="price_asc" ${categoryFilters.sort === 'price_asc' ? 'selected' : ''}>Сначала дешевле</option><option value="price_desc" ${categoryFilters.sort === 'price_desc' ? 'selected' : ''}>Сначала дороже</option><option value="in_stock" ${categoryFilters.sort === 'in_stock' ? 'selected' : ''}>Сначала в наличии</option></select></label>
+        </div>
+        <div class="catalog-filter-actions"><button class="button button-primary" type="submit">Применить</button><a class="button button-ghost" data-link href="/catalog/${encodeURIComponent(slug)}">Сбросить</a></div>
+      </form>
+      <div class="catalog-results-head"><strong data-category-total></strong><span data-category-pages></span></div>
       <div class="grid grid-4" data-product-grid></div>
+      <div class="catalog-pagination" data-category-pagination></div>
       <div class="section-footer">
         <a class="button button-primary" data-link href="${getRouteHref('/selection')}">Нужна помощь с выбором?</a>
       </div>
     `;
     const grid = section.querySelector('[data-product-grid]');
-    const apiProducts = (response.products || []).filter(product => !isDemoProduct(product));
-    const visibleProducts = apiProducts.length || state.hasRealCatalogProducts ? apiProducts : DEMO_PRODUCTS.filter(product => product.category?.slug === slug);
-    if (!visibleProducts.length) {
+    let visibleProducts = state.hasRealCatalogProducts
+      ? (catalogPage.items || []).filter(product => !isDemoProduct(product))
+      : DEMO_PRODUCTS.filter(product => product.category?.slug === slug);
+    if (!state.hasRealCatalogProducts) {
+      if (categoryFilters.brand) visibleProducts = visibleProducts.filter(product => product.brand === categoryFilters.brand);
+      if (categoryFilters.minPrice) visibleProducts = visibleProducts.filter(product => Number(product.price) >= Number(categoryFilters.minPrice));
+      if (categoryFilters.maxPrice) visibleProducts = visibleProducts.filter(product => Number(product.price) <= Number(categoryFilters.maxPrice));
+      if (categoryFilters.sort === 'price_asc') visibleProducts.sort((a,b) => a.price - b.price);
+      if (categoryFilters.sort === 'price_desc') visibleProducts.sort((a,b) => b.price - a.price);
+    }
+    const total = state.hasRealCatalogProducts ? Number(catalogPage.total || 0) : visibleProducts.length;
+    const totalPages = Math.max(1, Math.ceil(total / categoryFilters.limit));
+    const pageProducts = state.hasRealCatalogProducts ? visibleProducts : visibleProducts.slice((categoryFilters.page - 1) * categoryFilters.limit, categoryFilters.page * categoryFilters.limit);
+    section.querySelector('[data-category-total]').textContent = `${total} ${formatItemsCount(total)}`;
+    section.querySelector('[data-category-pages]').textContent = `Страница ${categoryFilters.page} из ${totalPages}`;
+    if (!pageProducts.length) {
       grid.appendChild(renderEmptyState('Товаров нет', 'В этой категории пока нет доступных товаров.', 'Связаться с нами', '/selection'));
     } else {
-      visibleProducts.forEach((product) => grid.appendChild(renderProductCard(product)));
+      pageProducts.forEach(product => grid.appendChild(renderProductCard(product)));
     }
+    section.querySelector('[data-category-filter]').addEventListener('submit', event => {
+      event.preventDefault();
+      const values = Object.fromEntries(new FormData(event.currentTarget).entries());
+      navigate(buildUrl(`/catalog/${slug}`, { ...values, page: 1 }));
+    });
+    const pagination = section.querySelector('[data-category-pagination]');
+    if (categoryFilters.page > 1) pagination.insertAdjacentHTML('beforeend', `<a class="button button-secondary" data-link href="${getRouteHref(buildUrl(`/catalog/${slug}`, { ...categoryFilters, page: categoryFilters.page - 1 }))}">← Назад</a>`);
+    if (categoryFilters.page < totalPages) pagination.insertAdjacentHTML('beforeend', `<a class="button button-primary" data-link href="${getRouteHref(buildUrl(`/catalog/${slug}`, { ...categoryFilters, page: categoryFilters.page + 1 }))}">Следующая →</a>`);
     setAppContent(section);
   } catch (error) {
     const category = state.hasRealCatalogProducts ? null : DEMO_CATEGORIES.find(item => item.slug === slug);
