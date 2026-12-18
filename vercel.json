@@ -17,7 +17,7 @@
   "crons": [
     {
       "path": "/api/internal/cron/shop-notifications",
-      "schedule": "*/5 * * * *"
+      "schedule": "0 9 * * *"
     }
   ]
 }
