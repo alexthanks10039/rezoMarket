@@ -179,7 +179,7 @@ A dedicated Docker Compose overlay now exists at `infra/docker-compose.integrati
 
 Setup:
 1. Copy `infra/.env.integration.example` to `infra/.env.integration`.
-2. Replace every `REPLACE_WITH_RANDOM_SECRET` with a unique random secret. Do not reuse any development, Preview or Production credentials.
+2. Replace every `REPLACE_WITH_RANDOM_SECRET` with a unique URL-safe base64url secret (for example, `openssl rand -base64 32 | tr '+/' '-_' | tr -d '='`). This matters because the local backend PostgreSQL URL embeds the password. Do not reuse any development, Preview or Production credentials.
 3. Start only the integration dependencies and application services:
    `docker compose -p rezo-market-integration -f infra/docker-compose.yml -f infra/docker-compose.integration.yml --env-file infra/.env.integration up -d postgres redis opensearch backend-svet vendure-server vendure-worker`
 4. Inspect health before tests:
@@ -221,3 +221,6 @@ Vendure's default `MoneyStrategy` uses precision 2 and stores prices in minor un
 
 
 The isolated startup command includes both Vendure server and worker. The worker is required for the BullMQ-backed Vendure job queue; starting only the API server would leave queued background jobs unprocessed.
+
+
+The E2E suite also validates that the order-tracking URL accepts the exact per-order secret and rejects a random secret. The account token and tracking token currently share the same random per-order secret; neither grants access to other orders.
