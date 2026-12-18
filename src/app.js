@@ -1099,27 +1099,210 @@ const renderNotFound = () => {
   setAppContent(element);
 };
 
+const parseImportCsv = (source) => {
+  const rows = [];
+  let row = [], field = '', quoted = false;
+  for (let i = 0; i < source.length; i += 1) {
+    const char = source[i], next = source[i + 1];
+    if (char === '"' && quoted && next === '"') { field += '"'; i += 1; }
+    else if (char === '"') quoted = !quoted;
+    else if (char === ',' && !quoted) { row.push(field); field = ''; }
+    else if ((char === '\n' || char === '\r') && !quoted) {
+      if (char === '\r' && next === '\n') i += 1;
+      row.push(field); field = '';
+      if (row.some(value => String(value).trim())) rows.push(row);
+      row = [];
+    } else field += char;
+  }
+  if (field.length || row.length) { row.push(field); if (row.some(value => String(value).trim())) rows.push(row); }
+  if (rows.length < 2) return [];
+  const headers = rows.shift().map(value => value.trim());
+  return rows.map(values => Object.fromEntries(headers.map((header, index) => [header, values[index] ?? ''])));
+};
+
+const adminRequest = async (path, options = {}) => {
+  const key = sessionStorage.getItem('rezo_market_admin_key') || '';
+  if (!key) throw new Error('Введите ключ администратора');
+  const response = await fetch(\`\${api.getApiBase()}\${path}\`, {
+    ...options,
+    headers: { 'Content-Type': 'application/json', 'x-admin-key': key, ...(options.headers || {}) },
+  });
+  const text = await response.text();
+  let result = {};
+  try { result = JSON.parse(text || '{}'); } catch { result = { message: text }; }
+  if (!response.ok || result.success === false) throw new Error(result.message || 'Ошибка запроса');
+  return result;
+};
+
+const renderImportBatch = (batch) => {
+  const counts = batch.counts || {};
+  const rows = batch.rows || [];
+  const body = document.querySelector('[data-import-result]');
+  if (!body) return;
+  body.innerHTML = \`
+    <div class="admin-card">
+      <h3>Предпросмотр импорта · \${escapeHtml(batch.id)}</h3>
+      <div class="grid grid-3">
+        <div><strong>\${Number(counts.total || 0)}</strong><p>Всего строк</p></div>
+        <div><strong>\${Number(counts.create || 0)}</strong><p>Новых</p></div>
+        <div><strong>\${Number(counts.update || 0)}</strong><p>Обновлений</p></div>
+        <div><strong>\${Number(counts.duplicate || 0)}</strong><p>Дубликатов</p></div>
+        <div><strong>\${Number(counts.invalid || 0)}</strong><p>Ошибок</p></div>
+        <div><strong>\${Number(counts.warnings || 0)}</strong><p>Предупреждений</p></div>
+      </div>
+      <div class="admin-import-table">
+        <table><thead><tr><th>Строка</th><th>Товар</th><th>Категория</th><th>Цена</th><th>Действие</th><th>Проверка</th></tr></thead>
+        <tbody>\${rows.map(row => {
+          const item = row.normalized_payload || {};
+          const errors = [...(row.errors || []), ...(row.warnings || [])];
+          return \`<tr><td>\${row.row_number}</td><td>\${escapeHtml(item.title || 'Без названия')}</td><td>\${escapeHtml(item.categoryTitle || 'Не сопоставлена')}</td><td>\${item.price != null ? formatPrice(item.price) : '—'}</td><td>\${escapeHtml(row.action)}</td><td>\${escapeHtml(errors.join(', ') || 'OK')}</td></tr>\`;
+        }).join('')}</tbody></table>
+      </div>
+      <div class="admin-actions">
+        \${batch.status === 'preview' && Number(counts.create || 0) + Number(counts.update || 0) > 0 ? \`<button class="button button-primary" type="button" data-import-approve="\${escapeHtml(batch.id)}">Подтвердить публикацию</button>\` : ''}
+      </div>
+    </div>
+  \`;
+  body.querySelector('[data-import-approve]')?.addEventListener('click', async () => {
+    if (!window.confirm('Опубликовать проверенные товары из этого импорта?')) return;
+    try {
+      const result = await adminRequest(\`/api/admin/shop/imports/\${encodeURIComponent(batch.id)}/approve\`, { method: 'POST', body: JSON.stringify({ confirm: true }) });
+      renderImportBatch(result.batch);
+      const status = document.querySelector('[data-admin-status]');
+      if (status) status.textContent = 'Импорт завершён. Проверьте количество опубликованных и пропущенных строк.';
+      await loadImportHistory();
+    } catch (error) {
+      const status = document.querySelector('[data-admin-status]');
+      if (status) status.textContent = error.message;
+    }
+  });
+};
+
+const loadImportHistory = async () => {
+  const target = document.querySelector('[data-import-history]');
+  if (!target) return;
+  try {
+    const result = await adminRequest('/api/admin/shop/imports?limit=20');
+    target.innerHTML = (result.items || []).map(item => \`
+      <button class="admin-history-item" type="button" data-import-open="\${escapeHtml(item.id)}">
+        <span><strong>\${escapeHtml(item.source_platform)}</strong><small>\${new Date(item.created_at).toLocaleString('ru-RU')}</small></span>
+        <span>\${escapeHtml(item.status)} · \${Number(item.counts?.total || 0)} строк</span>
+      </button>
+    \`).join('') || '<p>История импорта пока пуста.</p>';
+    target.querySelectorAll('[data-import-open]').forEach(button => button.addEventListener('click', async () => {
+      try {
+        const detail = await adminRequest(\`/api/admin/shop/imports/\${encodeURIComponent(button.dataset.importOpen)}\`);
+        renderImportBatch(detail.batch);
+      } catch (error) {
+        const status = document.querySelector('[data-admin-status]');
+        if (status) status.textContent = error.message;
+      }
+    }));
+  } catch (error) {
+    target.textContent = error.message;
+  }
+};
+
 const renderAdminModal = () => {
   const body = document.querySelector('[data-admin-modal-body]');
   if (!body) return;
 
-  body.innerHTML = `
+  body.innerHTML = \`
     <div class="admin-panel">
       <div class="admin-card">
-        <h3>Админка активирована</h3>
-        <p>Панель открывается как модальное окно. Здесь можно расширить интерфейс управления товарами, категориями и заказами.</p>
+        <h3>Доступ администратора</h3>
+        <div class="admin-inline">
+          <input type="password" autocomplete="current-password" placeholder="ADMIN_KEY" data-admin-key-input />
+          <button class="button button-primary" type="button" data-admin-connect>Подключить</button>
+        </div>
+        <p data-admin-status>Ключ хранится только в текущей сессии браузера.</p>
       </div>
       <div class="admin-card">
-        <h3>Загруженные категории</h3>
-        <p>На данный момент в приложении загружено <strong>${state.categories.length}</strong> категорий.</p>
-        ${state.categories.length ? `<ul>${state.categories.map((category) => `<li>${category.title}</li>`).join('')}</ul>` : '<p>Категории ещё не загружены.</p>'}
+        <h3>Импорт каталога Kaspi</h3>
+        <p>Загрузите CSV или JSON-экспорт. Сначала создаётся предпросмотр, товары не публикуются до отдельного подтверждения.</p>
+        <label>Файл CSV / JSON<input type="file" accept=".csv,.json,application/json,text/csv" data-import-file /></label>
+        <label>Или вставьте CSV / JSON<textarea rows="8" data-import-payload placeholder='[{"source_external_id":"123456789","source_url":"https://kaspi.kz/shop/p/item-123456789/","title":"Название","category":"Категория Kaspi","price":1000,"currency":"KZT","image_urls":["https://..."]}]'></textarea></label>
+        <label>Ссылка на магазин Kaspi<input type="url" data-import-source placeholder="https://kaspi.kz/shop/..." /></label>
+        <label>Сопоставление категорий JSON<textarea rows="3" data-import-mappings placeholder='{"Категория Kaspi":"slug-kategorii-na-sayte"}'></textarea></label>
+        <div class="admin-actions"><button class="button button-primary" type="button" data-import-preview>Проверить и подготовить импорт</button></div>
+        <div data-import-result></div>
       </div>
       <div class="admin-card">
-        <h3>Статус интеграции</h3>
-        <p>Backend-админка доступна через API-пути <code>/api/admin/shop/*</code>. Для работы нужен валидный ключ администратора.</p>
+        <h3>Сопоставление категорий</h3>
+        <div class="admin-inline">
+          <input type="text" placeholder="Название категории Kaspi" data-map-source />
+          <select data-map-target>\${state.categories.map(category => \`<option value="\${escapeHtml(category.slug)}">\${escapeHtml(category.title)}</option>\`).join('')}</select>
+          <button class="button button-secondary" type="button" data-map-save>Сохранить</button>
+        </div>
+        <p>Сопоставление применяется при следующем предпросмотре импорта.</p>
+      </div>
+      <div class="admin-card">
+        <h3>История импорта</h3>
+        <div data-import-history>Подключите ключ администратора, чтобы загрузить историю.</div>
+      </div>
+      <div class="admin-card">
+        <h3>Состояние каталога</h3>
+        <p>Загруженные категории: <strong>\${state.categories.length}</strong>.</p>
+        <p>Импорт не удаляет товары, которых не оказалось в очередной выгрузке.</p>
       </div>
     </div>
-  `;
+  \`;
+
+  const keyInput = body.querySelector('[data-admin-key-input]');
+  const status = body.querySelector('[data-admin-status]');
+  keyInput.value = sessionStorage.getItem('rezo_market_admin_key') || '';
+  body.querySelector('[data-admin-connect]')?.addEventListener('click', async () => {
+    sessionStorage.setItem('rezo_market_admin_key', keyInput.value.trim());
+    try {
+      await loadImportHistory();
+      if (status) status.textContent = 'Доступ подтверждён.';
+    } catch (error) {
+      if (status) status.textContent = error.message;
+    }
+  });
+  body.querySelector('[data-import-file]')?.addEventListener('change', async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    body.querySelector('[data-import-payload]').value = await file.text();
+  });
+  body.querySelector('[data-import-preview]')?.addEventListener('click', async () => {
+    try {
+      const source = body.querySelector('[data-import-payload]').value.trim();
+      const parsed = source.startsWith('[') || source.startsWith('{') ? JSON.parse(source) : parseImportCsv(source);
+      const rows = Array.isArray(parsed) ? parsed : parsed.rows;
+      const mappingsText = body.querySelector('[data-import-mappings]').value.trim();
+      const categoryMappings = mappingsText ? JSON.parse(mappingsText) : {};
+      const result = await adminRequest('/api/admin/shop/imports/preview', {
+        method: 'POST',
+        body: JSON.stringify({
+          sourcePlatform: 'kaspi',
+          sourceUrl: body.querySelector('[data-import-source]').value.trim() || null,
+          rows,
+          categoryMappings,
+        }),
+      });
+      renderImportBatch(result.batch);
+      if (status) status.textContent = 'Предпросмотр готов. Проверьте ошибки и сопоставление категорий.';
+      await loadImportHistory();
+    } catch (error) {
+      if (status) status.textContent = error.message || 'Не удалось подготовить импорт.';
+    }
+  });
+  body.querySelector('[data-map-save]')?.addEventListener('click', async () => {
+    try {
+      const result = await adminRequest('/api/admin/shop/imports/category-mappings', {
+        method: 'PUT',
+        body: JSON.stringify({
+          sourcePlatform: 'kaspi',
+          sourceCategory: body.querySelector('[data-map-source]').value.trim(),
+          categorySlug: body.querySelector('[data-map-target]').value,
+        }),
+      });
+      if (status) status.textContent = \`Категория сопоставлена: \${result.mapping.source_category}.\`;
+    } catch (error) {
+      if (status) status.textContent = error.message;
+    }
+  });
 };
 
 const renderAdmin = () => {
