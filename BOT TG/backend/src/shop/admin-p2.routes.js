@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
-import { requireAdminKey } from '../modules/shared/admin-auth.js';
+import { requireAdminKey, getAdminPermissions } from '../modules/shared/admin-auth.js';
 import { pool } from './db.js';
 
 export const adminP2Router = Router();
@@ -13,6 +13,8 @@ const fail = (res, error, fallback) => {
 const clean = (value, max = 10000) => String(value ?? '').trim().slice(0, max);
 const validSlug = (value) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
 const ORDER_STATUSES = new Set(['new','confirmed','processing','shipped','completed','cancelled','refunded']);
+
+adminP2Router.get('/api/admin/shop/session', (req, res) => res.json({ success:true, permissions:getAdminPermissions(req.adminRole) }));
 
 adminP2Router.get('/api/shop/pages/:slug', async (req, res) => {
   if (!pool) return res.status(503).json({ success:false,message:'Database unavailable' });
