@@ -40,3 +40,21 @@ CREATE INDEX IF NOT EXISTS idx_shop_manager_tasks_customer
 DROP TRIGGER IF EXISTS trg_shop_manager_tasks_admin_history ON shop_manager_tasks;
 CREATE TRIGGER trg_shop_manager_tasks_admin_history AFTER INSERT OR UPDATE OR DELETE
   ON shop_manager_tasks FOR EACH ROW EXECUTE FUNCTION shop_log_admin_change('manager_task');
+
+
+-- Keep the cart inactivity clock accurate when any line is added, changed or removed.
+CREATE OR REPLACE FUNCTION shop_touch_cart_activity() RETURNS trigger AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    UPDATE shop_carts SET updated_at=now() WHERE session_id=OLD.session_id;
+    RETURN OLD;
+  END IF;
+  UPDATE shop_carts SET updated_at=now() WHERE session_id=NEW.session_id;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_shop_cart_activity ON shop_cart_items;
+CREATE TRIGGER trg_shop_cart_activity
+  AFTER INSERT OR UPDATE OR DELETE ON shop_cart_items
+  FOR EACH ROW EXECUTE FUNCTION shop_touch_cart_activity();
