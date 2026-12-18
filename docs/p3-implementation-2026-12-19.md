@@ -192,3 +192,10 @@ Setup:
 The overlay uses separate host ports (PostgreSQL 15433, Redis 16380, OpenSearch 19201/19601, Vendure 13002, backend 13000), separate named volumes, no Telegram credentials and Telegram dry-run. Vendure schema synchronization is enabled only against the disposable integration database. The regular compose file and all Preview/Production resources remain unchanged.
 
 Important: this is a reproducible isolation recipe, not a claim that the stack has been started or tested. The overlay still needs a Docker Compose config validation and an actual isolated run on a machine with Docker.
+
+
+The integration PostgreSQL initialization script applies the numbered application migrations 001–009 only when the isolated overlay sets `APPLY_SHOP_MIGRATIONS=true`. The regular development compose does not set this flag and therefore skips the script. The integration backend image uses a dedicated Dockerfile that includes the test directory; the normal backend image remains unchanged.
+
+Before running `npm run test:integration`, the isolated Vendure and local REZO catalog must contain at least one matching, published, in-stock test product (same SKU/slug mapping) and Vendure catalog sync must have populated the isolated OpenSearch index. The current test suite intentionally verifies this prerequisite rather than creating arbitrary catalog data. This seed step is still manual; a deterministic Vendure+local catalog seed fixture is a remaining automation task.
+
+The integration test now also repeats checkout with the same idempotency key and per-order access secret, asserting that the same local order and token are returned rather than creating a duplicate.
