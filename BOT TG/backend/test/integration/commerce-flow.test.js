@@ -13,6 +13,8 @@ const assertSafeIntegrationTarget = () => {
     INTEGRATION_VENDURE_ISOLATED: process.env.INTEGRATION_VENDURE_ISOLATED === 'true',
     INTEGRATION_OPENSEARCH_ISOLATED: process.env.INTEGRATION_OPENSEARCH_ISOLATED === 'true',
     TELEGRAM_DRY_RUN: process.env.TELEGRAM_DRY_RUN === 'true',
+    SMS_DRY_RUN: process.env.SMS_DRY_RUN === 'true',
+    OTP_SECRET: Boolean(process.env.OTP_SECRET && process.env.OTP_SECRET.length >= 32),
     INTEGRATION_ADMIN_KEY: Boolean(adminKey),
   };
   const missing = Object.entries(required).filter(([, ok]) => !ok).map(([key]) => key);
