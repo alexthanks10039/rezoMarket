@@ -246,13 +246,13 @@ p3Router.get('/api/shop/account/orders', async (req,res) => {
     [customer.rows[0].id]
   );
   const items = await pool.query(
-    'SELECT i.order_id,i.title,i.sku,i.unit_price,i.quantity FROM shop_order_items i JOIN shop_orders o ON o.id=i.order_id WHERE o.customer_id=$1 ORDER BY i.id',
+    'SELECT i.order_id,i.product_id,i.title,i.sku,i.unit_price,i.quantity FROM shop_order_items i JOIN shop_orders o ON o.id=i.order_id WHERE o.customer_id=$1 ORDER BY i.id',
     [customer.rows[0].id]
   );
   const byOrder = new Map();
   for (const item of items.rows) {
     if (!byOrder.has(item.order_id)) byOrder.set(item.order_id, []);
-    byOrder.get(item.order_id).push({ title:item.title,sku:item.sku,unitPrice:Number(item.unit_price),quantity:item.quantity });
+    byOrder.get(item.order_id).push({ productId:item.product_id,title:item.title,sku:item.sku,unitPrice:Number(item.unit_price),quantity:item.quantity });
   }
   res.json({ success:true, customer:{ name:customer.rows[0].full_name,phone:customer.rows[0].phone,email:customer.rows[0].email,city:customer.rows[0].city }, orders:orders.rows.map(row=>mapOrder(row,byOrder.get(row.id)||[])) });
 });
