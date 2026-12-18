@@ -1002,7 +1002,9 @@ const renderAccount = async () => {
   }
   try {
     const response = await api.fetchAccountOrders(token);
-    const profile = await api.fetchAccountProfile(token);
+    let profile = {addresses:[],favorites:[]};
+    let profileVerified = false;
+    try { profile = await api.fetchAccountProfile(token); profileVerified = true; } catch { /* Order-scoped checkout tokens cannot access customer-wide profile data. */ }
     const rows = (response.orders || []).map(order => `
       <article class="glass-card" style="padding:20px;margin:12px 0">
         <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><strong>Заказ №${escapeHtml(order.id)}</strong><span>${escapeHtml(order.status)}</span></div>
@@ -1024,8 +1026,8 @@ const renderAccount = async () => {
     target.innerHTML = `
       <p>Здравствуйте, ${escapeHtml(response.customer?.name || '')}.</p>
       <h2>Заказы</h2>${rows || '<p>Заказов пока нет.</p>'}
-      <h2>Адреса доставки</h2>${addresses || '<p>Сохранённых адресов пока нет.</p>'}
-      <form data-address-form class="page-panel" style="padding:16px;margin:12px 0">
+      <h2>Адреса доставки</h2>${profileVerified ? (addresses || '<p>Сохранённых адресов пока нет.</p>') : '<p>Подтвердите телефон выше, чтобы управлять адресами и избранным.</p>'}
+      ${profileVerified ? `<form data-address-form class="page-panel" style="padding:16px;margin:12px 0">
         <h3>Добавить адрес</h3>
         <input name="label" placeholder="Название, например Дом" maxlength="80" />
         <input name="recipientName" placeholder="Получатель" required maxlength="160" />
@@ -1034,8 +1036,8 @@ const renderAccount = async () => {
         <input name="address" placeholder="Улица, дом, квартира" required maxlength="500" />
         <label><input name="isDefault" type="checkbox" /> Сделать основным</label>
         <button class="button button-secondary" type="submit">Сохранить адрес</button>
-      </form>
-      <h2>Избранное</h2>${favorites || '<p>Избранных товаров пока нет.</p>'}
+      </form>` : ''}
+      <h2>Избранное</h2>${profileVerified ? (favorites || '<p>Избранных товаров пока нет.</p>') : '<p>Доступно после подтверждения телефона.</p>'}
       <button class="button button-ghost" type="button" data-account-logout>Выйти из кабинета на этом устройстве</button>`;
     target.querySelectorAll('[data-reorder]').forEach(button=>button.addEventListener('click',async()=>{
       const order=(response.orders||[]).find(item=>item.id===button.dataset.reorder);
