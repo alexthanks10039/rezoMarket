@@ -315,7 +315,7 @@ const renderHero = () => {
       </form>
       <div class="hero-actions">
         <a class="button button-secondary" data-link href="${getRouteHref('/selection')}">Помощь с выбором</a>
-        <a class="button button-ghost" href="/selection" data-link>Связаться с менеджером</a>
+        <a class="button button-ghost" href="/contacts" data-link>Контакты магазина</a>
       </div>
     </div>
     <div class="hero-panel">
@@ -1318,7 +1318,7 @@ const renderAssistant = () => {
 
 const renderSelection = () => {
   setPageTitle('Помощь с выбором');
-  addAnalytics({ eventType: 'selection_form_viewed', source: 'frontend' });
+  addAnalytics({ eventType: 'selection_form_viewed', source: 'frontend', meta: { formVariant: 'B' } });
 
   const section = document.createElement('section');
   section.className = 'section selection-page';
@@ -1368,7 +1368,7 @@ const renderSelection = () => {
       </div>
       <div class="selection-submit-row">
         <button class="button button-primary" type="submit">Отправить заявку</button>
-        <p class="form-note">Отправляя заявку, вы соглашаетесь на обработку контактных данных для ответа на запрос.</p>
+        <p class="form-note">Контактные данные нужны, чтобы менеджер мог ответить на вашу заявку.</p>
       </div>
       <p class="selection-form-status" data-selection-status role="status" aria-live="polite"></p>
     </form>
@@ -1401,7 +1401,7 @@ const renderSelection = () => {
 
     try {
       await api.submitSelectionRequest(payload);
-      addAnalytics({ eventType: 'selection_form_submitted', source: 'frontend' });
+      addAnalytics({ eventType: 'selection_form_submitted', source: 'frontend', meta: { formVariant: 'B' } });
       setAppContent(renderSelectionSuccess());
     } catch (error) {
       status.textContent = error.message || 'Не удалось отправить заявку. Проверьте соединение и попробуйте ещё раз.';
