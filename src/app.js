@@ -431,7 +431,7 @@ const renderCatalog = () => {
   setAppContent(page);
 };
 
-const renderCategory = asyncconst renderCategory = async ({ params }) => {
+const renderCategory = async ({ params }) => {
   const slug = params[1];
   setPageTitle(`Категория ${slug} - купить в Алматы`);
   addAnalytics({ eventType: 'category_view', categoryId: slug, source: 'frontend' });
