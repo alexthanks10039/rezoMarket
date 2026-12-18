@@ -236,3 +236,6 @@ Migration `010_p3_phone_otp_verification.sql` adds hashed OTP challenge storage 
 SMS delivery uses an explicit generic HTTP adapter configured with `SMS_API_URL` and `SMS_API_TOKEN` (Bearer token, JSON `{to,message}`). No SMS provider is assumed or hardcoded. If it is not configured, the request fails closed with 503. In the disposable integration overlay only, `SMS_DRY_RUN=true` permits a test challenge; the debug code is exposed only when the database isolation flag and isolated environment are both set. Never set these flags outside disposable integration.
 
 The integration env template includes a separate `OTP_SECRET`; use a unique URL-safe random value, never a development/Preview/Production secret. Real SMS provider credentials and a real delivery test are still required before enabling OTP in Preview or Production.
+
+
+OTP request creation serializes per normalized phone number with a PostgreSQL advisory transaction lock, so concurrent requests cannot bypass the three-per-15-minute limit. Challenge verification locks the selected challenge row; successful codes are consumed exactly once.
