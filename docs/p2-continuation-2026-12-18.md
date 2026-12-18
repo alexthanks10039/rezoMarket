@@ -63,7 +63,7 @@ Production Neon branch `main` was not modified.
 - `GET /api/shop/pages/:slug` (published only)
 - `GET /api/shop/settings` (public contact fields only)
 
-Admin routes accept `ADMIN_KEY`/`ADMIN_OWNER_KEY`, `ADMIN_MANAGER_KEY`, and `ADMIN_EDITOR_KEY` in the `x-admin-key` header. Keys are kept only in browser session storage. Owner has full access; manager can operate catalog/orders/requests/channels but cannot delete or change store settings; editor can create and edit CMS pages only. Configure the manager/editor secrets as Preview-only Vercel environment variables scoped to branch `rezo-market`. This is role-based shared-secret authentication, not individual user accounts; Neon `shop_admin_users` is not wired into login.
+Admin routes accept `ADMIN_KEY`/`ADMIN_OWNER_KEY`, `ADMIN_MANAGER_KEY`, and `ADMIN_EDITOR_KEY` in the `x-admin-key` header. Keys are kept only in browser session storage. Owner has full access; manager can operate catalog/orders/requests/channels but cannot delete or change store settings; editor can create and edit CMS pages only. Manager/editor secrets have been generated and configured as encrypted Preview-only Vercel environment variables scoped to branch `rezo-market`. This is role-based shared-secret authentication, not individual user accounts; Neon `shop_admin_users` is not wired into login.
 
 ## Remaining P2 acceptance work
 
@@ -86,3 +86,7 @@ Production deployment and Production database remain unchanged.
 - Added direct image upload from the product editor; binary files are validated by MIME and file signature and stored in `shop_media_assets`. Maximum upload size is 3 MB to stay within serverless request limits.
 - Added public media delivery endpoint and audit logging for uploaded media.
 - Migration 007 applied to Neon Preview only; the `shop_media_assets` audit trigger was installed.
+
+## Deployment status
+
+The current GitHub branch contains all code changes through the P2 media/RBAC release. A new Vercel Preview deployment was attempted but the Vercel API returned `api-deployments-free-per-day` with a 24-hour retry window. The existing READY Preview deployment predates these changes. Production and the production database remain untouched.
