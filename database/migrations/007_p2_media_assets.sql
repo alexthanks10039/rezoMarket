@@ -3,7 +3,7 @@ CREATE TABLE IF NOT EXISTS shop_media_assets (
   id text PRIMARY KEY,
   filename text NOT NULL,
   mime_type text NOT NULL CHECK (mime_type IN ('image/jpeg','image/png','image/webp','image/gif')),
-  size_bytes integer NOT NULL CHECK (size_bytes > 0 AND size_bytes <= 4194304),
+  size_bytes integer NOT NULL CHECK (size_bytes > 0 AND size_bytes <= 3145728),
   content bytea NOT NULL,
   created_by text NOT NULL DEFAULT 'admin',
   created_at timestamptz NOT NULL DEFAULT now(),
