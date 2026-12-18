@@ -158,7 +158,7 @@ Fix committed on the QA branch:
 - Checkout accepts the storefront-generated random per-checkout secret (or generates one server-side if absent) so an idempotent retry can recover access to the same order. The secret is hashed in storage.
 - Migration 009 adds `order_id` to `shop_customer_access_tokens`, linked to `shop_orders`.
 - A token is stored against the exact order created by that checkout; it cannot be reused for another order because token hashes are unique.
-- `GET /api/shop/account/orders` now returns only the order bound to that token, not all orders grouped by phone. This preserves retry recovery while preventing access to other orders grouped by an unverified phone number.
+- `GET /api/shop/account/orders` now returns only the order bound to that token, not all orders grouped by phone. Profile fields are read from that order rather than the shared CRM contact, so unverified checkouts cannot expose an existing customer's email/city. This preserves retry recovery while preventing access to other orders grouped by an unverified phone number.
 - Legacy tokens with no `order_id` are rejected by the account endpoint. Existing order tracking remains independently protected by the per-order tracking-token hash.
 - Full customer-wide order history must remain disabled until a phone/email OTP verification flow is implemented.
 
