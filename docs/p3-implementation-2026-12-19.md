@@ -181,7 +181,7 @@ Setup:
 1. Copy `infra/.env.integration.example` to `infra/.env.integration`.
 2. Replace every `REPLACE_WITH_RANDOM_SECRET` with a unique random secret. Do not reuse any development, Preview or Production credentials.
 3. Start only the integration dependencies and application services:
-   `docker compose -p rezo-market-integration -f infra/docker-compose.yml -f infra/docker-compose.integration.yml --env-file infra/.env.integration up -d postgres redis opensearch backend-svet vendure-server`
+   `docker compose -p rezo-market-integration -f infra/docker-compose.yml -f infra/docker-compose.integration.yml --env-file infra/.env.integration up -d postgres redis opensearch backend-svet vendure-server vendure-worker`
 4. Inspect health before tests:
    `docker compose -p rezo-market-integration -f infra/docker-compose.yml -f infra/docker-compose.integration.yml --env-file infra/.env.integration ps`
 5. Run the suite inside the isolated backend container:
@@ -218,3 +218,6 @@ The integration seed acceptance now requires all three outputs: Vendure products
 ### Currency precision correction
 
 Vendure's default `MoneyStrategy` uses precision 2 and stores prices in minor units. The product importer now multiplies KZT major-unit prices by 100 before writing variants; checkout quotes divide the Vendure value by 100; OpenSearch and the local website-channel projection also expose KZT major units. The integration suite checks that catalog search price equals the checkout quote and that the persisted Vendure draft-order total divided by 100 equals the local order total. Reference: Vendure's [money handling documentation](https://docs.vendure.io/current/framework/core-concepts/money).
+
+
+The isolated startup command includes both Vendure server and worker. The worker is required for the BullMQ-backed Vendure job queue; starting only the API server would leave queued background jobs unprocessed.
