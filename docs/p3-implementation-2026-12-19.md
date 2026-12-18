@@ -199,3 +199,10 @@ The integration PostgreSQL initialization script applies the numbered applicatio
 Before running `npm run test:integration`, the isolated Vendure and local REZO catalog must contain at least one matching, published, in-stock test product (same SKU/slug mapping) and Vendure catalog sync must have populated the isolated OpenSearch index. The current test suite intentionally verifies this prerequisite rather than creating arbitrary catalog data. This seed step is still manual; a deterministic Vendure+local catalog seed fixture is a remaining automation task.
 
 The integration test now also repeats checkout with the same idempotency key and per-order access secret, asserting that the same local order and token are returned rather than creating a duplicate.
+
+
+### Deterministic catalog setup for integration journey
+
+The integration suite now starts by calling the existing authenticated `POST /api/admin/integrations/vendure/import-seed` endpoint. This imports the backend's active seed categories/products into the isolated Vendure instance, creates the KZ zero-tax/pickup/manager-payment test commerce settings when missing, and rebuilds the isolated OpenSearch catalog projection. The suite asserts that categories, products and indexed documents were actually created before it attempts catalog search and checkout.
+
+This reuses the existing idempotent seed importer instead of maintaining a second divergent fixture. It is safe only because the test guard requires an explicitly isolated Vendure/OpenSearch/database environment and the dedicated Compose overlay points all three services at disposable volumes/databases. Do not run this test against Preview or Production.
