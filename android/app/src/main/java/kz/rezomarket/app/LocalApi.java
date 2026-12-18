@@ -172,10 +172,10 @@ final class LocalApi extends NanoHTTPD {
   }
 
   Response admin(IHTTPSession s,String p,String m,Map<String,String> q,JSONObject b,SQLiteDatabase d)throws Exception{
-    String dev=s.getHeaders().getOrDefault("x-admin-dev-mode","false");String key=s.getHeaders().getOrDefault("x-admin-key","");
-    if(!p.equals("/api/admin/shop/session")&&!p.equals("/api/admin/shop/login")&&!"true".equals(dev)&&!"offline-preview-admin".equals(key))return error(401,"Включите Dev Mode для локального предпросмотра или используйте локальный ключ.");
+    String dev=s.getHeaders().getOrDefault("x-admin-dev-mode","false");String key=s.getHeaders().getOrDefault("x-admin-key","");String auth=s.getHeaders().getOrDefault("authorization","");String bearer=auth.startsWith("Bearer ")?auth.substring(7):"";
+    if(!p.equals("/api/admin/shop/session")&&!p.equals("/api/admin/shop/login")&&!"true".equals(dev)&&!"offline-preview-admin".equals(key)&&!"rezo-local-admin-token".equals(bearer))return error(401,"Требуется вход администратора.");
     if(p.equals("/api/admin/shop/session"))return json(obj("success",true,"authenticated",true,"mode","offline-preview","role","admin","permissions",obj("role","admin","products","write","orders","write","settings","write"),"user",obj("id","local-admin","email","admin@local")));
-    if(p.equals("/api/admin/shop/login"))return json(obj("success",true,"key","offline-preview-admin","token","offline-preview-admin"));
+    if(p.equals("/api/admin/shop/login")){if("admin".equals(b.optString("username"))&&"rezo-local-2026".equals(b.optString("password")))return json(obj("success",true,"token","rezo-local-admin-token","role","admin"));return error(401,"Неверный логин или пароль");}
     if(p.equals("/api/admin/shop/products")||p.startsWith("/api/admin/shop/products/")){
       String rid=lastId(p,"products");if(p.equals("/api/admin/shop/products")&&m.equals("GET"))return json(wrap("items",all(d,"products")));
       if(p.equals("/api/admin/shop/products")&&m.equals("POST")){String pid=str(b,"id",id());JSONObject x=normalizeProduct(d,b,pid);save(d,"products",x);history(d,"product",pid,"created",x.optString("title"));return json(obj("success",true,"product",x));}
