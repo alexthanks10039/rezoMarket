@@ -98,7 +98,7 @@ final class LocalApi extends NanoHTTPD {
   Response error(int code,String msg){Response.Status st=code==401?Response.Status.UNAUTHORIZED:code==404?Response.Status.NOT_FOUND:Response.Status.BAD_REQUEST;return newFixedLengthResponse(st,"application/json; charset=utf-8",obj("success",false,"message",msg).toString());}
   @Override public Response serve(IHTTPSession s){
     String path=s.getUri(),method=s.getMethod().name();Map<String,String> q=s.getParms(),files=new HashMap<>();
-    JSONObject b=readBody(s,files);SQLiteDatabase d=db.getWritableDatabase();
+    JSONObject b=(method.equals("GET")||method.equals("HEAD"))?new JSONObject():readBody(s,files);SQLiteDatabase d=db.getWritableDatabase();
     try{
       if(!path.startsWith("/api/"))return staticAsset(path);
       if(path.equals("/api/health"))return json(obj("ok",true,"mode","offline","database","sqlite"));
