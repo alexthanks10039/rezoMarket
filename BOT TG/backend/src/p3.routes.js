@@ -309,7 +309,7 @@ p3Router.post('/api/admin/shop/customers/:id/notes', requireAdminKey, async (req
 
 const isValidCronRequest = (req) => {
   const secret = String(process.env.CRON_SECRET || '');
-  const supplied = String(req.headers.authorization || '').replace(/^Bearer\\s+/i,'').trim();
+  const supplied = String(req.headers.authorization || '').replace(/^Bearer\s+/i,'').trim();
   if (!secret || !supplied) return false;
   const expectedBuffer = Buffer.from(secret);
   const suppliedBuffer = Buffer.from(supplied);
