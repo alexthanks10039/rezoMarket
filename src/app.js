@@ -1286,9 +1286,9 @@ const renderNotFound = () => {
     core.classList.remove('is-pinging'); void core.offsetWidth; core.classList.add('is-pinging');
     if (reducedMotion) draw();
   };
-  canvas.addEventListener('pointermove', onPointerMove);
-  canvas.addEventListener('pointerleave', onPointerLeave);
-  canvas.addEventListener('pointerdown', onPulse);
+  element.addEventListener('pointermove', onPointerMove);
+  element.addEventListener('pointerleave', onPointerLeave);
+  element.addEventListener('pointerdown', onPulse);
   core.addEventListener('click', onPulse);
   resize();
   notFoundResizeObserver = new ResizeObserver(resize);
@@ -1753,6 +1753,11 @@ const matchRoute = (path) => {
 const renderRoute = () => {
   const path = getCurrentPath();
   const match = matchRoute(path);
+  if (match && notFoundFrame) {
+    cancelAnimationFrame(notFoundFrame);
+    notFoundFrame = 0;
+    notFoundResizeObserver?.disconnect();
+  }
   renderHeader();
   setAdminModalOpen(path === '/admin');
   if (!match) {
