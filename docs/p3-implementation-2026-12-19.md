@@ -26,8 +26,8 @@ Database migration: `008_p3_crm_checkout_outbox.sql` — committed, not applied
 - CRM captures lifetime order count/value, last order, email, city, preferred contact, manager assignment and internal notes.
 - Admin API supports customer search, customer detail, manager assignment and notes.
 - Added a CRM workspace to the existing role-aware admin panel.
-- Added a customer account access token (random bearer token; only SHA-256 hash is stored in PostgreSQL) with 180-day expiry.
-- Customer account endpoint returns order history; storefront has a basic `/account` page and repeat-order action.
+- Added a per-order customer access token (random bearer token; only SHA-256 hash is stored in PostgreSQL) with 180-day expiry. It is not a verified customer identity.
+- Customer account endpoint returns only the order bound to that token; storefront has a basic `/account` page and repeat-order action. Multi-order history is deferred until OTP verification.
 
 ### P3.3 — Telegram notification reliability
 - Added a durable notification outbox with pending/processing/sent/failed states, attempt count, retry time and last error.
@@ -48,7 +48,7 @@ Database migration: `008_p3_crm_checkout_outbox.sql` — committed, not applied
 - `POST /api/admin/shop/notifications/retry` — retry due Telegram messages.
 
 ## Migration 008
-Creates `shop_customers`, `shop_customer_notes`, `shop_customer_access_tokens`, `shop_notification_outbox`, adds CRM/idempotency/tracking fields to `shop_orders`, indexes and audit triggers. It is committed only; it has not been run on Neon while Preview is frozen.
+Migration 008 creates `shop_customers`, `shop_customer_notes`, `shop_customer_access_tokens`, `shop_notification_outbox`, adds CRM/idempotency/tracking fields to `shop_orders`, indexes and audit triggers. Migration 009 adds the order binding for customer access tokens. Both are committed only; neither has been run on Neon while Preview is frozen.
 
 ## Validation performed
 - JavaScript parser checks passed for P3 routes, admin P2 routes, backend entrypoint, Vendure order service, storefront app, admin UI and API module.
