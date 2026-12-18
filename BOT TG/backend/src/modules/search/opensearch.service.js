@@ -43,7 +43,8 @@ export const toCatalogDocument = (product) => {
     category: category.title || category.name || category.slug || product.category || '',
     categorySlug: category.slug || category.code || product.categoryId || '',
     collection: category.name || category.title || product.collection || '',
-    price: Number(product.price ?? variant.price ?? 0),
+    // Vendure variant prices are minor units; local fallback records are already KZT major units.
+    price: Number(product.price ?? variant.price ?? 0) / (product.variants?.length || product.variant ? 100 : 1),
     currency: product.currency || variant.currencyCode || 'KZT',
     inStock,
     stockQty,
