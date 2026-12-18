@@ -510,6 +510,8 @@ const renderCatalog = async () => {
     q: params.q || '',
     brand: params.brand || '',
     inStock: params.inStock || '',
+    minPrice: params.minPrice || '',
+    maxPrice: params.maxPrice || '',
     sort: params.sort || 'newest',
     page: Math.max(1, Number(params.page) || 1),
     limit: 24,
@@ -526,14 +528,21 @@ const renderCatalog = async () => {
     ]);
     const apiItems = (response.items || []).filter(product => !isDemoProduct(product));
     const qText = filters.q.trim().toLowerCase();
-    const demoItems = state.hasRealCatalogProducts ? [] : DEMO_PRODUCTS.filter(product => !qText || [product.title, product.subtitle, product.categoryTitle, product.sku, product.description].join(' ').toLowerCase().includes(qText));
+    let demoItems = state.hasRealCatalogProducts ? [] : DEMO_PRODUCTS.filter(product => !qText || [product.title, product.subtitle, product.categoryTitle, product.sku, product.description].join(' ').toLowerCase().includes(qText));
+    if (filters.brand) demoItems = demoItems.filter(product => product.brand === filters.brand);
+    if (filters.minPrice) demoItems = demoItems.filter(product => Number(product.price) >= Number(filters.minPrice));
+    if (filters.maxPrice) demoItems = demoItems.filter(product => Number(product.price) <= Number(filters.maxPrice));
+    if (filters.inStock === 'true') demoItems = demoItems.filter(product => product.inStock === true);
+    if (filters.inStock === 'false') demoItems = demoItems.filter(product => product.inStock !== true);
+    if (filters.sort === 'price_asc') demoItems.sort((a,b) => a.price - b.price);
+    if (filters.sort === 'price_desc') demoItems.sort((a,b) => b.price - a.price);
     const visibleItems = [...apiItems, ...demoItems];
     const total = state.hasRealCatalogProducts ? Number(response.total || apiItems.length) : visibleItems.length;
     const pageItems = state.hasRealCatalogProducts ? apiItems : visibleItems.slice((filters.page - 1) * filters.limit, filters.page * filters.limit);
     const totalPages = Math.max(1, Math.ceil(total / filters.limit));
     const section = document.createElement('section');
     section.className = 'section catalog-page';
-    section.innerHTML = `<div class="catalog-breadcrumb"><a data-link href="${getRouteHref('/')}">Главная</a><span>/</span><span>Каталог</span></div><div class="section-heading"><span class="kicker">Каталог товаров</span><h1>Каталог REZO MARKET</h1><p>Ищите товары по названию, бренду и характеристикам. Сравнивайте предложения и выбирайте удобный способ покупки.</p></div><div class="catalog-layout"><aside class="catalog-sidebar"><div class="catalog-side-block"><h3>Категории</h3><a class="catalog-side-link ${!params.category ? 'active' : ''}" data-link href="${getRouteHref('/catalog')}">Все категории</a>${state.categories.map(category => `<a class="catalog-side-link ${params.category === category.slug ? 'active' : ''}" data-link href="${getRouteHref('/catalog/' + category.slug)}">${escapeHtml(category.title)}<small>${Number(category.productsCount || 0)}</small></a>`).join('')}</div><div class="catalog-side-block"><h3>Нужна помощь?</h3><p>Не нашли нужный товар? Расскажите, что ищете, и мы поможем.</p><a class="button button-secondary button-sm" data-link href="${getRouteHref('/selection')}">Помощь с выбором</a></div></aside><div class="catalog-main"><form class="catalog-filter-panel glass-card" data-catalog-filters><div class="catalog-search-line"><input name="q" type="search" value="${escapeHtml(filters.q)}" placeholder="Название товара, бренд или ключевое слово"><button class="button button-primary" type="submit">Найти</button></div><div class="catalog-filter-grid"><label>Бренд<select name="brand"><option value="">Все бренды</option>${(options.brands || []).map(v => `<option value="${escapeHtml(v)}" ${filters.brand === v ? 'selected' : ''}>${escapeHtml(v)}</option>`).join('')}</select></label><label>Наличие<select name="inStock"><option value="">Любое</option><option value="true" ${filters.inStock === 'true' ? 'selected' : ''}>В наличии</option><option value="false" ${filters.inStock === 'false' ? 'selected' : ''}>Под заказ</option></select></label><label>Сортировка<select name="sort"><option value="newest" ${filters.sort === 'newest' ? 'selected' : ''}>Сначала новые</option><option value="price_asc" ${filters.sort === 'price_asc' ? 'selected' : ''}>Сначала дешевле</option><option value="price_desc" ${filters.sort === 'price_desc' ? 'selected' : ''}>Сначала дороже</option><option value="in_stock" ${filters.sort === 'in_stock' ? 'selected' : ''}>Сначала в наличии</option><option value="discount" ${filters.sort === 'discount' ? 'selected' : ''}>По скидке</option></select></label></div><div class="catalog-filter-actions"><button class="button button-primary" type="submit">Применить фильтры</button><a class="button button-ghost" data-link href="${getRouteHref('/catalog')}">Сбросить</a></div></form><div class="catalog-results-head"><strong>${total} ${formatItemsCount(total)}</strong><span>Страница ${filters.page} из ${totalPages}</span></div><div class="grid grid-3 catalog-product-grid" data-catalog-products></div><div class="catalog-pagination" data-catalog-pagination></div></div></div>`;
+    section.innerHTML = `<div class="catalog-breadcrumb"><a data-link href="${getRouteHref('/')}">Главная</a><span>/</span><span>Каталог</span></div><div class="section-heading"><span class="kicker">Каталог товаров</span><h1>Каталог REZO MARKET</h1><p>Ищите товары по названию, бренду и характеристикам. Сравнивайте предложения и выбирайте удобный способ покупки.</p></div><div class="catalog-layout"><aside class="catalog-sidebar"><div class="catalog-side-block"><h3>Категории</h3><a class="catalog-side-link ${!params.category ? 'active' : ''}" data-link href="${getRouteHref('/catalog')}">Все категории</a>${state.categories.map(category => `<a class="catalog-side-link ${params.category === category.slug ? 'active' : ''}" data-link href="${getRouteHref('/catalog/' + category.slug)}">${escapeHtml(category.title)}<small>${Number(category.productsCount || 0)}</small></a>`).join('')}</div><div class="catalog-side-block"><h3>Нужна помощь?</h3><p>Не нашли нужный товар? Расскажите, что ищете, и мы поможем.</p><a class="button button-secondary button-sm" data-link href="${getRouteHref('/selection')}">Помощь с выбором</a></div></aside><div class="catalog-main"><form class="catalog-filter-panel glass-card" data-catalog-filters><div class="catalog-search-line"><input name="q" type="search" value="${escapeHtml(filters.q)}" placeholder="Название товара, бренд или ключевое слово"><button class="button button-primary" type="submit">Найти</button></div><div class="catalog-filter-grid"><label>Бренд<select name="brand"><option value="">Все бренды</option>${(options.brands || []).map(v => `<option value="${escapeHtml(v)}" ${filters.brand === v ? 'selected' : ''}>${escapeHtml(v)}</option>`).join('')}</select></label><label>Наличие<select name="inStock"><option value="">Любое</option><option value="true" ${filters.inStock === 'true' ? 'selected' : ''}>В наличии</option><option value="false" ${filters.inStock === 'false' ? 'selected' : ''}>Под заказ</option></select></label><label>Цена от, ₸<input name="minPrice" type="number" min="0" step="1" value="${escapeHtml(filters.minPrice)}" placeholder="От"></label><label>Цена до, ₸<input name="maxPrice" type="number" min="0" step="1" value="${escapeHtml(filters.maxPrice)}" placeholder="До"></label><label>Сортировка<select name="sort"><option value="newest" ${filters.sort === 'newest' ? 'selected' : ''}>Сначала новые</option><option value="price_asc" ${filters.sort === 'price_asc' ? 'selected' : ''}>Сначала дешевле</option><option value="price_desc" ${filters.sort === 'price_desc' ? 'selected' : ''}>Сначала дороже</option><option value="in_stock" ${filters.sort === 'in_stock' ? 'selected' : ''}>Сначала в наличии</option><option value="discount" ${filters.sort === 'discount' ? 'selected' : ''}>По скидке</option></select></label></div><div class="catalog-filter-actions"><button class="button button-primary" type="submit">Применить фильтры</button><a class="button button-ghost" data-link href="${getRouteHref('/catalog')}">Сбросить</a></div></form><div class="catalog-results-head"><strong>${total} ${formatItemsCount(total)}</strong><span>Страница ${filters.page} из ${totalPages}</span></div><div class="grid grid-3 catalog-product-grid" data-catalog-products></div><div class="catalog-pagination" data-catalog-pagination></div></div></div>`;
     const grid = section.querySelector('[data-catalog-products]');
     if (pageItems.length) pageItems.forEach(product => grid.appendChild(renderProductCard(product)));
     else grid.appendChild(renderEmptyState('Каталог обновляется', 'Демо-товары скрыты. Новые позиции REZO MARKET появятся после загрузки актуального ассортимента.', 'О магазине', '/contacts'));
@@ -568,7 +577,9 @@ const renderCategory = async ({ params }) => {
       setAppContent(renderEmptyState('Категория не найдена', 'Этот раздел пока не входит в актуальный каталог REZO MARKET.', 'Открыть каталог', '/catalog'));
       return;
     }
-    const response = await api.fetchCategory(slug);
+    const response = state.hasRealCatalogProducts
+      ? await api.fetchCategory(slug)
+      : { category: state.categories.find(item => item.slug === slug), products: [] };
     const categoryQuery = getQueryParams();
     const categoryFilters = {
       brand: categoryQuery.brand || '',
@@ -661,6 +672,7 @@ const renderProduct = async ({ params }) => {
       setAppContent(renderEmptyState('Товар недоступен', 'Эта демонстрационная позиция не входит в актуальный каталог REZO MARKET.', 'Открыть каталог', '/catalog'));
       return;
     }
+    setPageTitle(`${product.title} — REZO MARKET`, `${String(product.description || product.title).slice(0, 150)}. Характеристики и доступный способ покупки.`);
     const section = document.createElement('section');
     section.className = 'section product-page';
     section.innerHTML = `
