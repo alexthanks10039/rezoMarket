@@ -1,6 +1,6 @@
-# Мир Сальников Backend
+# REZO MARKET Backend
 
-Express backend для интернет-магазина “Мир Сальников”: shop API, заявки, заказы без онлайн-оплаты, Telegram CRM, аналитика и базовый RAG endpoint.
+Express backend для интернет-магазина “REZO MARKET”: shop API, заявки, заказы без онлайн-оплаты, Telegram CRM, аналитика и базовый RAG endpoint.
 
 ## Запуск
 
