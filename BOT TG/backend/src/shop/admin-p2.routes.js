@@ -1,0 +1,175 @@
+import { randomUUID } from 'node:crypto';
+import { Router } from 'express';
+import { requireAdminKey } from '../modules/shared/admin-auth.js';
+import { pool } from './db.js';
+
+export const adminP2Router = Router();
+adminP2Router.use('/api/admin/shop', requireAdminKey);
+
+const fail = (res, error, fallback) => {
+  console.error('[shop.admin.p2]', error);
+  return res.status(503).json({ success: false, message: error.message || fallback });
+};
+const clean = (value, max = 10000) => String(value ?? '').trim().slice(0, max);
+const validSlug = (value) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
+const ORDER_STATUSES = new Set(['new','confirmed','processing','shipped','completed','cancelled','refunded']);
+
+adminP2Router.get('/api/admin/shop/orders', async (req, res) => {
+  if (!pool) return res.status(503).json({ success:false, message:'Database unavailable' });
+  try {
+    const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 100));
+    const status = clean(req.query.status, 32) || null;
+    const result = await pool.query(
+      `SELECT o.*, COALESCE(json_agg(json_build_object(
+        'id',i.id,'productId',i.product_id,'title',i.title,'sku',i.sku,
+        'price',i.unit_price,'quantity',i.quantity,'metadata',i.metadata
+      )) FILTER (WHERE i.id IS NOT NULL),'[]'::json) AS items
+       FROM shop_orders o LEFT JOIN shop_order_items i ON i.order_id=o.id
+       WHERE ($1::text IS NULL OR o.status=$1)
+       GROUP BY o.id ORDER BY o.created_at DESC LIMIT $2`,
+      [status, limit]
+    );
+    return res.json({ success:true, items:result.rows, provider:'neon' });
+  } catch (error) { return fail(res,error,'Orders unavailable'); }
+});
+
+adminP2Router.patch('/api/admin/shop/orders/:id/status', async (req, res) => {
+  if (!pool) return res.status(503).json({ success:false, message:'Database unavailable' });
+  const status = clean(req.body?.status, 32);
+  if (!ORDER_STATUSES.has(status)) return res.status(400).json({ success:false,message:'Invalid order status' });
+  try {
+    const result = await pool.query(
+      'UPDATE shop_orders SET status=$1,metadata=metadata || $2::jsonb,updated_at=now() WHERE id=$3 RETURNING *',
+      [status, JSON.stringify({ adminNote:clean(req.body?.note,2000) || null }), req.params.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ success:false,message:'Order not found' });
+    return res.json({ success:true, order:result.rows[0] });
+  } catch (error) { return fail(res,error,'Order status update failed'); }
+});
+
+adminP2Router.get('/api/admin/shop/settings', async (_req, res) => {
+  if (!pool) return res.status(503).json({ success:false,message:'Database unavailable' });
+  try {
+    const result = await pool.query("SELECT * FROM shop_store_settings WHERE id='default' LIMIT 1");
+    return res.json({ success:true, settings:result.rows[0] || { id:'default',demo_mode:true } });
+  } catch (error) { return fail(res,error,'Store settings unavailable'); }
+});
+
+adminP2Router.put('/api/admin/shop/settings', async (req, res) => {
+  if (!pool) return res.status(503).json({ success:false,message:'Database unavailable' });
+  const b = req.body || {};
+  try {
+    const result = await pool.query(
+      `INSERT INTO shop_store_settings(id,company_name,phone,whatsapp,telegram,email,address,working_hours,manager_name,demo_mode,updated_at)
+       VALUES('default',$1,$2,$3,$4,$5,$6,$7,$8,$9,now())
+       ON CONFLICT(id) DO UPDATE SET company_name=EXCLUDED.company_name,phone=EXCLUDED.phone,
+       whatsapp=EXCLUDED.whatsapp,telegram=EXCLUDED.telegram,email=EXCLUDED.email,address=EXCLUDED.address,
+       working_hours=EXCLUDED.working_hours,manager_name=EXCLUDED.manager_name,demo_mode=EXCLUDED.demo_mode,updated_at=now()
+       RETURNING *`,
+      [clean(b.company_name,200),clean(b.phone,80),clean(b.whatsapp,120),clean(b.telegram,120),
+       clean(b.email,200),clean(b.address,500),clean(b.working_hours,300),clean(b.manager_name,160),b.demo_mode !== false]
+    );
+    return res.json({ success:true, settings:result.rows[0] });
+  } catch (error) { return fail(res,error,'Store settings update failed'); }
+});
+
+adminP2Router.get('/api/admin/shop/pages', async (_req, res) => {
+  if (!pool) return res.status(503).json({ success:false,message:'Database unavailable' });
+  try {
+    const result = await pool.query('SELECT * FROM shop_content_pages ORDER BY updated_at DESC');
+    return res.json({ success:true, items:result.rows });
+  } catch (error) { return fail(res,error,'Content pages unavailable'); }
+});
+
+adminP2Router.post('/api/admin/shop/pages', async (req, res) => {
+  if (!pool) return res.status(503).json({ success:false,message:'Database unavailable' });
+  const b=req.body||{}, title=clean(b.title,200), slug=clean(b.slug,180).toLowerCase();
+  if (!title || !validSlug(slug)) return res.status(400).json({ success:false,message:'Title and valid slug are required' });
+  const status=['draft','published','archived'].includes(b.publication_status)?b.publication_status:'draft';
+  try {
+    const result=await pool.query(
+      `INSERT INTO shop_content_pages(id,title,slug,content,seo_title,seo_description,publication_status,is_active,published_at)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,CASE WHEN $7='published' THEN now() ELSE NULL END) RETURNING *`,
+      [randomUUID(),title,slug,clean(b.content,50000),clean(b.seo_title,200),clean(b.seo_description,500),status,b.is_active!==false]
+    );
+    return res.status(201).json({ success:true,page:result.rows[0] });
+  } catch (error) { return res.status(error.code==='23505'?409:503).json({ success:false,message:error.code==='23505'?'This slug is already in use':error.message }); }
+});
+
+adminP2Router.patch('/api/admin/shop/pages/:id', async (req, res) => {
+  if (!pool) return res.status(503).json({ success:false,message:'Database unavailable' });
+  const b=req.body||{}, title=clean(b.title,200), slug=clean(b.slug,180).toLowerCase();
+  if (!title || !validSlug(slug)) return res.status(400).json({ success:false,message:'Title and valid slug are required' });
+  const status=['draft','published','archived'].includes(b.publication_status)?b.publication_status:'draft';
+  try {
+    const result=await pool.query(
+      `UPDATE shop_content_pages SET title=$1,slug=$2,content=$3,seo_title=$4,seo_description=$5,
+       publication_status=$6,is_active=$7,published_at=CASE WHEN $6='published' THEN COALESCE(published_at,now()) ELSE NULL END,
+       updated_at=now() WHERE id=$8 RETURNING *`,
+      [title,slug,clean(b.content,50000),clean(b.seo_title,200),clean(b.seo_description,500),status,b.is_active!==false,req.params.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ success:false,message:'Page not found' });
+    return res.json({ success:true,page:result.rows[0] });
+  } catch (error) { return res.status(error.code==='23505'?409:503).json({ success:false,message:error.code==='23505'?'This slug is already in use':error.message }); }
+});
+
+adminP2Router.delete('/api/admin/shop/pages/:id', async (req, res) => {
+  if (!pool) return res.status(503).json({ success:false,message:'Database unavailable' });
+  try {
+    const result=await pool.query("UPDATE shop_content_pages SET publication_status='archived',is_active=false,updated_at=now() WHERE id=$1 RETURNING id", [req.params.id]);
+    if (!result.rowCount) return res.status(404).json({ success:false,message:'Page not found' });
+    return res.json({ success:true,archived:true });
+  } catch (error) { return fail(res,error,'Page archive failed'); }
+});
+
+adminP2Router.put('/api/admin/shop/channels/:code', async (req, res) => {
+  if (!pool) return res.status(503).json({ success:false,message:'Database unavailable' });
+  const code=clean(req.params.code,40).toLowerCase(), title=clean(req.body?.title,120);
+  if (!/^[a-z0-9_-]+$/.test(code) || !title) return res.status(400).json({ success:false,message:'Valid channel code and title are required' });
+  try {
+    const result=await pool.query(
+      'UPDATE sales_channels SET title=$1,is_active=$2,settings=$3::jsonb,updated_at=now() WHERE code=$4 RETURNING code,title,is_active,settings',
+      [title,req.body?.is_active!==false,JSON.stringify(req.body?.settings && typeof req.body.settings==='object' ? req.body.settings : {}),code]
+    );
+    if (!result.rowCount) return res.status(404).json({ success:false,message:'Sales channel not found' });
+    return res.json({ success:true,channel:result.rows[0] });
+  } catch (error) { return fail(res,error,'Sales channel update failed'); }
+});
+
+adminP2Router.get('/api/admin/shop/selection-requests', async (req, res) => {
+  if (!pool) return res.status(503).json({ success:false,message:'Database unavailable' });
+  try {
+    const result=await pool.query('SELECT * FROM product_selection_requests ORDER BY created_at DESC LIMIT $1',[Math.min(200,Math.max(1,Number(req.query.limit)||100))]);
+    return res.json({ success:true,items:result.rows });
+  } catch (error) { return fail(res,error,'Selection requests unavailable'); }
+});
+
+adminP2Router.patch('/api/admin/shop/selection-requests/:id', async (req, res) => {
+  if (!pool) return res.status(503).json({ success:false,message:'Database unavailable' });
+  const status=clean(req.body?.status,32);
+  if (!['new','in_progress','completed','cancelled'].includes(status)) return res.status(400).json({ success:false,message:'Invalid request status' });
+  try {
+    const result=await pool.query('UPDATE product_selection_requests SET status=$1,updated_at=now() WHERE id=$2 RETURNING *',[status,req.params.id]);
+    if (!result.rowCount) return res.status(404).json({ success:false,message:'Selection request not found' });
+    return res.json({ success:true,request:result.rows[0] });
+  } catch (error) { return fail(res,error,'Selection request update failed'); }
+});
+
+adminP2Router.get('/api/admin/shop/analytics', async (_req, res) => {
+  if (!pool) return res.status(503).json({ success:false,message:'Database unavailable' });
+  try {
+    const [totals, events, topProducts] = await Promise.all([
+      pool.query(`SELECT count(*)::int AS events,
+        count(*) FILTER (WHERE event_type='product_view')::int AS product_views,
+        count(*) FILTER (WHERE event_type IN ('kaspi_click','external_click'))::int AS outbound_clicks,
+        count(DISTINCT session_id)::int AS sessions
+        FROM shop_analytics_events WHERE created_at >= now()-interval '30 days'`),
+      pool.query(`SELECT event_type,count(*)::int AS total FROM shop_analytics_events
+        WHERE created_at >= now()-interval '30 days' GROUP BY event_type ORDER BY total DESC LIMIT 12`),
+      pool.query(`SELECT product_id,count(*)::int AS views FROM shop_analytics_events
+        WHERE event_type='product_view' AND product_id IS NOT NULL AND created_at >= now()-interval '30 days'
+        GROUP BY product_id ORDER BY views DESC LIMIT 10`)
+    ]);
+    return res.json({ success:true, totals:totals.rows[0], events:events.rows, topProducts:topProducts.rows });
+  } catch (error) { return fail(res,error,'Analytics unavailable'); }
+});
