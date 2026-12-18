@@ -33,7 +33,7 @@ export const mountAdminP2 = async (body, adminRequest) => {
       ${card('Каналы продаж', `<div data-admin-channels>Загрузка каналов…</div>`)}
       ${card('Заявки на подбор', `<div data-admin-selection-requests>Загрузка заявок…</div>`)}
       ${card('Аналитика за 30 дней', `<div data-admin-analytics>Загрузка аналитики…</div>`)}
-      ${card('История изменений', `<div class="admin-inline"><select data-history-filter><option value="">Все разделы</option><option value="product">Товары</option><option value="category">Категории</option><option value="order">Заказы</option><option value="store_settings">Настройки</option><option value="sales_channel">Каналы продаж</option><option value="selection_request">Заявки</option><option value="content_page">Страницы</option></select><button class="button button-secondary" type="button" data-history-refresh>Обновить</button></div><div data-admin-history>Загрузка истории…</div>`)}
+      ${card('История изменений', `<div class="admin-inline"><select data-history-filter><option value="">Все разделы</option><option value="product">Товары</option><option value="category">Категории</option><option value="order">Заказы</option><option value="store_settings">Настройки</option><option value="sales_channel">Каналы продаж</option><option value="selection_request">Заявки</option><option value="content_page">Страницы</option><option value="media_asset">Медиа</option></select><button class="button button-secondary" type="button" data-history-refresh>Обновить</button></div><div data-admin-history>Загрузка истории…</div>`)}
     </div>`);
 
   const moduleCards = [...panel.querySelectorAll('.admin-p2-card')];
@@ -69,14 +69,14 @@ export const mountAdminP2 = async (body, adminRequest) => {
     const result=await adminRequest('/api/admin/shop/pages');
     const items=result.items||[];
     target.innerHTML=items.map(page=>`
-      <div class="admin-history-item"><span><strong>${escapeHtml(page.title)}</strong><small>/${escapeHtml(page.slug)} · ${escapeHtml(page.publication_status)}</small>${page.publication_status==='published'?'<a data-link href="/page/'+encodeURIComponent(page.slug)+'">Открыть страницу</a>':''}</span><div class="admin-actions"><button class="button button-secondary" type="button" data-page-edit="${escapeHtml(page.id)}">Изменить</button>${role !== 'editor' ? '<button class="button button-ghost" type="button" data-page-archive="'+escapeHtml(page.id)+'">В архив</button>' : ''}</div></div>`).join('')||'<p>Страниц пока нет.</p>';
+      <div class="admin-history-item"><span><strong>${escapeHtml(page.title)}</strong><small>/${escapeHtml(page.slug)} · ${escapeHtml(page.publication_status)}</small>${page.publication_status==='published'?'<a data-link href="/page/'+encodeURIComponent(page.slug)+'">Открыть страницу</a>':''}</span><div class="admin-actions"><button class="button button-secondary" type="button" data-page-edit="${escapeHtml(page.id)}">Изменить</button>${role === 'owner' ? '<button class="button button-ghost" type="button" data-page-archive="'+escapeHtml(page.id)+'">В архив</button>' : ''}</div></div>`).join('')||'<p>Страниц пока нет.</p>';
     target.querySelectorAll('[data-page-edit]').forEach(button=>button.addEventListener('click',()=>{
       const page=items.find(item=>item.id===button.dataset.pageEdit); if(!page)return;
       const form=panel.querySelector('[data-page-form]');
       for(const field of ['id','title','slug','content','seo_title','seo_description','publication_status']) form.elements[field].value=page[field]??'';
       form.scrollIntoView({behavior:'smooth',block:'start'});
     }));
-    if (role !== 'editor') target.querySelectorAll('[data-page-archive]').forEach(button=>button.addEventListener('click',async()=>{
+    if (role === 'owner') target.querySelectorAll('[data-page-archive]').forEach(button=>button.addEventListener('click',async()=>{
       if(!window.confirm('Переместить страницу в архив?'))return;
       try{await adminRequest('/api/admin/shop/pages/'+encodeURIComponent(button.dataset.pageArchive),{method:'DELETE'});await loadPages();report('Страница архивирована.');}catch(error){report(error.message);}
     }));
