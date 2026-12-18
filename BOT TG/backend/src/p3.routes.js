@@ -331,7 +331,9 @@ p3Router.post('/api/shop/account/request-otp', async (req,res) => {
     console.error('[p3.otp.delivery_failed]',error.message);
     return res.status(503).json({success:false,message:'Не удалось отправить код. Попробуйте позже.'});
   }
-  return res.status(202).json({success:true,message:'Если номер связан с заказами, код будет отправлен.'});
+  const response = {success:true,message:'Если номер связан с заказами, код будет отправлен.'};
+  if (process.env.INTEGRATION_ENVIRONMENT === 'isolated' && process.env.SMS_DRY_RUN === 'true' && process.env.INTEGRATION_DATABASE_ISOLATED === 'true') response.debugCode = code;
+  return res.status(202).json(response);
 });
 
 p3Router.post('/api/shop/account/verify-otp', async (req,res) => {
