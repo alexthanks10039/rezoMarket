@@ -128,6 +128,7 @@ final class LocalApi extends NanoHTTPD {
       else if(asset.endsWith(".ttf"))mime="font/ttf";
       return newFixedLengthResponse(Response.Status.OK,mime,new ByteArrayInputStream(data),data.length);
     } catch(Exception e) {
+      if(!asset.contains("."))return staticAsset("/");
       return newFixedLengthResponse(Response.Status.NOT_FOUND,"text/plain; charset=utf-8","Asset not found: "+asset);
     }
   }
