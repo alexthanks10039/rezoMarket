@@ -1685,11 +1685,11 @@ const parseImportCsv = (source) => {
 
 const adminRequest = async (path, options = {}) => {
   const devMode = sessionStorage.getItem('rezo_market_dev_mode') === 'enabled';
-  const key = sessionStorage.getItem('rezo_market_admin_key') || '';
-  if (!devMode && !key) throw new Error('Введите ключ администратора или включите Dev Mode в тестовой среде');
+  const token = sessionStorage.getItem('rezo_market_admin_token') || '';
+  if (!devMode && !token) throw new Error('Войдите по логину и паролю или включите Dev Mode в локальном предпросмотре');
   const response = await fetch(`${api.getApiBase()}${path}`, {
     ...options,
-    headers: { 'Content-Type': 'application/json', ...(devMode ? { 'x-admin-dev-mode': 'true' } : { 'x-admin-key': key }), ...(options.headers || {}) },
+    headers: { 'Content-Type': 'application/json', ...(devMode ? { 'x-admin-dev-mode': 'true' } : { Authorization: `Bearer ${token}` }), ...(options.headers || {}) },
   });
   const text = await response.text();
   let result = {};
@@ -1969,10 +1969,11 @@ const renderAdminModal = () => {
           <span class="admin-dev-indicator" data-admin-dev-indicator>Dev Mode выключен</span>
         </div>
         <div class="admin-inline">
-          <input type="password" autocomplete="current-password" placeholder="Ключ владельца / менеджера / редактора" data-admin-key-input />
-          <button class="button button-primary" type="button" data-admin-connect>Подключить по ключу</button>
+          <input type="text" autocomplete="username" placeholder="Логин администратора" data-admin-username />
+          <input type="password" autocomplete="current-password" placeholder="Пароль администратора" data-admin-password />
+          <button class="button button-primary" type="button" data-admin-connect>Войти в админку</button>
         </div>
-        <p data-admin-status>Ключ хранится только в текущей сессии браузера. Dev Mode действует до закрытия вкладки.</p>
+        <p data-admin-status>Локальная учётная запись хранится только для входа в предпросмотр. Dev Mode действует до закрытия вкладки.</p>
       </div>
       <div class="admin-card">
         <h3>Импорт каталога Kaspi</h3>
@@ -2069,11 +2070,12 @@ const renderAdminModal = () => {
     </div>
   `;
 
-  const keyInput = body.querySelector('[data-admin-key-input]');
+  const usernameInput = body.querySelector('[data-admin-username]');
+  const passwordInput = body.querySelector('[data-admin-password]');
   const status = body.querySelector('[data-admin-status]');
   const devToggle = body.querySelector('[data-admin-dev-toggle]');
   const devIndicator = body.querySelector('[data-admin-dev-indicator]');
-  keyInput.value = sessionStorage.getItem('rezo_market_admin_key') || '';
+  usernameInput.value = sessionStorage.getItem('rezo_market_admin_username') || 'admin';
   const devEnabled = sessionStorage.getItem('rezo_market_dev_mode') === 'enabled';
   if (devEnabled) {
     devToggle.textContent = 'Выключить Dev Mode';
@@ -2098,7 +2100,7 @@ const renderAdminModal = () => {
       sessionStorage.removeItem('rezo_market_dev_mode');
       devToggle.textContent = 'Включить Dev Mode';
       devIndicator.textContent = 'Dev Mode выключен';
-      if (status) status.textContent = 'Dev Mode выключен. Для доступа потребуется ключ администратора.';
+      if (status) status.textContent = 'Dev Mode выключен. Для доступа войдите по логину и паролю.';
       return;
     }
     sessionStorage.setItem('rezo_market_dev_mode', 'enabled');
@@ -2120,10 +2122,21 @@ const renderAdminModal = () => {
     sessionStorage.removeItem('rezo_market_dev_mode');
     devToggle.textContent = 'Включить Dev Mode';
     devIndicator.textContent = 'Dev Mode выключен';
-    sessionStorage.setItem('rezo_market_admin_key', keyInput.value.trim());
+    const username = usernameInput.value.trim();
+    const password = passwordInput.value;
     try {
+      const response = await fetch(`${api.getApiBase()}/api/admin/shop/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.token) throw new Error(result.message || 'Неверный логин или пароль');
+      sessionStorage.setItem('rezo_market_admin_token', result.token);
+      sessionStorage.setItem('rezo_market_admin_username', username);
       await mountAdminWorkspace();
     } catch (error) {
+      sessionStorage.removeItem('rezo_market_admin_token');
       if (status) status.textContent = error.message;
     }
   });
