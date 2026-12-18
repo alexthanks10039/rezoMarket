@@ -2475,3 +2475,8 @@ body{
 .cms-public-page{max-width:980px;margin:28px auto;padding:clamp(22px,4vw,48px);border:1px solid var(--line,rgba(255,255,255,.12));border-radius:24px;background:var(--surface,rgba(255,255,255,.04))}
 .cms-public-page h1{margin:0 0 24px;font-size:clamp(30px,5vw,52px);letter-spacing:-.055em}
 .cms-public-content{color:var(--muted,#7a8495);font-size:16px;line-height:1.85;overflow-wrap:anywhere}
+
+
+.admin-p2 [data-admin-history] details{margin-top:8px}
+.admin-p2 [data-admin-history] summary{cursor:pointer;color:var(--accent,#69c9e8);font-size:12px}
+.admin-p2 [data-admin-history] pre{max-width:min(72vw,700px);max-height:260px;overflow:auto;padding:12px;border-radius:10px;background:rgba(0,0,0,.18);font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere}
