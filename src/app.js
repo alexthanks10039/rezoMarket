@@ -315,7 +315,7 @@ const renderHero = () => {
       </form>
       <div class="hero-actions">
         <a class="button button-secondary" data-link href="${getRouteHref('/selection')}">Помощь с выбором</a>
-        <a class="button button-ghost" href="/contacts" data-link>Контакты магазина</a>
+        <a class="button button-ghost" href="/selection" data-link>Связаться с менеджером</a>
       </div>
     </div>
     <div class="hero-panel">
@@ -1425,7 +1425,7 @@ const renderSelectionSuccess = () => {
       <p>Ожидайте сообщение или звонок в ближайшее время. Если нужно, напишите менеджеру сразу.</p>
     </div>
     <div class="success-actions">
-      <a class="button button-primary" href="/selection" data-link>Связаться с менеджером</a>
+      <a class="button button-primary" href="/contacts" data-link>Контакты магазина</a>
       <a class="button button-secondary" data-link href="${getRouteHref('/catalog')}">Перейти в каталог</a>
     </div>
   `;
