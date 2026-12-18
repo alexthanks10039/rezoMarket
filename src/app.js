@@ -1005,15 +1005,9 @@ const renderAdmin = () => {
 routeDefinitions = [
   { pattern: /^\/$/, title: 'REZO MARKET — товары для дома и повседневной жизни', action: renderHome },
   { pattern: /^\/catalog\/?$/, title: 'Каталог товаров REZO MARKET', action: renderCatalog },
-
-
-
-
-
-
-  { pattern: /^\/contacts\/?$/, title: 'Контакты', action: renderContacts },
-  { pattern: /^\/how-to-order\/?$/, title: 'Как заказать', action: renderHowToOrder },
-  { pattern: /^\/offer\/?$/, title: 'Публичная оферта', action: renderOffer },
+  { pattern: /^\/contacts\/?$/, title: 'О магазине', action: renderContacts },
+  { pattern: /^\/how-to-order\/?$/, title: 'Как купить', action: renderHowToOrder },
+  { pattern: /^\/offer\/?$/, title: 'Условия покупки', action: renderOffer },
   { pattern: /^\/admin\/?$/, title: 'Админ-панель', action: renderAdmin },
 ];
 
