@@ -95,6 +95,7 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
     assert.equal(body.quote.totalQuantity, 1);
     assert.ok(body.quote.totalWithTax > 0);
     assert.equal(body.quote.lines[0].sku, selectedProduct.sku);
+    assert.equal(body.quote.lines[0].unitPrice, selectedProduct.price, 'Search and checkout must expose the same KZT major-unit price');
     quote = body.quote;
   });
 
@@ -161,6 +162,7 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
     assert.equal(body.vendure.order.code, createdOrder.vendureOrderCode);
     assert.equal(body.vendure.order.state, createdOrder.vendureOrderState);
     assert.equal(body.vendure.order.customFields.localOrderId, createdOrder.id);
+    assert.equal(Number(body.vendure.order.totalWithTax) / 100, createdOrder.totalAmount, 'Vendure order totals use minor units and match the local KZT total');
   });
 
   await t.test('Vendure products can be synchronized back to OpenSearch', async () => {
