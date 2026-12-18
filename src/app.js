@@ -1318,49 +1318,97 @@ const renderAssistant = () => {
 
 const renderSelection = () => {
   setPageTitle('Помощь с выбором');
-  addAnalytics({ eventType: 'selection_form_submitted', source: 'frontend' });
+  addAnalytics({ eventType: 'selection_form_viewed', source: 'frontend' });
 
   const section = document.createElement('section');
-  section.className = 'section';
+  section.className = 'section selection-page';
   section.innerHTML = `
-    <div class="section-heading">
+    <div class="section-heading selection-heading">
       <span class="kicker">Помощь с выбором</span>
-      <h2>Расскажите, что нужно найти</h2>
-      <p>Поможем найти подходящий товар и уточнить его характеристики.</p>
-    </div>
-    <form class="selection-form" data-selection-form>
-      <label>Имя<input name="name" type="text" placeholder="Ваше имя" required /></label>
-      <label>Телефон<input name="phone" type="tel" placeholder="+7 700 123 45 67" required /></label>
-      <label>Категория или тип товара<input name="applianceModel" type="text" placeholder="Например: электроника, дом, инструменты" /></label>
-      <label>Артикул или характеристики<input name="partSize" type="text" placeholder="Название, бренд, модель или характеристики" /></label>
-      <label>Что нужно найти<textarea name="message" placeholder="Опишите, какой товар вы ищете" required></textarea></label>
-      <label>Комментарий<textarea name="comment" placeholder="Дополнительная информация"></textarea></label>
-      <div class="selection-actions">
-        <button class="button button-primary" type="submit">Отправить запрос</button>
-        <a class="button button-secondary" href="/selection" data-link>Помощь с выбором</a>
+      <h2>Не нашли нужный товар?</h2>
+      <p>Оставьте контакты и коротко опишите запрос. Менеджер поможет найти товар и уточнить характеристики.</p>
+      <div class="selection-benefits" aria-label="Как работает подбор">
+        <span>Без оплаты</span>
+        <span>Ответ менеджера</span>
+        <span>Помощь с аналогами</span>
       </div>
+    </div>
+    <form class="selection-form selection-form-card" data-selection-form novalidate>
+      <div class="selection-form-intro">
+        <strong>Заявка на подбор</strong>
+        <span>Обязательные поля отмечены *</span>
+      </div>
+      <div class="selection-fields">
+        <label class="selection-field">
+          <span>Как к вам обращаться <i>*</i></span>
+          <input name="name" type="text" placeholder="Ваше имя" autocomplete="name" maxlength="160" required />
+        </label>
+        <label class="selection-field">
+          <span>Номер телефона <i>*</i></span>
+          <input name="phone" type="tel" placeholder="+7 700 123 45 67" autocomplete="tel" inputmode="tel" maxlength="40" required />
+          <small>Свяжемся по этому номеру, чтобы уточнить детали.</small>
+        </label>
+        <label class="selection-field">
+          <span>Категория товара</span>
+          <input name="applianceModel" type="text" placeholder="Например: товары для дома, электроника" maxlength="200" />
+        </label>
+        <label class="selection-field">
+          <span>Название, бренд или артикул</span>
+          <input name="partSize" type="text" placeholder="Что уже известно о товаре?" maxlength="200" />
+        </label>
+        <label class="selection-field selection-field-wide">
+          <span>Что именно вы ищете? <i>*</i></span>
+          <textarea name="message" placeholder="Например: нужна настольная лампа с регулировкой яркости, желательно до 15 000 ₸" rows="4" maxlength="2000" required></textarea>
+          <small>Можно указать назначение, желаемую цену, размер или важные характеристики.</small>
+        </label>
+        <label class="selection-field selection-field-wide">
+          <span>Дополнительный комментарий</span>
+          <textarea name="comment" placeholder="Ссылки, цвет, модель или другие пожелания" rows="2" maxlength="1000"></textarea>
+        </label>
+      </div>
+      <div class="selection-submit-row">
+        <button class="button button-primary" type="submit">Отправить заявку</button>
+        <p class="form-note">Отправляя заявку, вы соглашаетесь на обработку контактных данных для ответа на запрос.</p>
+      </div>
+      <p class="selection-form-status" data-selection-status role="status" aria-live="polite"></p>
     </form>
   `;
 
-  section.querySelector('[data-selection-form]').addEventListener('submit', async (event) => {
+  const form = section.querySelector('[data-selection-form]');
+  const submitButton = form.querySelector('button[type="submit"]');
+  const status = form.querySelector('[data-selection-status]');
+
+  form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const form = event.target;
+    if (form.dataset.submitting === 'true') return;
+    if (!form.reportValidity()) return;
+
     const formData = new FormData(form);
     const payload = {
-      name: formData.get('name'),
-      phone: formData.get('phone'),
-      applianceModel: formData.get('applianceModel'),
-      partSize: formData.get('partSize'),
-      message: formData.get('message'),
-      comment: formData.get('comment'),
+      name: String(formData.get('name') || '').trim(),
+      phone: String(formData.get('phone') || '').trim(),
+      applianceModel: String(formData.get('applianceModel') || '').trim(),
+      partSize: String(formData.get('partSize') || '').trim(),
+      message: String(formData.get('message') || '').trim(),
+      comment: String(formData.get('comment') || '').trim(),
     };
 
+    form.dataset.submitting = 'true';
+    submitButton.disabled = true;
+    submitButton.textContent = 'Отправляем…';
+    status.textContent = '';
+    status.classList.remove('is-error');
+
     try {
-      const response = await api.submitSelectionRequest(payload);
+      await api.submitSelectionRequest(payload);
       addAnalytics({ eventType: 'selection_form_submitted', source: 'frontend' });
       setAppContent(renderSelectionSuccess());
     } catch (error) {
-      setAppContent(renderEmptyState('Ошибка запроса', error.message || 'Не удалось отправить заявку.', 'Попробовать снова', '/selection'));
+      status.textContent = error.message || 'Не удалось отправить заявку. Проверьте соединение и попробуйте ещё раз.';
+      status.classList.add('is-error');
+      form.dataset.submitting = 'false';
+      submitButton.disabled = false;
+      submitButton.textContent = 'Повторить отправку';
     }
   });
 
