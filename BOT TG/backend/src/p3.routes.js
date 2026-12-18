@@ -75,9 +75,56 @@ p3Router.post('/api/shop/orders', async (req, res) => {
     return res.status(400).json({ success:false, message:'Укажите имя, корректный телефон и товары в корзине' });
   }
   const idempotencyKey = clean(req.headers['idempotency-key'] || body.idempotencyKey, 128) || id('checkout');
-  const vendureQuote = await quoteVendureCheckout({ items });
-  const quote = vendureQuote?.source === 'vendure' ? vendureQuote : await quoteCheckout(items);
-  if (!quote?.ok) return res.status(409).json({ success:false, message:'Состав, цена или наличие товаров изменились. Обновите корзину.', quote });
+  let quote;
+  let quotedItems;
+  try {
+    const vendureQuote = await quoteVendureCheckout({ items });
+    quote = vendureQuote?.source === 'vendure' ? vendureQuote : await quoteCheckout(items);
+    if (!quote?.ok) {
+      return res.status(409).json({ success:false, message:'Состав, цена или наличие товаров изменились. Обновите корзину.', quote });
+    }
+
+    // Local order items must reference shop_products.id. Vendure product/variant IDs
+    // belong to a separate ID space and are stored only in item metadata.
+    const mappedItems = await Promise.all(quote.lines.map(async (line) => {
+      const localIdCandidate = quote.source === 'vendure' ? null : line.productId;
+      const localProduct = await pool.query(
+        `SELECT id FROM shop_products
+         WHERE is_active=true AND is_demo=false
+           AND COALESCE(publication_status,'published')='published'
+           AND (($1::text IS NOT NULL AND id=$1)
+             OR ($2::text IS NOT NULL AND slug=$2)
+             OR ($3::text IS NOT NULL AND sku=$3))
+         LIMIT 1`,
+        [localIdCandidate, line.productSlug || line.slug || null, line.sku || null]
+      );
+      return { line, localProductId: localProduct.rows[0]?.id || null };
+    }));
+    const unmapped = mappedItems.filter((entry) => !entry.localProductId);
+    if (unmapped.length) {
+      return res.status(409).json({
+        success:false,
+        message:'Некоторые товары больше не связаны с локальным каталогом. Обновите корзину или обратитесь к менеджеру.',
+        unavailable:unmapped.map(({line})=>({productId:line.productId,slug:line.productSlug,sku:line.sku,title:line.title,reason:'local_product_mapping_missing'})),
+      });
+    }
+    quotedItems = mappedItems.map(({line,localProductId}) => ({
+      productId: localProductId,
+      vendureProductId: quote.source === 'vendure' ? line.productId : null,
+      vendureVariantId: quote.source === 'vendure' ? line.variantId : null,
+      slug: line.productSlug || line.slug || null,
+      title: line.title,
+      sku: line.sku,
+      price: Number(line.unitPrice),
+      quantity: Number(line.quantity),
+    }));
+  } catch (error) {
+    console.error('[p3.checkout.quote_error]', error);
+    return res.status(503).json({
+      success:false,
+      message:'Не удалось проверить цены и наличие. Заказ не создан, корзина сохранена. Попробуйте ещё раз.',
+    });
+  }
 
   const customerId = id('customer');
   const orderId = id('order');
@@ -85,10 +132,6 @@ p3Router.post('/api/shop/orders', async (req, res) => {
   const accessToken = suppliedAccessToken.length >= 32 ? suppliedAccessToken : randomBytes(32).toString('base64url');
   const accessTokenHash = hashToken(accessToken);
   const outboxId = id('notify');
-  const quotedItems = quote.lines.map(line => ({
-    productId: line.productId, slug: line.productSlug, title: line.title,
-    sku: line.sku, price: Number(line.unitPrice), quantity: Number(line.quantity),
-  }));
   const total = Number(quote.totalWithTax);
   const client = await pool.connect();
   let order;
@@ -133,7 +176,7 @@ p3Router.post('/api/shop/orders', async (req, res) => {
     for (const item of quotedItems) {
       await client.query(
         'INSERT INTO shop_order_items(order_id,product_id,title,sku,unit_price,quantity,metadata) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)',
-        [orderId,item.productId,item.title,item.sku||null,item.price,item.quantity,JSON.stringify({slug:item.slug||null})]
+        [orderId,item.productId,item.title,item.sku||null,item.price,item.quantity,JSON.stringify({slug:item.slug||null,vendureProductId:item.vendureProductId||null,vendureVariantId:item.vendureVariantId||null,quoteSource:quote.source||null})]
       );
     }
     const notificationText = [
@@ -161,7 +204,7 @@ p3Router.post('/api/shop/orders', async (req, res) => {
     try {
       vendure = await createVendureDraftOrderFromShopOrder({
         ...order,
-        items: quotedItems.map(item => ({ ...item, price:item.price, productId:item.productId })),
+        items: quotedItems.map(item => ({ ...item, price:item.price, productId:item.productId, slug:item.slug })),
       });
       if (vendure.ok && vendure.order) {
         await pool.query(
@@ -246,13 +289,17 @@ p3Router.get('/api/shop/account/orders', async (req,res) => {
     [customer.rows[0].id]
   );
   const items = await pool.query(
-    'SELECT i.order_id,i.product_id,i.title,i.sku,i.unit_price,i.quantity FROM shop_order_items i JOIN shop_orders o ON o.id=i.order_id WHERE o.customer_id=$1 ORDER BY i.id',
+    `SELECT i.order_id,i.product_id,i.title,i.sku,i.unit_price,i.quantity,i.metadata,p.slug AS product_slug
+     FROM shop_order_items i
+     JOIN shop_orders o ON o.id=i.order_id
+     LEFT JOIN shop_products p ON p.id=i.product_id
+     WHERE o.customer_id=$1 ORDER BY i.id`,
     [customer.rows[0].id]
   );
   const byOrder = new Map();
   for (const item of items.rows) {
     if (!byOrder.has(item.order_id)) byOrder.set(item.order_id, []);
-    byOrder.get(item.order_id).push({ productId:item.product_id,title:item.title,sku:item.sku,unitPrice:Number(item.unit_price),quantity:item.quantity });
+    byOrder.get(item.order_id).push({ productId:item.product_id,slug:item.product_slug || item.metadata?.slug || null,title:item.title,sku:item.sku,unitPrice:Number(item.unit_price),quantity:item.quantity });
   }
   res.json({ success:true, customer:{ name:customer.rows[0].full_name,phone:customer.rows[0].phone,email:customer.rows[0].email,city:customer.rows[0].city }, orders:orders.rows.map(row=>mapOrder(row,byOrder.get(row.id)||[])) });
 });
