@@ -208,13 +208,20 @@ const getRouteHref = (path) => {
 };
 
 const getAdminBackdrop = () => document.querySelector('[data-admin-backdrop]');
+let adminReturnFocus = null;
 const setAdminModalOpen = (isOpen) => {
   const backdrop = getAdminBackdrop();
   if (!backdrop) return;
+  const wasOpen = backdrop.classList.contains('open');
+  if (isOpen && !wasOpen) adminReturnFocus = document.activeElement;
   backdrop.classList.toggle('open', isOpen);
   if (isOpen) {
     const closeButton = backdrop.querySelector('.admin-close');
     closeButton?.focus();
+  } else if (wasOpen) {
+    const returnTarget = adminReturnFocus;
+    adminReturnFocus = null;
+    if (returnTarget && typeof returnTarget.focus === 'function' && document.contains(returnTarget)) returnTarget.focus();
   }
 };
 
@@ -272,11 +279,27 @@ const renderShell = () => {
   if (backdrop) {
     backdrop.addEventListener('click', (event) => {
       if (event.target === backdrop) {
-        if (window.location.hash === '#/admin') {
-          window.history.back();
-        } else {
-          setAdminModalOpen(false);
-        }
+        if (window.location.hash === '#/admin') window.history.back();
+        else { setAdminModalOpen(false); if (['/admin', '/admin/full'].includes(getCurrentPath())) navigate('/'); }
+      }
+    });
+    document.addEventListener('keydown', (event) => {
+      if (!backdrop.classList.contains('open')) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (window.location.hash === '#/admin') window.history.back();
+        else { setAdminModalOpen(false); if (['/admin', '/admin/full'].includes(getCurrentPath())) navigate('/'); }
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = [...backdrop.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+        .filter(node => node.getClientRects().length > 0 && node.getAttribute('aria-hidden') !== 'true');
+      if (!focusable.length) { event.preventDefault(); return; }
+      const first = focusable[0], last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !backdrop.contains(document.activeElement))) {
+        event.preventDefault(); last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !backdrop.contains(document.activeElement))) {
+        event.preventDefault(); first.focus();
       }
     });
   }
@@ -360,8 +383,8 @@ const renderEmptyState = (title, description, actionLabel, actionHref) => {
   element.className = 'empty-state';
   element.innerHTML = `
     <div class="empty-state-card">
-      <p class="eyebrow">${title}</p>
-      <h2>${description}</h2>
+      <h2>${title}</h2>
+      <p>${description}</p>
       ${actionLabel ? `<a data-link href="${getRouteHref(actionHref || '/')}" class="button button-primary">${actionLabel}</a>` : ''}
     </div>
   `;
@@ -378,8 +401,8 @@ const renderHero = () => {
       <p class="eyebrow">Алматы</p>
       <h1>Товары для дома, работы и повседневных задач</h1>
       <p class="hero-text">Находите товары по названию, категории и характеристикам.</p>
-      <form class="search-row" data-home-search>
-        <input name="q" type="search" placeholder="Введите название товара или категорию" autocomplete="off" />
+      <form class="search-row" data-home-search role="search">
+        <input name="q" type="search" aria-label="Поиск товаров по названию или категории" placeholder="Введите название товара или категорию" autocomplete="off" />
         <button class="button button-primary" type="submit">Найти товар</button>
       </form>
       <div class="hero-actions">
@@ -1272,8 +1295,8 @@ const renderSearch = async () => {
         <span class="kicker">Поиск</span>
         <h2>Найдите товар по названию или категории</h2>
       </div>
-      <form class="search-form" data-search-form>
-        <input name="q" type="search" placeholder="Введите название, бренд или ключевое слово" value="${escapeHtml(searchTerm)}" />
+      <form class="search-form" data-search-form role="search">
+        <input name="q" type="search" aria-label="Поиск по названию, бренду или ключевому слову" placeholder="Введите название, бренд или ключевое слово" value="${escapeHtml(searchTerm)}" />
         <button class="button button-primary" type="submit">Искать</button>
       </form>
       <div class="grid grid-4" data-search-grid></div>
@@ -1294,11 +1317,14 @@ const renderSearch = async () => {
   }
 
   grid.appendChild(renderLoading('Ищем товары...'));
+  const demoItems = state.hasRealCatalogProducts ? [] : DEMO_PRODUCTS.filter(product =>
+    [product.title, product.subtitle, product.categoryTitle, product.sku, product.description]
+      .join(' ').toLowerCase().includes(searchTerm.toLowerCase())
+  );
   try {
     const response = await api.fetchProducts({ search: searchTerm, limit: 24 });
     grid.innerHTML = '';
     const apiItems = (response.items || []).filter(product => !isDemoProduct(product));
-    const demoItems = state.hasRealCatalogProducts ? [] : DEMO_PRODUCTS.filter(product => [product.title, product.subtitle, product.categoryTitle, product.sku, product.description].join(' ').toLowerCase().includes(searchTerm.toLowerCase()));
     const visibleItems = [...apiItems, ...demoItems];
     if (!visibleItems.length) {
       grid.appendChild(renderEmptyState('Мы ничего не нашли', 'Попробуйте другой запрос или напишите менеджеру - подберем аналог.', 'Написать менеджеру', '/selection'));
@@ -1307,7 +1333,16 @@ const renderSearch = async () => {
     }
   } catch (error) {
     grid.innerHTML = '';
-    grid.appendChild(renderEmptyState('Ошибка поиска', 'Не удалось загрузить результаты. Проверьте соединение.', 'Попробовать снова', `/search?q=${encodeURIComponent(searchTerm)}`));
+    if (demoItems.length) {
+      const notice = document.createElement('p');
+      notice.className = 'search-offline-note';
+      notice.setAttribute('role', 'status');
+      notice.textContent = 'Сервер временно недоступен. Показаны демонстрационные товары.';
+      grid.appendChild(notice);
+      demoItems.forEach(product => grid.appendChild(renderProductCard(product)));
+    } else {
+      grid.appendChild(renderEmptyState('Поиск временно недоступен', 'Не удалось подключиться к каталогу. Проверьте соединение и попробуйте снова.', 'Повторить поиск', `/search?q=${encodeURIComponent(searchTerm)}`));
+    }
   }
 };
 
@@ -1334,7 +1369,7 @@ const renderAssistant = () => {
         <button class="button button-secondary" data-suggestion="Найти аналог">Найти аналог</button>
       </div>
       <form class="assistant-form" data-assistant-form>
-        <input name="question" type="text" placeholder="Опишите вашу задачу" autocomplete="off" required />
+        <input name="question" type="text" aria-label="Опишите задачу для AI-помощника" placeholder="Опишите вашу задачу" autocomplete="off" required />
         <button class="button button-primary" type="submit">Спросить AI</button>
       </form>
       <div class="assistant-status" data-assistant-status>AI подключается через Gemini или OpenAI, при отсутствии ключа работает локальная подсказка.</div>
