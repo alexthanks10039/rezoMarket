@@ -139,6 +139,38 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
     createdOrder = body.order;
   });
 
+  await t.test('idempotency key alone cannot disclose an existing order', async () => {
+    const unauthorizedRetry = await request('/api/shop/orders', {
+      method: 'POST',
+      headers: { 'idempotency-key': idempotencyKey },
+      body: JSON.stringify({
+        customerAccessToken: randomBytes(32).toString('hex'),
+        customerName: 'Unauthorized Retry',
+        phone: '77001112233',
+        items: [{ productId: selectedProduct.slug, quantity: 1 }],
+      }),
+      allowError: true,
+    });
+    assert.equal(unauthorizedRetry.response.status, 409);
+    assert.equal(unauthorizedRetry.body.order, undefined);
+    assert.equal(unauthorizedRetry.body.customerAccessToken, undefined);
+
+    const authorizedRetry = await request('/api/shop/orders', {
+      method: 'POST',
+      headers: { 'idempotency-key': idempotencyKey },
+      body: JSON.stringify({
+        customerAccessToken,
+        customerName: 'Commerce Integration Test',
+        phone: createdOrder.phone,
+        items: [{ productId: selectedProduct.slug, quantity: 1 }],
+      }),
+    });
+    assert.equal(authorizedRetry.response.status, 200);
+    assert.equal(authorizedRetry.body.duplicate, true);
+    assert.equal(authorizedRetry.body.order.id, createdOrder.id);
+    assert.equal(authorizedRetry.body.customerAccessToken, customerAccessToken);
+  });
+
   await t.test('second checkout with the same phone creates a separate order', async () => {
     secondCustomerAccessToken = randomBytes(32).toString('hex');
     const { body } = await request('/api/shop/orders', {
