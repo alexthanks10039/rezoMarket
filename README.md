@@ -1,101 +1,48 @@
-# Мир Сальников Market
+# REZO MARKET
 
-**Версия проекта: 1.1.0**  
-Релиз: 18.12.2026 · многостраничный каталог с отдельными URL, фильтрами и пагинацией.
+**Версия проекта: 1.2.0**
+Ребрендинг и выделение самостоятельной версии магазина.
 
-Интернет-магазин сальников, подшипников, ремней, манжет, прокладок и запчастей для бытовой техники в Алматы.
+REZO MARKET — универсальная основа интернет-магазина с каталогом, поиском, карточками товаров, корзиной, оформлением заявок, административными инструментами и интеграциями.
+
+## Статус и происхождение
+
+- Активная разработка ведётся в ветке rezo-market.
+- Предыдущая версия проекта «Мир Сальников» сохранена без изменений в ветке archive/mir-salnikov.
+- Архивная ветка является точкой восстановления прежней специализации и интерфейса.
+- Демо-позиции не являются подтверждённым складским остатком или реальным ассортиментом.
 
 ## Структура проекта
 
-- `index.html` - точка входа storefront SPA, SEO-мета и подключение модулей.
-- `styles.css` - визуальная система магазина, адаптив, карточки товаров, корзина и формы.
-- `script.js` - запуск frontend-приложения.
-- `src/app.js` - страницы магазина: главная, каталог, товар, корзина, поиск, AI-помощник, подбор, контакты и админ-модалка.
-- `src/api.js` - клиент API для shop, cart, orders, analytics и RAG.
-- `src/cart-store.js` - клиентская cart session в `localStorage`.
-- `BOT TG/backend` - Express backend для shop API, лидов, Telegram CRM, аналитики и AI/RAG orchestration.
-- `rag` - FastAPI/ChromaDB контур с Developer, Business и Product слоями знаний.
-- `vendure-svet` - отдельный Vendure commerce-core для каталога, товаров, заказов, Admin UI и Storefront API.
-- `infra` - Docker Compose для PostgreSQL/pgvector, Redis, OpenSearch, Vendure, backend "Свет", RAG API и frontend.
+- index.html — точка входа, SEO-метаданные и подключение модулей.
+- styles.css — визуальная система, адаптивная сетка, glass UI и карточки.
+- script.js — запуск frontend-приложения.
+- src/app.js — страницы: главная, каталог, категории, товар, поиск, помощь, корзина, контакты и админ-панель.
+- src/api.js — клиент API для каталога, корзины, заказов, аналитики и AI/RAG.
+- src/cart-store.js — состояние корзины в браузере.
+- BOT TG/backend — backend API, заявки, Telegram CRM, аналитика и AI/RAG orchestration.
+- rag — контур поиска по базе знаний.
+- vendure-svet — headless commerce core.
+- infra — Docker Compose и инфраструктурная конфигурация.
 
-## Что уже реализовано
+## Что входит в основу
 
-- Каталог категорий и товаров для “Мир Сальников”.
-- Поиск по артикулу, размеру, названию, типу техники и тегам.
-- Карточки товаров с ценой, наличием, характеристиками, совместимостью и аналогами.
-- Корзина без онлайн-оплаты: заказ уходит менеджеру для подтверждения наличия и цены.
-- Форма подбора детали по модели техники, размеру или описанию проблемы.
-- Telegram CRM для уведомлений владельца о заказах и запросах подбора.
-- AI/RAG endpoint для консультаций по подбору деталей: Gemini, OpenAI или локальный fallback без ключей.
-- Админ API для товаров, категорий, заказов и аналитики через `ADMIN_KEY`.
-- Подготовлена headless-commerce архитектура: Vendure + PostgreSQL + Redis + OpenSearch + backend "Свет" + AI/RAG + Analytics.
+- Многостраничная навигация с отдельными URL.
+- Каталог категорий и товаров, поиск, фильтрация и сортировка.
+- Карточки товаров и корзина.
+- Создание заявки на заказ и запросы покупателей.
+- Telegram-уведомления и CRM-контур.
+- Административные API для управления каталогом и заказами.
+- Подготовленная архитектура Vendure, PostgreSQL, Redis, OpenSearch, backend и RAG.
 
-## Full-stack запуск через Docker
+## Важно перед запуском
 
-Перед первым запуском проверьте Docker Desktop.
+Каталог и товары, перенесённые из предыдущей версии, пока являются исходными/демонстрационными данными. Перед публичным запуском REZO MARKET необходимо заменить их реальным ассортиментом, проверить цены, наличие, категории, контакты, способы оплаты и доставки.
 
-```powershell
-Copy-Item infra/.env.example infra/.env
-docker compose -f infra/docker-compose.yml up -d --build
-```
+## Локальный запуск
 
-Или запуск всей среды одной командой из корня проекта:
+Запуск из корня проекта: ./quick-start.sh
 
-```bash
-./start.sh
-# или напрямую полный bootstrap:
-./quick-start.sh
-```
+Локальный frontend по умолчанию: http://127.0.0.1:4173.
 
-`quick-start.sh` проверяет Docker/Compose/curl, создаёт `infra/.env` из шаблона, поднимает stack, ждёт health endpoints, импортирует seed-каталог в Vendure и запускает синхронизацию OpenSearch.
-
-Полезные режимы:
-
-```bash
-./quick-start.sh --status
-./quick-start.sh --logs
-./quick-start.sh --down
-./quick-start.sh --tools
-./quick-start.sh --skip-build --skip-seed
-```
-
-Prod-like/server запуск через тот же скрипт:
-
-```bash
-cp infra/.env.production.example infra/.env.production
-# заменить placeholder-секреты
-./quick-start.sh --mode server --env-file infra/.env.production --with-deploy-override
-```
-
-URL после запуска:
-
-- Frontend: `http://127.0.0.1:4173`
-- Backend "Свет": `http://127.0.0.1:3000/health`
-- Vendure Admin UI: `http://127.0.0.1:3002/admin`
-- Vendure Shop API: `http://127.0.0.1:3002/shop-api`
-- OpenSearch: `http://127.0.0.1:9201`
-- RAG API: `http://127.0.0.1:8010/health`
-
-Подробный план, endpoints и проверки: `docs/vendure-svet-architecture.md`.
-
-## Локальный запуск frontend
-
-Можно открыть `index.html` напрямую в браузере. Для проверки через локальный сервер:
-
-```powershell
-python -m http.server 4173 --bind 127.0.0.1
-```
-
-Затем открыть `http://127.0.0.1:4173/`.
-
-## Локальный запуск backend
-
-```powershell
-cd "BOT TG/backend"
-npm install
-npm run dev
-```
-
-Backend по умолчанию слушает `http://127.0.0.1:3000`.
-
-Для AI-помощника можно задать ключи в `BOT TG/backend/.env`: `GEMINI_API_KEY` для Gemini или `OPENAI_API_KEY` для OpenAI. Без ключей помощник продолжит отвечать локальными подсказками по каталогу.
+Подробности инфраструктуры и запуска см. в docs/vendure-svet-architecture.md.
