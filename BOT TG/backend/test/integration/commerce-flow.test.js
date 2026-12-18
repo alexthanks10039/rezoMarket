@@ -368,7 +368,7 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
       body: JSON.stringify({ phone }),
     });
     assert.equal(otp.response.status, 202);
-    assert.match(otp.body.debugCode, /^\\d{6}$/);
+    assert.match(otp.body.debugCode, /^\d{6}$/);
     const verified = await request('/api/shop/account/verify-otp', {
       method: 'POST',
       body: JSON.stringify({ phone, code: otp.body.debugCode }),
