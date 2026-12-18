@@ -224,3 +224,15 @@ The isolated startup command includes both Vendure server and worker. The worker
 
 
 The E2E suite also validates that the order-tracking URL accepts the exact per-order secret and rejects a random secret. The account token and tracking token currently share the same random per-order secret; neither grants access to other orders.
+
+
+### Phone OTP verification and customer cabinet
+
+Migration `010_p3_phone_otp_verification.sql` adds hashed OTP challenge storage and `phone_verified_at`. Public endpoints:
+- `POST /api/shop/account/request-otp` accepts a phone number, applies a maximum of three challenges per 15 minutes, stores only a keyed hash, expires challenges after five minutes, and returns the same response for known/unknown customer numbers.
+- `POST /api/shop/account/verify-otp` allows at most five attempts, consumes the challenge once, marks the CRM phone verified, and returns a 30-day customer access token whose DB record has `order_id=NULL`.
+- `GET /api/shop/account/orders` now returns up to 100 orders only for that verified customer token. Existing checkout tokens remain restricted to their own order.
+
+SMS delivery uses an explicit generic HTTP adapter configured with `SMS_API_URL` and `SMS_API_TOKEN` (Bearer token, JSON `{to,message}`). No SMS provider is assumed or hardcoded. If it is not configured, the request fails closed with 503. In the disposable integration overlay only, `SMS_DRY_RUN=true` permits a test challenge; the debug code is exposed only when the database isolation flag and isolated environment are both set. Never set these flags outside disposable integration.
+
+The integration env template includes a separate `OTP_SECRET`; use a unique URL-safe random value, never a development/Preview/Production secret. Real SMS provider credentials and a real delivery test are still required before enabling OTP in Preview or Production.
