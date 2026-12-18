@@ -84,3 +84,8 @@ Invoke-RestMethod http://127.0.0.1:8010/health
 | CI | отдельный disposable Compose stack, seed, тесты и артефакты логов |
 
 Изменение базы данных разрешается после появления restart/persistence тестов и backup/restore проверки.
+
+
+## P5 — функция-за-функцией и CJM
+
+Полный критерий приёмки вынесен в [P5 quality assurance plan](p5-quality-assurance-plan.md). В P5 нельзя ограничиваться текущими unit/integration smoke tests: каждая функция должна получить параметризованные валидные и негативные сценарии, минимум три независимых повтора, а каждый ключевой CJM — браузерный E2E прогон. Все I/O и side effects выполняются только в disposable isolated окружении. Построчный review ведётся по ledger; P5 не PASS до закрытия всех строк и повторного зелёного прогона.
