@@ -303,7 +303,7 @@ const renderHero = () => {
 };
 
 const renderCategoryChips = () => {
-  const categoriesHtml = state.categories.filter((category) => !isLegacyCategory(category)).slice(0, 5).map((category) => `<a class="chip" data-link href="${getRouteHref(`/catalog/${category.slug}`)}">${category.title}</a>`).join('');
+  const categoriesHtml = state.categories.filter((category) => true).slice(0, 5).map((category) => `<a class="chip" data-link href="${getRouteHref(`/catalog/${category.slug}`)}">${category.title}</a>`).join('');
   const section = document.createElement('section');
   section.className = 'section section-chip-band';
   section.innerHTML = `
@@ -332,7 +332,7 @@ const renderCategoryGrid = () => {
   `;
 
   const grid = element.querySelector('[data-category-grid]');
-  state.categories.filter((category) => !isLegacyCategory(category)).forEach((category) => {
+  state.categories.filter((category) => true).forEach((category) => {
     const card = document.createElement('a');
     card.className = 'category-card';
     card.setAttribute('data-link', '');
@@ -347,7 +347,7 @@ const renderCategoryGrid = () => {
     grid.appendChild(card);
   });
 
-  if (!state.categories.some((category) => !isLegacyCategory(category))) {
+  if (!state.categories.some((category) => true)) {
     element.querySelector('[data-empty-categories]').hidden = false;
   }
   return element;
@@ -469,7 +469,7 @@ const renderCatalog = async () => {
       api.fetchProducts(filters),
       api.fetchFilterOptions().catch(() => ({})),
     ]);
-    const visibleItems = (response.items || []).filter(product => !isLegacyProduct(product));
+    const visibleItems = (response.items || []).filter(product => !isDemoProduct(product));
     const total = visibleItems.length;
     const totalPages = Math.max(1, Math.ceil(total / filters.limit));
     const section = document.createElement('section');
@@ -524,7 +524,7 @@ const renderCategory = async ({ params }) => {
       </div>
     `;
     const grid = section.querySelector('[data-product-grid]');
-    const visibleProducts = (response.products || []).filter(product => !isLegacyProduct(product));
+    const visibleProducts = (response.products || []).filter(product => !isDemoProduct(product));
     if (!visibleProducts.length) {
       grid.appendChild(renderEmptyState('Товаров нет', 'В этой категории пока нет доступных товаров.', 'Связаться с нами', '/selection'));
     } else {
@@ -836,7 +836,7 @@ const renderSearch = async () => {
   try {
     const response = await api.fetchProducts({ search: searchTerm, limit: 24 });
     grid.innerHTML = '';
-    const visibleItems = (response.items || []).filter(product => !isLegacyProduct(product));
+    const visibleItems = (response.items || []).filter(product => !isDemoProduct(product));
     if (!visibleItems.length) {
       grid.appendChild(renderEmptyState('Мы ничего не нашли', 'Попробуйте другой запрос или напишите менеджеру - подберем аналог.', 'Написать менеджеру', '/selection'));
     } else {
@@ -1173,8 +1173,17 @@ export const initApp = async () => {
   renderShell();
   initRouter();
   try {
-    const categoriesResponse = await api.fetchCategories();
-    state.categories = (categoriesResponse.items || []).filter(category => !isLegacyCategory(category));
+    const [categoriesResponse, productsResponse] = await Promise.all([
+      api.fetchCategories(),
+      api.fetchProducts({ page: 1, limit: 100 }),
+    ]);
+    const visibleCategoryIds = new Set((productsResponse.items || [])
+      .filter(product => !isDemoProduct(product))
+      .map(product => product.categoryId)
+      .filter(Boolean));
+    state.categories = (categoriesResponse.items || []).filter(category =>
+      Number(category.productsCount || 0) === 0 || visibleCategoryIds.has(category.id)
+    );
   } catch (error) {
     state.categories = [];
   }
