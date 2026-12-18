@@ -1191,10 +1191,109 @@ const renderReturns = () => {
   setAppContent(section);
 };
 
+let notFoundFrame = 0;
+let notFoundResizeObserver = null;
+
 const renderNotFound = () => {
-  setPageTitle('Страница не найдена');
-  const element = renderEmptyState('Страница не найдена', 'Похоже, такой страницы нет.', 'Вернуться на главную', '/');
+  setPageTitle('404 — Страница не найдена | REZO MARKET');
+  if (notFoundFrame) cancelAnimationFrame(notFoundFrame);
+  notFoundResizeObserver?.disconnect();
+  const element = createElement(`
+    <section class="notfound-page" aria-labelledby="notfound-title">
+      <div class="notfound-noise" aria-hidden="true"></div>
+      <div class="notfound-grid" aria-hidden="true"></div>
+      <canvas class="notfound-canvas" aria-hidden="true"></canvas>
+      <div class="notfound-topline"><a href="/" data-link class="notfound-brand"><span class="notfound-brand-mark">R</span> REZO <span>MARKET</span></a><span class="notfound-status"><i></i> МАРШРУТ НЕ НАЙДЕН</span></div>
+      <div class="notfound-content">
+        <div class="notfound-copy">
+          <div class="notfound-eyebrow"><span></span> ПОХОЖЕ, МЫ СВЕРНУЛИ НЕ ТУДА</div>
+          <h1 id="notfound-title">УПС<span class="notfound-dot">.</span><br><span class="notfound-outline">404</span></h1>
+          <p class="notfound-lead">Эта страница затерялась в цифровом пространстве.</p>
+          <p class="notfound-sub">Но нужные товары и хорошие находки всё ещё на месте. Давайте вернёмся.</p>
+          <div class="notfound-actions">
+            <a class="notfound-primary" href="/" data-link><span>На главную</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg></a>
+            <a class="notfound-secondary" href="/catalog" data-link>Открыть каталог <span>↗</span></a>
+          </div>
+          <div class="notfound-hint"><span class="notfound-hint-icon">✳</span><span>ПОДСКАЗКА</span> Наведи курсор на орбиту и попробуй поймать сигнал</div>
+        </div>
+        <div class="notfound-visual" aria-label="Интерактивная анимация потерянного маршрута">
+          <div class="notfound-orbit orbit-one"></div><div class="notfound-orbit orbit-two"></div><div class="notfound-orbit orbit-three"></div>
+          <div class="notfound-cross cross-one">+</div><div class="notfound-cross cross-two">✳</div><div class="notfound-cross cross-three">+</div>
+          <button class="notfound-core" type="button" aria-label="Перезапустить анимацию"><span class="notfound-core-ring"></span><span class="notfound-core-number">404</span><span class="notfound-core-caption">SIGNAL LOST</span><span class="notfound-core-pulse"></span></button>
+          <div class="notfound-float float-a">ROUTE <b>UNKNOWN</b></div><div class="notfound-float float-b">LATENCY <b>∞</b></div>
+          <div class="notfound-coordinates">43° 14' 00.0&quot; N<br>76° 56' 00.0&quot; E</div>
+        </div>
+      </div>
+      <div class="notfound-bottom"><span>REZO MARKET · FIND YOUR WAY</span><span class="notfound-live"><i></i> СИСТЕМА РАБОТАЕТ</span></div>
+    </section>`);
   setAppContent(element);
+
+  const canvas = element.querySelector('.notfound-canvas');
+  const ctx = canvas.getContext('2d');
+  const visual = element.querySelector('.notfound-visual');
+  const core = element.querySelector('.notfound-core');
+  if (!ctx || !visual || !core) return;
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  let width = 0, height = 0, particles = [], pointer = { x: -1000, y: -1000 }, pulses = [], tick = 0;
+  const resize = () => {
+    const rect = element.getBoundingClientRect();
+    width = rect.width; height = rect.height;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const count = Math.min(100, Math.max(38, Math.round(width / 13)));
+    particles = Array.from({ length: count }, (_, i) => ({
+      x: Math.random() * width, y: Math.random() * height,
+      vx: (Math.random() - .5) * .32, vy: (Math.random() - .5) * .32,
+      r: Math.random() * 1.8 + .5, phase: Math.random() * Math.PI * 2,
+      hue: i % 5 === 0 ? 190 : 220
+    }));
+  };
+  const draw = () => {
+    ctx.clearRect(0, 0, width, height);
+    tick += reducedMotion ? 0 : .006;
+    const glow = ctx.createRadialGradient(width * .72, height * .48, 0, width * .72, height * .48, Math.min(width, height) * .62);
+    glow.addColorStop(0, 'rgba(35,104,255,.12)'); glow.addColorStop(1, 'rgba(35,104,255,0)');
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, width, height);
+    particles.forEach((p, i) => {
+      if (!reducedMotion) {
+        p.x += p.vx; p.y += p.vy;
+        if (p.x < 0 || p.x > width) p.vx *= -1;
+        if (p.y < 0 || p.y > height) p.vy *= -1;
+      }
+      const dx = pointer.x - p.x, dy = pointer.y - p.y, dist = Math.hypot(dx, dy);
+      if (dist < 105 && dist > 0) { p.x -= dx / dist * (105 - dist) * .012; p.y -= dy / dist * (105 - dist) * .012; }
+      const alpha = .28 + (Math.sin(tick * 2 + p.phase) + 1) * .22;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = p.hue === 190 ? `rgba(40,211,224,${alpha})` : `rgba(100,145,255,${alpha})`; ctx.fill();
+      for (let j = i + 1; j < particles.length; j++) {
+        const q = particles[j], d = Math.hypot(p.x - q.x, p.y - q.y);
+        if (d < 92) { ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.strokeStyle = `rgba(75,132,255,${(1 - d / 92) * .14})`; ctx.lineWidth = .7; ctx.stroke(); }
+      }
+    });
+    pulses = pulses.filter(p => p.life < 1);
+    pulses.forEach(p => { p.life += .018; ctx.beginPath(); ctx.arc(p.x, p.y, 8 + p.life * 100, 0, Math.PI * 2); ctx.strokeStyle = `rgba(65,190,255,${(1 - p.life) * .65})`; ctx.lineWidth = 2 * (1 - p.life); ctx.stroke(); });
+    if (!reducedMotion) notFoundFrame = requestAnimationFrame(draw);
+  };
+  const onPointerMove = event => {
+    const rect = canvas.getBoundingClientRect(); pointer = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    const rx = (event.clientX / window.innerWidth - .5) * 10, ry = (event.clientY / window.innerHeight - .5) * -10;
+    visual.style.setProperty('--tilt-x', `${ry}deg`); visual.style.setProperty('--tilt-y', `${rx}deg`);
+  };
+  const onPointerLeave = () => { pointer = { x: -1000, y: -1000 }; visual.style.setProperty('--tilt-x', '0deg'); visual.style.setProperty('--tilt-y', '0deg'); };
+  const onPulse = event => {
+    const rect = canvas.getBoundingClientRect(); pulses.push({ x: event.clientX - rect.left, y: event.clientY - rect.top, life: 0 });
+    core.classList.remove('is-pinging'); void core.offsetWidth; core.classList.add('is-pinging');
+    if (reducedMotion) draw();
+  };
+  canvas.addEventListener('pointermove', onPointerMove);
+  canvas.addEventListener('pointerleave', onPointerLeave);
+  canvas.addEventListener('pointerdown', onPulse);
+  core.addEventListener('click', onPulse);
+  resize();
+  notFoundResizeObserver = new ResizeObserver(resize);
+  notFoundResizeObserver.observe(element);
+  draw();
 };
 
 const parseImportCsv = (source) => {
