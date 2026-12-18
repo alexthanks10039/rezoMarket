@@ -4,6 +4,11 @@ import * as cartStore from './cart-store.js?v=1.2.0';
 const appRoot = document.querySelector('#app');
 let routeDefinitions;
 
+const LEGACY_CATEGORY_SLUGS = new Set(['salniki', 'podshipniki', 'remni', 'manzhety', 'prokladki']);
+
+const isLegacyCategory = (category) => LEGACY_CATEGORY_SLUGS.has(String(category?.slug || '').toLowerCase());
+const isLegacyProduct = (product) => product?.isDemo === true || isLegacyCategory(product?.category);
+
 const state = {
   categories: [],
   currentCart: null,
@@ -252,7 +257,7 @@ const renderEmptyState = (title, description, actionLabel, actionHref) => {
 };
 
 const renderHero = () => {
-  const categoriesHtml = state.categories.slice(0, 5).map((category) => `<a class="chip" data-link href="${getRouteHref(`/catalog/${category.slug}`)}">${category.title}</a>`).join('');
+  const categoriesHtml = state.categories.filter((category) => !isLegacyCategory(category)).slice(0, 5).map((category) => `<a class="chip" data-link href="${getRouteHref(`/catalog/${category.slug}`)}">${category.title}</a>`).join('');
 
   const hero = document.createElement('section');
   hero.className = 'hero-section';
@@ -301,7 +306,7 @@ const renderHero = () => {
 };
 
 const renderCategoryChips = () => {
-  const categoriesHtml = state.categories.slice(0, 5).map((category) => `<a class="chip" data-link href="${getRouteHref(`/catalog/${category.slug}`)}">${category.title}</a>`).join('');
+  const categoriesHtml = state.categories.filter((category) => !isLegacyCategory(category)).slice(0, 5).map((category) => `<a class="chip" data-link href="${getRouteHref(`/catalog/${category.slug}`)}">${category.title}</a>`).join('');
   const section = document.createElement('section');
   section.className = 'section section-chip-band';
   section.innerHTML = `
@@ -326,10 +331,11 @@ const renderCategoryGrid = () => {
       <h2>Основные разделы магазина</h2>
     </div>
     <div class="grid grid-4" data-category-grid></div>
+    <p class="catalog-empty-note" data-empty-categories hidden>Новые категории REZO MARKET появятся здесь после загрузки актуального ассортимента.</p>
   `;
 
   const grid = element.querySelector('[data-category-grid]');
-  state.categories.forEach((category) => {
+  state.categories.filter((category) => !isLegacyCategory(category)).forEach((category) => {
     const card = document.createElement('a');
     card.className = 'category-card';
     card.setAttribute('data-link', '');
@@ -344,6 +350,9 @@ const renderCategoryGrid = () => {
     grid.appendChild(card);
   });
 
+  if (!state.categories.some((category) => !isLegacyCategory(category))) {
+    element.querySelector('[data-empty-categories]').hidden = false;
+  }
   return element;
 };
 
@@ -429,8 +438,8 @@ const renderHome = async () => {
   const grid = featured.querySelector('[data-featured-grid]');
   try {
     const response = await api.fetchProducts({ page: 1, limit: 8, sort: 'in_stock' });
-    (response.items || []).forEach(product => grid.appendChild(renderProductCard(product)));
-    if (!response.items?.length) grid.appendChild(renderEmptyState('Каталог наполняется', 'Оставьте запрос, и мы поможем найти нужную позицию.', 'Помочь с выбором', '/selection'));
+    (response.items || []).filter(product => !isLegacyProduct(product)).forEach(product => grid.appendChild(renderProductCard(product)));
+    if (!(response.items || []).some(product => !isLegacyProduct(product))) grid.appendChild(renderEmptyState('Каталог REZO MARKET наполняется', 'Новый ассортимент появится здесь после загрузки актуальных товаров.', 'Связаться с нами', '/contacts'));
   } catch (error) {
     grid.appendChild(renderEmptyState('Не удалось загрузить товары', 'Попробуйте открыть каталог позже или отправьте запрос менеджеру.', 'Открыть каталог', '/catalog'));
   }
@@ -462,14 +471,15 @@ const renderCatalog = async () => {
       api.fetchProducts(filters),
       api.fetchFilterOptions().catch(() => ({})),
     ]);
-    const total = Number(response.total || 0);
+    const visibleItems = (response.items || []).filter(product => !isLegacyProduct(product));
+    const total = visibleItems.length;
     const totalPages = Math.max(1, Math.ceil(total / filters.limit));
     const section = document.createElement('section');
     section.className = 'section catalog-page';
     section.innerHTML = `<div class="catalog-breadcrumb"><a data-link href="${getRouteHref('/')}">Главная</a><span>/</span><span>Каталог</span></div><div class="section-heading"><span class="kicker">Каталог товаров</span><h1>Товары и комплектующие</h1><p>Выберите категорию или используйте фильтры по бренду, цене и наличию.</p></div><div class="catalog-layout"><aside class="catalog-sidebar"><div class="catalog-side-block"><h3>Категории</h3><a class="catalog-side-link ${!params.category ? 'active' : ''}" data-link href="${getRouteHref('/catalog')}">Все категории</a>${state.categories.map(category => `<a class="catalog-side-link ${params.category === category.slug ? 'active' : ''}" data-link href="${getRouteHref('/catalog/' + category.slug)}">${escapeHtml(category.title)}<small>${Number(category.productsCount || 0)}</small></a>`).join('')}</div><div class="catalog-side-block"><h3>Нужна помощь?</h3><p>Не нашли нужный товар? Расскажите, что ищете, и мы поможем.</p><a class="button button-secondary button-sm" data-link href="${getRouteHref('/selection')}">Помощь с выбором</a></div></aside><div class="catalog-main"><form class="catalog-filter-panel glass-card" data-catalog-filters><div class="catalog-search-line"><input name="q" type="search" value="${escapeHtml(filters.q)}" placeholder="Название товара, бренд или ключевое слово"><button class="button button-primary" type="submit">Найти</button></div><div class="catalog-filter-grid"><label>Бренд<select name="brand"><option value="">Все бренды</option>${(options.brands || []).map(v => `<option value="${escapeHtml(v)}" ${filters.brand === v ? 'selected' : ''}>${escapeHtml(v)}</option>`).join('')}</select></label><label>Наличие<select name="inStock"><option value="">Любое</option><option value="true" ${filters.inStock === 'true' ? 'selected' : ''}>В наличии</option><option value="false" ${filters.inStock === 'false' ? 'selected' : ''}>Под заказ</option></select></label><label>Сортировка<select name="sort"><option value="newest" ${filters.sort === 'newest' ? 'selected' : ''}>Сначала новые</option><option value="price_asc" ${filters.sort === 'price_asc' ? 'selected' : ''}>Сначала дешевле</option><option value="price_desc" ${filters.sort === 'price_desc' ? 'selected' : ''}>Сначала дороже</option><option value="in_stock" ${filters.sort === 'in_stock' ? 'selected' : ''}>Сначала в наличии</option><option value="discount" ${filters.sort === 'discount' ? 'selected' : ''}>По скидке</option></select></label></div><div class="catalog-filter-actions"><button class="button button-primary" type="submit">Применить фильтры</button><a class="button button-ghost" data-link href="${getRouteHref('/catalog')}">Сбросить</a></div></form><div class="catalog-results-head"><strong>${total} ${formatItemsCount(total)}</strong><span>Страница ${filters.page} из ${totalPages}</span></div><div class="grid grid-3 catalog-product-grid" data-catalog-products></div><div class="catalog-pagination" data-catalog-pagination></div></div></div>`;
     const grid = section.querySelector('[data-catalog-products]');
-    if (response.items?.length) response.items.forEach(product => grid.appendChild(renderProductCard(product)));
-    else grid.appendChild(renderEmptyState('Ничего не найдено', 'Измените фильтры или отправьте запрос на подбор.', 'Помочь с выбором', '/selection'));
+    if (visibleItems.length) visibleItems.forEach(product => grid.appendChild(renderProductCard(product)));
+    else grid.appendChild(renderEmptyState('Каталог обновляется', 'Демонстрационные позиции прежнего проекта скрыты. Новые товары REZO MARKET появятся после загрузки ассортимента.', 'О магазине', '/contacts'));
     const form = section.querySelector('[data-catalog-filters]');
     form.addEventListener('submit', event => {
       event.preventDefault();
@@ -497,6 +507,10 @@ const renderCategory = async ({ params }) => {
   setAppContent(page);
 
   try {
+    if (LEGACY_CATEGORY_SLUGS.has(String(slug).toLowerCase())) {
+      setAppContent(renderEmptyState('Раздел обновляется', 'Этот раздел относился к предыдущей версии магазина и больше не отображается.', 'В каталог REZO MARKET', '/catalog'));
+      return;
+    }
     const response = await api.fetchCategory(slug);
     const section = document.createElement('section');
     section.className = 'section';
@@ -512,10 +526,11 @@ const renderCategory = async ({ params }) => {
       </div>
     `;
     const grid = section.querySelector('[data-product-grid]');
-    if (!response.products.length) {
+    const visibleProducts = (response.products || []).filter(product => !isLegacyProduct(product));
+    if (!visibleProducts.length) {
       grid.appendChild(renderEmptyState('Товаров нет', 'В этой категории пока нет доступных товаров.', 'Связаться с нами', '/selection'));
     } else {
-      response.products.forEach((product) => grid.appendChild(renderProductCard(product)));
+      visibleProducts.forEach((product) => grid.appendChild(renderProductCard(product)));
     }
     setAppContent(section);
   } catch (error) {
@@ -634,7 +649,7 @@ const renderCart = async () => {
               <option value="manager">Уточнить у менеджера</option>
             </select>
           </label>
-          <label>Комментарий<textarea name="comment" placeholder="Дополните информацию или укажите модель техники"></textarea></label>
+          <label>Комментарий<textarea name="comment" placeholder="Добавьте сведения, которые помогут нам обработать запрос"></textarea></label>
           <div class="checkout-totals" aria-label="Итого заказа">
             <div>
               <span>Количество</span>
@@ -819,10 +834,11 @@ const renderSearch = async () => {
   try {
     const response = await api.fetchProducts({ search: searchTerm, limit: 24 });
     grid.innerHTML = '';
-    if (!response.items.length) {
+    const visibleItems = (response.items || []).filter(product => !isLegacyProduct(product));
+    if (!visibleItems.length) {
       grid.appendChild(renderEmptyState('Мы ничего не нашли', 'Попробуйте другой запрос или напишите менеджеру - подберем аналог.', 'Написать менеджеру', '/selection'));
     } else {
-      response.items.forEach((product) => grid.appendChild(renderProductCard(product)));
+      visibleItems.forEach((product) => grid.appendChild(renderProductCard(product)));
     }
   } catch (error) {
     grid.innerHTML = '';
@@ -950,7 +966,7 @@ const renderSelection = () => {
       <label>Категория или тип товара<input name="applianceModel" type="text" placeholder="Например: электроника, дом, инструменты" /></label>
       <label>Артикул или характеристики<input name="partSize" type="text" placeholder="Название, бренд, модель или характеристики" /></label>
       <label>Что нужно найти<textarea name="message" placeholder="Опишите, какой товар вы ищете" required></textarea></label>
-      <label>Комментарий<textarea name="comment" placeholder="Дополнительные детали"></textarea></label>
+      <label>Комментарий<textarea name="comment" placeholder="Дополнительная информация"></textarea></label>
       <div class="selection-actions">
         <button class="button button-primary" type="submit">Отправить запрос</button>
         <a class="button button-secondary" href="https://wa.me/77001234567" target="_blank">WhatsApp</a>
@@ -1156,7 +1172,7 @@ export const initApp = async () => {
   initRouter();
   try {
     const categoriesResponse = await api.fetchCategories();
-    state.categories = categoriesResponse.items || [];
+    state.categories = (categoriesResponse.items || []).filter(category => !isLegacyCategory(category));
   } catch (error) {
     state.categories = [];
   }
