@@ -41,7 +41,7 @@ final class LocalApi extends NanoHTTPD {
         {"p5","bearing-6205","Подшипник 6205","2350","BR-6205","bearings","Радиальный однорядный подшипник"}
       };
       for(String[] p:ps) {
-        JSONObject x=obj("id",p[0],"slug",p[1],"title",p[2],"price",Integer.parseInt(p[3]),"sku",p[4],"categoryId",p[5],"description",p[6],"brand","REZO","productType","spare_part","unit","шт","images",new JSONArray(),"compatibility",new JSONArray(),"tags",new JSONArray(),"analogs",new JSONArray(),"specs",new JSONObject(),"publicationStatus","published","isActive",true,"isDemo",true,"stockQty",10,"category",obj("id",p[5],"title",p[5].equals("seals")?"Сальники":"Подшипники","slug",p[5].equals("seals")?"salniki":"podshipniki"));
+        JSONObject x=obj("id",p[0],"slug",p[1],"title",p[2],"price",Integer.parseInt(p[3]),"sku",p[4],"categoryId",p[5],"description",p[6],"brand","REZO","productType","spare_part","unit","шт","images",new JSONArray(),"compatibility",new JSONArray(),"tags",new JSONArray(),"analogs",new JSONArray(),"specs",new JSONObject(),"publicationStatus","published","isActive",true,"isDemo",false,"stockQty",10,"category",obj("id",p[5],"title",p[5].equals("seals")?"Сальники":"Подшипники","slug",p[5].equals("seals")?"salniki":"podshipniki"));
         put(d,"products",p[0],x);
       }
       put(d,"channels","website",obj("id","website","title","Сайт","is_active",true,"settings",new JSONObject()));
