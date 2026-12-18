@@ -258,3 +258,6 @@ The integration Compose overlay uses the Compose `!override` tag for every publi
 
 
 OTP delivery failures intentionally return the same generic 202 response as an unknown customer phone after provider configuration is validated. This avoids leaking whether a phone number exists in the CRM through delivery errors. Provider misconfiguration returns a uniform 503 before the customer lookup.
+
+
+The integration test guard now also requires `SMS_DRY_RUN=true` and a dedicated `OTP_SECRET` of at least 32 characters before it will contact OTP endpoints.
