@@ -472,7 +472,9 @@ p3Router.post('/api/shop/account/favorites', async (req,res) => {
   const product=await pool.query(
     `SELECT id,title,slug,sku FROM shop_products WHERE is_active=true AND is_demo=false
      AND COALESCE(publication_status,'published')='published'
-     AND (id=$1 OR slug=$1 OR sku=$1) LIMIT 1`,[key]
+     AND (id=$1 OR slug=$1 OR sku=$1 OR EXISTS (
+       SELECT 1 FROM product_channel_listings l WHERE l.product_id=shop_products.id AND l.external_product_id=$1
+     )) LIMIT 1`,[key]
   );
   if (!product.rows[0]) return res.status(404).json({success:false,message:'Товар не найден'});
   const result=await pool.query(
