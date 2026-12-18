@@ -17,8 +17,10 @@ services:
       SVET_DB_NAME: ${INTEGRATION_SVET_DB_NAME:-rezo_integration_svet}
       SVET_DB_USER: ${INTEGRATION_SVET_DB_USER:-svet_it}
       SVET_DB_PASSWORD: ${INTEGRATION_SVET_DB_PASSWORD:?Set INTEGRATION_SVET_DB_PASSWORD}
+      APPLY_SHOP_MIGRATIONS: "true"
     volumes:
       - integration_postgres_data:/var/lib/postgresql/data
+      - ../database/migrations:/migrations:ro
 
   redis:
     container_name: rezomarket-integration-redis
