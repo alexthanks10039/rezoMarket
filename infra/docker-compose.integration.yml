@@ -1,0 +1,119 @@
+# Isolated integration overlay for REZO MARKET.
+# Run with: docker compose -p rezo-market-integration -f infra/docker-compose.yml -f infra/docker-compose.integration.yml --env-file infra/.env.integration up -d postgres redis opensearch backend-svet vendure-server
+# All state is stored in integration-only volumes and all published ports are separate.
+services:
+  postgres:
+    container_name: rezomarket-integration-postgres
+    restart: "no"
+    ports:
+      - "15433:5432"
+    environment:
+      POSTGRES_USER: ${INTEGRATION_POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${INTEGRATION_POSTGRES_PASSWORD:?Set INTEGRATION_POSTGRES_PASSWORD in infra/.env.integration}
+      POSTGRES_DB: ${INTEGRATION_POSTGRES_DB:-postgres}
+      VENDURE_DB_NAME: ${INTEGRATION_VENDURE_DB_NAME:-rezo_integration_vendure}
+      VENDURE_DB_USER: ${INTEGRATION_VENDURE_DB_USER:-vendure_it}
+      VENDURE_DB_PASSWORD: ${INTEGRATION_VENDURE_DB_PASSWORD:?Set INTEGRATION_VENDURE_DB_PASSWORD}
+      SVET_DB_NAME: ${INTEGRATION_SVET_DB_NAME:-rezo_integration_svet}
+      SVET_DB_USER: ${INTEGRATION_SVET_DB_USER:-svet_it}
+      SVET_DB_PASSWORD: ${INTEGRATION_SVET_DB_PASSWORD:?Set INTEGRATION_SVET_DB_PASSWORD}
+    volumes:
+      - integration_postgres_data:/var/lib/postgresql/data
+
+  redis:
+    container_name: rezomarket-integration-redis
+    restart: "no"
+    ports:
+      - "16380:6379"
+    volumes:
+      - integration_redis_data:/data
+
+  opensearch:
+    container_name: rezomarket-integration-opensearch
+    restart: "no"
+    ports:
+      - "19201:9200"
+      - "19601:9600"
+    volumes:
+      - integration_opensearch_data:/usr/share/opensearch/data
+
+  vendure-server:
+    container_name: rezomarket-integration-vendure
+    restart: "no"
+    ports:
+      - "13002:3002"
+    environment:
+      NODE_ENV: test
+      VENDURE_DISABLE_TELEMETRY: "true"
+      VENDURE_DB_NAME: ${INTEGRATION_VENDURE_DB_NAME:-rezo_integration_vendure}
+      VENDURE_DB_USER: ${INTEGRATION_VENDURE_DB_USER:-vendure_it}
+      VENDURE_DB_PASSWORD: ${INTEGRATION_VENDURE_DB_PASSWORD:?Set INTEGRATION_VENDURE_DB_PASSWORD}
+      VENDURE_DB_SYNCHRONIZE: "true"
+      SUPERADMIN_USERNAME: ${INTEGRATION_SUPERADMIN_USERNAME:?Set INTEGRATION_SUPERADMIN_USERNAME}
+      SUPERADMIN_PASSWORD: ${INTEGRATION_SUPERADMIN_PASSWORD:?Set INTEGRATION_SUPERADMIN_PASSWORD}
+      COOKIE_SECRET: ${INTEGRATION_COOKIE_SECRET:?Set INTEGRATION_COOKIE_SECRET}
+      APP_SECRET: ${INTEGRATION_APP_SECRET:?Set INTEGRATION_APP_SECRET}
+      VENDURE_WEBHOOK_SECRET: ${INTEGRATION_VENDURE_WEBHOOK_SECRET:?Set INTEGRATION_VENDURE_WEBHOOK_SECRET}
+      VENDURE_DB_HOST: postgres
+      VENDURE_DB_PORT: 5432
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      SVET_BACKEND_URL: http://backend-svet:3000
+
+  vendure-worker:
+    container_name: rezomarket-integration-vendure-worker
+    restart: "no"
+    environment:
+      NODE_ENV: test
+      VENDURE_DISABLE_TELEMETRY: "true"
+      VENDURE_DB_NAME: ${INTEGRATION_VENDURE_DB_NAME:-rezo_integration_vendure}
+      VENDURE_DB_USER: ${INTEGRATION_VENDURE_DB_USER:-vendure_it}
+      VENDURE_DB_PASSWORD: ${INTEGRATION_VENDURE_DB_PASSWORD:?Set INTEGRATION_VENDURE_DB_PASSWORD}
+      VENDURE_DB_SYNCHRONIZE: "false"
+      SUPERADMIN_USERNAME: ${INTEGRATION_SUPERADMIN_USERNAME:?Set INTEGRATION_SUPERADMIN_USERNAME}
+      SUPERADMIN_PASSWORD: ${INTEGRATION_SUPERADMIN_PASSWORD:?Set INTEGRATION_SUPERADMIN_PASSWORD}
+      COOKIE_SECRET: ${INTEGRATION_COOKIE_SECRET:?Set INTEGRATION_COOKIE_SECRET}
+      APP_SECRET: ${INTEGRATION_APP_SECRET:?Set INTEGRATION_APP_SECRET}
+      VENDURE_WEBHOOK_SECRET: ${INTEGRATION_VENDURE_WEBHOOK_SECRET:?Set INTEGRATION_VENDURE_WEBHOOK_SECRET}
+      VENDURE_DB_HOST: postgres
+      VENDURE_DB_PORT: 5432
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      SVET_BACKEND_URL: http://backend-svet:3000
+
+  backend-svet:
+    container_name: rezomarket-integration-backend
+    restart: "no"
+    ports:
+      - "13000:3000"
+    environment:
+      NODE_ENV: test
+      PORT: 3000
+      ADMIN_KEY: ${INTEGRATION_ADMIN_KEY:?Set INTEGRATION_ADMIN_KEY}
+      TG_KEY: ""
+      TELEGRAM_BOT_TOKEN: ""
+      OWNER_ID: ""
+      TELEGRAM_MANAGER_CHAT_ID: ""
+      TELEGRAM_DRY_RUN: "true"
+      INTEGRATION_ENVIRONMENT: isolated
+      INTEGRATION_DATABASE_ISOLATED: "true"
+      INTEGRATION_ALLOW_SIDE_EFFECTS: "true"
+      INTEGRATION_VENDURE_ISOLATED: "true"
+      INTEGRATION_OPENSEARCH_ISOLATED: "true"
+      INTEGRATION_ADMIN_KEY: ${INTEGRATION_ADMIN_KEY:?Set INTEGRATION_ADMIN_KEY}
+      DATABASE_URL: postgresql://${INTEGRATION_SVET_DB_USER:-svet_it}:${INTEGRATION_SVET_DB_PASSWORD:?Set INTEGRATION_SVET_DB_PASSWORD}@postgres:5432/${INTEGRATION_SVET_DB_NAME:-rezo_integration_svet}?schema=public
+      DIRECT_URL: postgresql://${INTEGRATION_SVET_DB_USER:-svet_it}:${INTEGRATION_SVET_DB_PASSWORD:?Set INTEGRATION_SVET_DB_PASSWORD}@postgres:5432/${INTEGRATION_SVET_DB_NAME:-rezo_integration_svet}?schema=public
+      REDIS_URL: redis://redis:6379
+      OPENSEARCH_NODE: http://opensearch:9200
+      OPENSEARCH_URL: http://opensearch:9200
+      VENDURE_API_URL: http://vendure-server:3002
+      VENDURE_SHOP_API_URL: http://vendure-server:3002/shop-api
+      VENDURE_ADMIN_API_URL: http://vendure-server:3002/admin-api
+      VENDURE_ADMIN_URL: http://vendure-server:3002/admin
+      VENDURE_WEBHOOK_SECRET: ${INTEGRATION_VENDURE_WEBHOOK_SECRET:?Set INTEGRATION_VENDURE_WEBHOOK_SECRET}
+      SITE_ORIGIN: http://127.0.0.1:14173
+
+volumes:
+  integration_postgres_data:
+  integration_redis_data:
+  integration_opensearch_data:
