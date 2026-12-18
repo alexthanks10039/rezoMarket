@@ -64,7 +64,7 @@ final class LocalApi extends NanoHTTPD {
   static JSONObject readBody(IHTTPSession s,Map<String,String> files) {
     try{s.parseBody(files);String raw=files.get("postData");return raw==null?new JSONObject():new JSONObject(raw);}catch(Exception e){return new JSONObject();}
   }
-  static JSONObject merge(JSONObject a,JSONObject b){JSONObject o=new JSONObject(a.toString());Iterator<String> it=b.keys();while(it.hasNext()){String k=it.next();try{o.put(k,b.get(k));}catch(Exception ignored){}}return o;}
+  static JSONObject merge(JSONObject a,JSONObject b){JSONObject o=parse(a==null?"{}":a.toString());if(b==null)return o;Iterator<String> it=b.keys();while(it.hasNext()){String k=it.next();try{o.put(k,b.get(k));}catch(Exception ignored){}}return o;}
   static String str(JSONObject o,String k,String def){return o==null?def:o.optString(k,def);}
   static int integer(JSONObject o,String k,int def){return o==null?def:o.optInt(k,def);}
   static int intParam(Map<String,String> q,String k,int def){try{return Integer.parseInt(q.getOrDefault(k,String.valueOf(def)));}catch(Exception e){return def;}}
