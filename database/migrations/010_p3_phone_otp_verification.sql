@@ -2,6 +2,13 @@
 ALTER TABLE shop_customers
   ADD COLUMN IF NOT EXISTS phone_verified_at timestamptz;
 
+ALTER TABLE shop_customer_access_tokens
+  ADD COLUMN IF NOT EXISTS scope text NOT NULL DEFAULT 'order';
+ALTER TABLE shop_customer_access_tokens
+  DROP CONSTRAINT IF EXISTS shop_customer_access_tokens_scope_check;
+ALTER TABLE shop_customer_access_tokens
+  ADD CONSTRAINT shop_customer_access_tokens_scope_check CHECK (scope IN ('order','customer'));
+
 CREATE TABLE IF NOT EXISTS shop_customer_otp_challenges (
   id text PRIMARY KEY,
   customer_id text NOT NULL REFERENCES shop_customers(id) ON DELETE CASCADE,
