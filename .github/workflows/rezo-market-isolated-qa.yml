@@ -1,0 +1,95 @@
+name: REZO MARKET isolated QA
+
+on:
+  push:
+    branches:
+      - qa/p2-p3-virtual-journey
+  pull_request:
+    branches:
+      - rezo-market
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rezo-market-isolated-qa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  syntax-and-compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: BOT TG/backend/package-lock.json
+      - name: Install backend dependencies
+        working-directory: BOT TG/backend
+        run: npm ci
+      - name: Check changed JavaScript modules
+        run: |
+          node --check "BOT TG/backend/src/p3.routes.js"
+          node --check "BOT TG/backend/src/telegram.service.js"
+          node --check "BOT TG/backend/src/modules/integrations/vendure/vendure.import.service.js"
+          node --check "BOT TG/backend/src/modules/integrations/vendure/vendure.order.service.js"
+          node --check "BOT TG/backend/src/modules/integrations/vendure/vendure.sync.service.js"
+          node --check "BOT TG/backend/src/modules/search/opensearch.service.js"
+          node --check "BOT TG/backend/test/integration/commerce-flow.test.js"
+          node --check src/app.js
+          node --check src/api.js
+      - name: Validate isolated Compose configuration
+        run: |
+          while IFS= read -r line; do
+            key="${line%%=*}"
+            if [[ "$line" == *REPLACE_WITH_RANDOM_SECRET* ]]; then
+              printf '%s=%s\n' "$key" "$(openssl rand -hex 32)"
+            else
+              printf '%s\n' "$line"
+            fi
+          done < infra/.env.integration.example > infra/.env.integration
+          docker compose -p rezo-market-integration -f infra/docker-compose.yml -f infra/docker-compose.integration.yml --env-file infra/.env.integration config --quiet
+
+  isolated-commerce-e2e:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    needs: syntax-and-compose
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Create disposable integration secrets
+        run: |
+          while IFS= read -r line; do
+            key="${line%%=*}"
+            if [[ "$line" == *REPLACE_WITH_RANDOM_SECRET* ]]; then
+              printf '%s=%s\n' "$key" "$(openssl rand -hex 32)"
+            else
+              printf '%s\n' "$line"
+            fi
+          done < infra/.env.integration.example > infra/.env.integration
+      - name: Start isolated REZO stack
+        run: |
+          docker compose -p rezo-market-integration -f infra/docker-compose.yml -f infra/docker-compose.integration.yml --env-file infra/.env.integration up -d --build postgres redis opensearch backend-svet vendure-server vendure-worker
+      - name: Wait for isolated services
+        run: |
+          for attempt in $(seq 1 60); do
+            if docker compose -p rezo-market-integration -f infra/docker-compose.yml -f infra/docker-compose.integration.yml --env-file infra/.env.integration exec -T backend-svet node -e "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"               && docker compose -p rezo-market-integration -f infra/docker-compose.yml -f infra/docker-compose.integration.yml --env-file infra/.env.integration exec -T vendure-server node -e "fetch('http://127.0.0.1:3002/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then
+              exit 0
+            fi
+            sleep 10
+          done
+          docker compose -p rezo-market-integration -f infra/docker-compose.yml -f infra/docker-compose.integration.yml --env-file infra/.env.integration logs
+          exit 1
+      - name: Run complete checkout and account journey
+        run: |
+          docker compose -p rezo-market-integration -f infra/docker-compose.yml -f infra/docker-compose.integration.yml --env-file infra/.env.integration exec -T backend-svet npm run test:integration
+      - name: Collect isolated service logs on failure
+        if: failure()
+        run: docker compose -p rezo-market-integration -f infra/docker-compose.yml -f infra/docker-compose.integration.yml --env-file infra/.env.integration logs
+      - name: Tear down disposable services and volumes
+        if: always()
+        run: docker compose -p rezo-market-integration -f infra/docker-compose.yml -f infra/docker-compose.integration.yml --env-file infra/.env.integration down -v --remove-orphans
