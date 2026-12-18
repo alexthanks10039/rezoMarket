@@ -128,7 +128,7 @@ export const saveOrder = async (order) => {
   try {
     await client.query('BEGIN');
     await client.query("INSERT INTO shop_orders(id,customer_name,phone,email,city,address,contact_method,delivery_method,delivery,comment,status,currency,total_amount,source,metadata) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$8,$9,'new','KZT',$10,$11,$12::jsonb) ON CONFLICT(id) DO NOTHING", [order.id,order.customerName,order.phone,order.email||null,order.city||null,order.address||null,order.contactMethod||null,order.deliveryMethod||null,order.comment||null,Number(order.totalAmount||0),order.source||'website',JSON.stringify({sessionId:order.sessionId||null})]);
-    for (const item of order.items||[]) await client.query('INSERT INTO shop_order_items(order_id,product_id,title,sku,unit_price,quantity,metadata) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)', [order.id,item.productId||null,item.title,item.sku||null,Number(item.price||0),Number(item.quantity||1),JSON.stringify({slug:item.slug||null})]);
+    for (const item of order.items||[]) { const productResult = await client.query('SELECT id FROM shop_products WHERE id=$1 OR slug=$1 OR sku=$2 LIMIT 1', [item.productId||item.slug||null,item.sku||null]); const productId = productResult.rows[0]?.id || null; await client.query('INSERT INTO shop_order_items(order_id,product_id,title,sku,unit_price,quantity,metadata) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)', [order.id,productId,item.title,item.sku||null,Number(item.price||0),Number(item.quantity||1),JSON.stringify({slug:item.slug||item.productId||null})]); }
     await client.query('COMMIT');
     return order;
   } catch(error) { await client.query('ROLLBACK'); throw error; }
