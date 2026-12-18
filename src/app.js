@@ -1730,6 +1730,22 @@ const renderAdminModal = () => {
   });
 };
 
+const renderContentPage = async (match) => {
+  const slug = decodeURIComponent(match[1] || '');
+  setPageTitle('Загрузка страницы — REZO MARKET');
+  setAppContent(createElement('<section class="page-panel"><p>Загрузка страницы…</p></section>'));
+  try {
+    const result = await api.fetchContentPage(slug);
+    const page = result.page;
+    setPageTitle(page.seo_title || page.title, page.seo_description || page.title);
+    const content = escapeHtml(page.content || '').replace(/\n/g, '<br>');
+    setAppContent(createElement(`<article class="page-panel cms-public-page"><nav class="catalog-breadcrumb"><a data-link href="/">Главная</a><span>/</span><span>${escapeHtml(page.title)}</span></nav><h1>${escapeHtml(page.title)}</h1><div class="cms-public-content">${content}</div></article>`));
+  } catch (error) {
+    setPageTitle('Страница не найдена — REZO MARKET');
+    setAppContent(createElement(`<section class="page-panel"><h1>Страница не найдена</h1><p>${escapeHtml(error.message || 'Эта страница не опубликована или больше не существует.')}</p><a class="button button-primary" data-link href="/">На главную</a></section>`));
+  }
+};
+
 const renderAdmin = () => {
   setPageTitle('Админ-панель');
   renderAdminModal();
@@ -1750,6 +1766,7 @@ routeDefinitions = [
   { pattern: /^\/payment\/?$/, title: 'Оплата', action: renderPayment },
   { pattern: /^\/returns\/?$/, title: 'Возврат и обмен', action: renderReturns },
   { pattern: /^\/offer\/?$/, title: 'Условия покупки', action: renderOffer },
+  { pattern: /^\/page\/([^/]+)\/?$/, title: 'Страница — REZO MARKET', action: renderContentPage },
   { pattern: /^\/admin\/?$/, title: 'Админ-панель', action: renderAdmin },
 ];
 
