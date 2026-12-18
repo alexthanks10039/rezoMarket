@@ -2,7 +2,7 @@
 
 Дата: 2026-12-18  
 Ветка: `rezo-market`  
-Статус: реализация в исходниках завершена; Preview deployment заблокирован лимитом Vercel.
+Статус: исправления внесены; актуальный Preview deployment READY на commit `5ec11d63a38e6323d15bee13b687c36a6b4c56db`.
 
 ## Реализовано
 
@@ -39,11 +39,11 @@
 - Проверено: таблица истории доступна; активны 4 канала (website, Kaspi, Halyk, Forte).
 - В Preview остаётся 0 реальных опубликованных товаров; demo-записи не публиковались.
 - Синтаксис повторно проверен для `src/app.js`, `BOT TG/backend/src/shop/db.js`, `BOT TG/backend/src/shop/routes.js` после исправлений.
-- Полная runtime проверка UI и API ожидает новую Vercel Preview сборку.
+- После авто-деплоя проверено: `/api/admin/shop/history` и `/api/admin/shop/channels` отвечают `403 Admin key required` без ключа (маршруты существуют); публичный каталог отвечает `200` и не выдаёт demo-записи; развёрнутый `src/app.js` содержит CMS UI. Аутентифицированный CRUD и полный браузерный сценарий ещё требуют приёмки.
 
 ## Блокер релиза
 
-Vercel вернул `402 api-deployments-free-per-day` с `retryAfter=86400`. Код находится в ветке `rezo-market`, но новую Preview сборку создать пока нельзя. Последний исправляющий commit: `5ec11d63a38e6323d15bee13b687c36a6b4c56db`.
+После исправлений Vercel автоматически создал READY Preview: `https://rezo-market-3873ig3iu-alexthanks10039.vercel.app` на code commit `5ec11d63a38e6323d15bee13b687c36a6b4c56db`. Ручной запуск deployment по-прежнему может упираться в дневной лимит API (`402 api-deployments-free-per-day`); Production не затрагивался.
 
 ## Критерии приёмки после снятия лимита
 
