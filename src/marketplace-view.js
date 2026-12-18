@@ -13,7 +13,13 @@ const art = {
 const card = (product) => {
   const node = document.createElement('article');
   node.className = `market-product-card glass-card art-${product.art}`;
-  node.innerHTML = `<div class="market-product-art">${art[product.art] || art.bottle}<span class="market-source">Kaspi.kz</span></div><div class="market-product-info"><div class="market-product-top"><span class="market-category">${escape(product.category)}</span><span class="market-sku">ID ${escape(product.sku)}</span></div><h3>${escape(product.title)}</h3><p class="market-subtitle">${escape(product.subtitle)}</p><p class="market-description">${escape(product.description)}</p><div class="market-product-bottom"><div><strong>${money(product.price)}</strong><small>Цена REZO MARKET на Kaspi</small></div><span class="market-arrow" aria-hidden="true">↗</span></div><a class="button button-primary market-buy" href="${product.url}" target="_blank" rel="noopener noreferrer">Открыть товар на Kaspi <span>↗</span></a></div>`;
+  node.tabIndex = 0;
+  node.setAttribute('role','link');
+  node.setAttribute('aria-label', `Открыть ${product.title} на Kaspi`);
+  node.innerHTML = `<div class="market-product-art">${art[product.art] || art.bottle}<span class="market-source">Kaspi.kz</span></div><div class="market-product-info"><div class="market-product-top"><span class="market-category">${escape(product.category)}</span><span class="market-sku">ID ${escape(product.sku)}</span></div><h3>${escape(product.title)}</h3><p class="market-subtitle">${escape(product.subtitle)}</p><p class="market-description">${escape(product.description)}</p><div class="market-product-bottom"><div><strong>${money(product.price)}</strong><small>Цена REZO MARKET на Kaspi</small></div><span class="market-arrow" aria-hidden="true">↗</span></div><a class="button button-primary market-buy" href="${product.marketplaces?.[0]?.url || product.url}" target="_blank" rel="noopener noreferrer">Открыть товар на Kaspi <span>↗</span></a></div>`;
+  const primaryUrl = product.marketplaces?.[0]?.url || product.url;
+  node.addEventListener('click', (event) => { if (event.target.closest('a')) return; window.open(primaryUrl, '_blank', 'noopener,noreferrer'); });
+  node.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); window.open(primaryUrl, '_blank', 'noopener,noreferrer'); } });
   return node;
 };
 
