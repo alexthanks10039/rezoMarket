@@ -12,6 +12,12 @@ export const mountAdminP2 = async (body, adminRequest) => {
   panel.insertAdjacentHTML('beforeend', `
     <div class="admin-p2" data-admin-p2>
       ${card('CRM клиентов', `<form class="admin-inline" data-crm-search><input name="q" placeholder="Имя, телефон или email"><button class="button button-secondary" type="submit">Найти</button></form><div data-crm-list>Загрузка клиентов…</div><div data-crm-detail></div>`)}
+      ${card('Автоматизация продаж', `
+        <div class="admin-inline"><select data-automation-segment><option value="all">Все сегменты</option><option value="new">Новые</option><option value="repeat">Повторные</option><option value="vip">VIP</option><option value="dormant">Неактивные 90+ дней</option></select><button class="button button-secondary" type="button" data-automation-refresh>Обновить</button></div>
+        <div data-automation-segments>Загрузка сегментов…</div>
+        <h4>Задачи менеджерам</h4><div class="admin-inline"><select data-automation-task-filter><option value="open">Открытые</option><option value="in_progress">В работе</option><option value="done">Завершённые</option><option value="all">Все</option></select><button class="button button-secondary" type="button" data-automation-tasks-refresh>Обновить задачи</button></div>
+        <div data-automation-tasks>Загрузка задач…</div>`)}
+
       ${card('Заказы', `
         <div class="admin-inline"><select data-orders-filter><option value="">Все статусы</option><option value="new">Новые</option><option value="confirmed">Подтверждены</option><option value="processing">В обработке</option><option value="shipped">Отправлены</option><option value="completed">Завершены</option><option value="cancelled">Отменены</option><option value="refunded">Возврат</option></select><button class="button button-secondary" type="button" data-orders-refresh>Обновить</button></div>
         <div data-admin-orders>Загрузка заказов…</div>`)}
@@ -155,6 +161,28 @@ export const mountAdminP2 = async (body, adminRequest) => {
       <div class="admin-history-list">${(result.events||[]).map(e=>`<div class="admin-history-item"><span>${escapeHtml(e.event_type)}</span><strong>${Number(e.total).toLocaleString('ru-RU')}</strong></div>`).join('')}</div>`;
   };
 
+  const loadAutomationSegments = async () => {
+    const target=panel.querySelector('[data-automation-segments]');
+    const segment=valueOf(panel,'[data-automation-segment]')||'all';
+    const result=await adminRequest('/api/admin/shop/automation/segments?segment='+encodeURIComponent(segment));
+    target.innerHTML=(result.items||[]).map(customer=>`
+      <article class="admin-history-item"><span><strong>${escapeHtml(customer.full_name)}</strong><small>${escapeHtml(customer.phone)} · ${escapeHtml(customer.segment)} · Заказов: ${Number(customer.total_orders||0)} · LTV: ${Number(customer.total_spent||0).toLocaleString('ru-RU')} ₸</small><small>${customer.marketing_consent?'Согласие на сообщения есть':'Нет согласия'} · ${customer.phone_verified_at?'Телефон подтверждён':'Телефон не подтверждён'}</small></span></article>`).join('')||'<p>В сегменте пока нет клиентов.</p>';
+  };
+  const loadAutomationTasks = async () => {
+    const target=panel.querySelector('[data-automation-tasks]');
+    const status=valueOf(panel,'[data-automation-task-filter]')||'open';
+    const result=await adminRequest('/api/admin/shop/automation/tasks?status='+encodeURIComponent(status));
+    target.innerHTML=(result.items||[]).map(task=>`
+      <article class="admin-history-item"><span><strong>${escapeHtml(task.title)}</strong><small>${escapeHtml(task.task_type)} · ${escapeHtml(task.customer_name||'Клиент')} · ${escapeHtml(task.phone||'Телефон не указан')}</small><small>${escapeHtml(task.description||'')} · ${new Date(task.due_at).toLocaleString('ru-RU')}</small></span>
+        <div class="admin-inline"><select data-task-status="${escapeHtml(task.id)}">${['open','in_progress','done','cancelled'].map(status=>`<option value="${status}" ${task.status===status?'selected':''}>${status}</option>`).join('')}</select><button class="button button-secondary" type="button" data-task-save="${escapeHtml(task.id)}">Сохранить</button></div>
+      </article>`).join('')||'<p>Задач пока нет.</p>';
+    target.querySelectorAll('[data-task-save]').forEach(button=>button.addEventListener('click',async()=>{
+      const id=button.dataset.taskSave;
+      try{const status=target.querySelector(`[data-task-status="${CSS.escape(id)}"]`).value;await adminRequest('/api/admin/shop/automation/tasks/'+encodeURIComponent(id),{method:'PATCH',body:JSON.stringify({status})});await loadAutomationTasks();report('Задача обновлена.');}
+      catch(error){report(error.message);}
+    }));
+  };
+
   const loadHistory = async () => {
     const target=panel.querySelector('[data-admin-history]');
     const filter=valueOf(panel,'[data-history-filter]');
@@ -187,13 +215,18 @@ export const mountAdminP2 = async (body, adminRequest) => {
   panel.querySelector('[data-orders-filter]').addEventListener('change',()=>loadOrders().catch(error=>report(error.message)));
   panel.querySelector('[data-history-refresh]').addEventListener('click',()=>loadHistory().catch(error=>report(error.message)));
   panel.querySelector('[data-history-filter]').addEventListener('change',()=>loadHistory().catch(error=>report(error.message)));
+  panel.querySelector('[data-automation-refresh]')?.addEventListener('click',()=>loadAutomationSegments().catch(error=>report(error.message)));
+  panel.querySelector('[data-automation-segment]')?.addEventListener('change',()=>loadAutomationSegments().catch(error=>report(error.message)));
+  panel.querySelector('[data-automation-tasks-refresh]')?.addEventListener('click',()=>loadAutomationTasks().catch(error=>report(error.message)));
+  panel.querySelector('[data-automation-task-filter]')?.addEventListener('change',()=>loadAutomationTasks().catch(error=>report(error.message)));
+
 
   try {
     const tasks = role === 'editor'
       ? [loadPages()]
       : role === 'manager'
-        ? [loadOrders(),loadCustomers(),loadPages(),loadChannels(),loadRequests(),loadAnalytics(),loadHistory()]
-        : [loadOrders(),loadCustomers(),loadSettings(),loadPages(),loadChannels(),loadRequests(),loadAnalytics(),loadHistory()];
+        ? [loadOrders(),loadCustomers(),loadAutomationSegments(),loadAutomationTasks(),loadPages(),loadChannels(),loadRequests(),loadAnalytics(),loadHistory()]
+        : [loadOrders(),loadCustomers(),loadAutomationSegments(),loadAutomationTasks(),loadSettings(),loadPages(),loadChannels(),loadRequests(),loadAnalytics(),loadHistory()];
     await Promise.all(tasks);
     report(`Доступ подтверждён · роль: ${role}.`);
   } catch(error) { report(error.message); }
