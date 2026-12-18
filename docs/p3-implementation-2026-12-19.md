@@ -163,3 +163,11 @@ Fix committed on the QA branch:
 - Full customer-wide order history must remain disabled until a phone/email OTP verification flow is implemented.
 
 Migration 009 is committed only; it has not been applied to any database. No Preview/Production changes or Telegram messages were made.
+
+
+## P3 test-safety hardening (2026-12-19)
+
+- Storefront checkout secrets and idempotency nonces now use `crypto.getRandomValues` only. The former `Math.random` fallback was removed; checkout fails closed if a secure browser RNG is unavailable.
+- Telegram owner order/selection notifications support an explicit `TELEGRAM_DRY_RUN=true` mode, but only when `INTEGRATION_ENVIRONMENT=isolated`. In this mode no Telegram HTTP request is made.
+- The integration suite now additionally requires explicit `INTEGRATION_VENDURE_ISOLATED=true`, `INTEGRATION_OPENSEARCH_ISOLATED=true`, and `TELEGRAM_DRY_RUN=true`, alongside the existing disposable-database and side-effect acknowledgements.
+- These are fail-closed test prerequisites, not proof that an isolated stack exists. The suite has not been run; no environment variables or running services were changed.
