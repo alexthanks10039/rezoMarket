@@ -230,6 +230,7 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
     const authHeaders={Authorization:`Bearer ${verified.body.customerAccessToken}`};
     const profile=await request('/api/shop/account/profile',{headers:authHeaders});
     assert.equal(profile.body.success,true);
+    assert.equal(profile.body.customer.marketing_consent,true);
     assert.ok(Array.isArray(profile.body.addresses));
     assert.ok(Array.isArray(profile.body.favorites));
 
@@ -255,6 +256,16 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
     const removedAddress=await request(`/api/shop/account/addresses/${encodeURIComponent(savedAddress.body.address.id)}`,{method:'DELETE',headers:authHeaders});
     assert.equal(removedAddress.body.success,true);
 
+    const segments=await request('/api/admin/shop/automation/segments?segment=repeat',{headers:{'x-admin-key':adminKey}});
+    assert.ok(segments.body.items.some(customer=>customer.id===profile.customer.id&&customer.segment==='repeat'));
+
+    const noTokenRecovery=await request('/api/shop/cart/recovery-contact',{
+      method:'POST',
+      body:JSON.stringify({sessionId:'not-authorized',consent:true}),
+      allowError:true,
+    });
+    assert.equal(noTokenRecovery.response.status,401);
+
     const recoverySessionId=`integration_recovery_${randomBytes(8).toString('hex')}`;
     await request('/api/shop/cart',{method:'POST',body:JSON.stringify({sessionId:recoverySessionId})});
     await request('/api/shop/cart/items',{method:'POST',body:JSON.stringify({sessionId:recoverySessionId,productId:selectedProduct.slug,quantity:1})});
@@ -271,6 +282,19 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
     assert.ok(automation.body.abandonedCartTasks>=1);
     const managerTasks=await request('/api/admin/shop/automation/tasks?status=all',{headers:{'x-admin-key':adminKey}});
     assert.ok(managerTasks.body.items.some(task=>task.task_type==='abandoned_cart'&&task.cart_session_id===recoverySessionId));
+    const createdTask=managerTasks.body.items.find(task=>task.task_type==='abandoned_cart'&&task.cart_session_id===recoverySessionId);
+    const completedTask=await request(`/api/admin/shop/automation/tasks/${encodeURIComponent(createdTask.id)}`,{
+      method:'PATCH',
+      headers:{'x-admin-key':adminKey},
+      body:JSON.stringify({status:'done'}),
+    });
+    assert.equal(completedTask.body.task.status,'done');
+
+    const unsubscribed=await request('/api/shop/account/marketing/unsubscribe',{method:'POST',headers:authHeaders});
+    assert.equal(unsubscribed.body.marketingConsent,false);
+    const profileAfterUnsubscribe=await request('/api/shop/account/profile',{headers:authHeaders});
+    assert.equal(profileAfterUnsubscribe.body.customer.marketing_consent,false);
+
 
     const replay = await request('/api/shop/account/verify-otp', {
       method:'POST',
