@@ -75,6 +75,39 @@ const getImageUrl = (url, label, width = 520, height = 360) => {
   return url;
 };
 
+
+const KZ_CITY_SUGGESTIONS = [
+  'Астана', 'Алматы', 'Шымкент', 'Актобе', 'Караганда', 'Тараз',
+  'Павлодар', 'Усть-Каменогорск', 'Семей', 'Костанай', 'Кызылорда',
+  'Атырау', 'Актау', 'Уральск', 'Петропавловск', 'Кокшетау',
+  'Талдыкорган', 'Туркестан', 'Жезказган', 'Экибастуз', 'Темиртау',
+  'Рудный', 'Балхаш', 'Жанаозен', 'Конаев', 'Каскелен', 'Талгар',
+];
+
+const renderCitySuggestions = () => `
+  <datalist id="kz-city-suggestions">
+    ${KZ_CITY_SUGGESTIONS.map(city => `<option value="${escapeHtml(city)}"></option>`).join('')}
+  </datalist>
+`;
+
+const isValidPhoneValue = (value) => {
+  const phone = String(value || '').trim();
+  if (!phone || phone.length > 24 || !/^\\+?[0-9\\s().-]+$/.test(phone)) return false;
+  const digits = phone.replace(/\\D/g, '');
+  return digits.length >= 8 && digits.length <= 15;
+};
+
+const bindPhoneValidation = (form) => {
+  form.querySelectorAll('input[name="phone"]').forEach(input => {
+    const validate = () => input.setCustomValidity(isValidPhoneValue(input.value)
+      ? ''
+      : 'Введите номер от 8 до 15 цифр. Например: +7 777 123 45 67.');
+    input.addEventListener('input', validate);
+    input.addEventListener('blur', validate);
+    validate();
+  });
+};
+
 const getTextValue = (value) => String(value || '').trim();
 
 const addAnalytics = async (payload) => {
@@ -815,11 +848,12 @@ const renderCart = async () => {
       <aside class="cart-summary-card">
         <h3>Контакты для заказа</h3>
         <form class="checkout-form" data-order-form>
-          <label>Имя<input name="customerName" type="text" placeholder="Ваше имя" required /></label>
-          <label>Телефон<input name="phone" type="tel" placeholder="+7 700 123 45 67" autocomplete="tel" required /></label>
-          <label>Email<input name="email" type="email" placeholder="name@example.com" autocomplete="email" /></label>
-          <label>Город<input name="city" type="text" placeholder="Алматы" autocomplete="address-level2" /></label>
-          <label>Адрес доставки<input name="address" type="text" placeholder="Улица, дом, квартира" autocomplete="street-address" /></label>
+          <label>Имя<input name="customerName" type="text" placeholder="Ваше имя" autocomplete="name" minlength="2" maxlength="80" required /></label>
+          <label>Телефон<input name="phone" type="tel" placeholder="+7 700 123 45 67" autocomplete="tel" inputmode="tel" minlength="8" maxlength="24" aria-describedby="checkout-phone-hint" required /><small id="checkout-phone-hint">От 8 до 15 цифр, можно с кодом страны.</small></label>
+          <label>Email<input name="email" type="email" placeholder="name@example.com" autocomplete="email" maxlength="254" /></label>
+          <label>Город<input name="city" type="text" placeholder="Начните вводить город" autocomplete="address-level2" list="kz-city-suggestions" minlength="2" maxlength="100" /><small>Начните вводить название, чтобы увидеть варианты. Можно указать другой город.</small></label>
+          ${renderCitySuggestions()}
+          <label>Адрес доставки<input name="address" type="text" placeholder="Улица, дом, квартира" autocomplete="street-address" minlength="5" maxlength="250" /></label>
           <label>Способ связи
             <select name="contactMethod">
               <option value="phone">Звонок</option>
@@ -834,7 +868,7 @@ const renderCart = async () => {
               <option value="manager">Уточнить у менеджера</option>
             </select>
           </label>
-          <label>Комментарий<textarea name="comment" placeholder="Добавьте сведения, которые помогут нам обработать запрос"></textarea></label>
+          <label>Комментарий<textarea name="comment" placeholder="Добавьте сведения, которые помогут нам обработать запрос" maxlength="1000" rows="3"></textarea></label>
           <label class="consent-option"><input name="marketingConsent" type="checkbox" /> Согласен получать полезные напоминания о сохранённой корзине и повторных покупках. Отказаться можно в личном кабинете.</label>
           <button class="button button-secondary" type="button" data-save-cart-recovery>Сохранить корзину и напомнить позже</button>
           <p class="form-note">Для сохранения напоминания войдите в личный кабинет и подтвердите телефон.</p>
@@ -942,7 +976,10 @@ const renderCart = async () => {
     }
   });
 
-  section.querySelector('[data-order-form]').addEventListener('submit', async (event) => {
+  const orderForm = section.querySelector('[data-order-form]');
+  bindPhoneValidation(orderForm);
+  orderForm.addEventListener('submit', async (event) => {
+    if (!orderForm.reportValidity()) { event.preventDefault(); return; }
     event.preventDefault();
     if (!cart.items.length) return;
     const form = event.target;
@@ -1016,7 +1053,7 @@ const renderAccount = async () => {
       <h2>Подтвердить номер телефона</h2>
       <p>Подтвердите номер, указанный при заказе, чтобы объединить все ваши заказы в личном кабинете. Код действует 5 минут.</p>
       <form data-otp-request style="display:flex;gap:10px;flex-wrap:wrap">
-        <input name="phone" type="tel" autocomplete="tel" placeholder="+7 700 000 00 00" required style="flex:1;min-width:200px" />
+        <input name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+7 700 000 00 00" minlength="8" maxlength="24" required style="flex:1;min-width:200px" />
         <button class="button button-secondary" type="submit">Получить код</button>
       </form>
       <form data-otp-verify hidden style="margin-top:12px">
@@ -1034,8 +1071,10 @@ const renderAccount = async () => {
   const otpMessage = section.querySelector('[data-otp-message]');
   let pendingPhone = '';
 
+  bindPhoneValidation(requestForm);
   requestForm.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (!requestForm.reportValidity()) return;
     const button = requestForm.querySelector('button[type="submit"]');
     pendingPhone = requestForm.phone.value.trim();
     button.disabled = true;
@@ -1103,10 +1142,11 @@ const renderAccount = async () => {
       ${profileVerified ? `<form data-address-form class="page-panel" style="padding:16px;margin:12px 0">
         <h3>Добавить адрес</h3>
         <input name="label" placeholder="Название, например Дом" maxlength="80" />
-        <input name="recipientName" placeholder="Получатель" required maxlength="160" />
-        <input name="phone" type="tel" placeholder="Телефон" required maxlength="40" />
-        <input name="city" placeholder="Город" required maxlength="120" />
-        <input name="address" placeholder="Улица, дом, квартира" required maxlength="500" />
+        <input name="recipientName" type="text" autocomplete="name" placeholder="Получатель" minlength="2" required maxlength="80" />
+        <input name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="Телефон" minlength="8" required maxlength="24" />
+        <input name="city" type="text" autocomplete="address-level2" list="kz-city-suggestions" placeholder="Начните вводить город" minlength="2" required maxlength="100" />
+        ${renderCitySuggestions()}
+        <input name="address" type="text" autocomplete="street-address" placeholder="Улица, дом, квартира" minlength="5" required maxlength="250" />
         <label><input name="isDefault" type="checkbox" /> Сделать основным</label>
         <button class="button button-secondary" type="submit">Сохранить адрес</button>
       </form>` : ''}
@@ -1142,8 +1182,11 @@ const renderAccount = async () => {
       try { await api.removeAccountFavorite(button.dataset.favoriteRemove,token); renderAccount(); }
       catch(error) { showToast(error.message || 'Не удалось удалить товар','error'); }
     }));
-    target.querySelector('[data-address-form]')?.addEventListener('submit',async(event)=>{
+    const addressForm = target.querySelector('[data-address-form]');
+    if (addressForm) bindPhoneValidation(addressForm);
+    addressForm?.addEventListener('submit',async(event)=>{
       event.preventDefault();
+      if (!addressForm.reportValidity()) return;
       const form=event.currentTarget;
       const data=new FormData(form);
       const payload=Object.fromEntries(data.entries());
@@ -1341,11 +1384,11 @@ const renderSelection = () => {
       <div class="selection-fields">
         <label class="selection-field">
           <span>Как к вам обращаться <i>*</i></span>
-          <input name="name" type="text" placeholder="Ваше имя" autocomplete="name" maxlength="160" required />
+          <input name="name" type="text" placeholder="Ваше имя" autocomplete="name" minlength="2" maxlength="80" required />
         </label>
         <label class="selection-field">
           <span>Номер телефона <i>*</i></span>
-          <input name="phone" type="tel" placeholder="+7 700 123 45 67" autocomplete="tel" inputmode="tel" maxlength="40" required />
+          <input name="phone" type="tel" placeholder="+7 700 123 45 67" autocomplete="tel" inputmode="tel" minlength="8" maxlength="24" required />
           <small>Свяжемся по этому номеру, чтобы уточнить детали.</small>
         </label>
         <label class="selection-field">
@@ -1377,6 +1420,7 @@ const renderSelection = () => {
   const form = section.querySelector('[data-selection-form]');
   const submitButton = form.querySelector('button[type="submit"]');
   const status = form.querySelector('[data-selection-status]');
+  bindPhoneValidation(form);
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
