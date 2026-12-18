@@ -294,7 +294,7 @@ const renderHero = () => {
       </form>
       <div class="hero-actions">
         <a class="button button-secondary" data-link href="${getRouteHref('/selection')}">Помощь с выбором</a>
-        <a class="button button-ghost" href="https://wa.me/77001234567" target="_blank">Написать в WhatsApp</a>
+        <a class="button button-ghost" href="/selection" data-link>Связаться с менеджером</a>
       </div>
     </div>
     <div class="hero-panel">
@@ -477,7 +477,7 @@ const renderTrustSection = () => {
         <p>Переходите в каталог и выбирайте подходящие товары.</p>
         <a class="button button-primary button-sm" data-link href="${getRouteHref('/catalog')}">В каталог</a>
       </div>
-      <div class="trust-card"><strong>Связь</strong><span>WhatsApp / Telegram</span></div>
+      <div class="trust-card"><strong>Связь</strong><span>Форма запроса</span></div>
     </div>
   `;
   return section;
@@ -689,7 +689,7 @@ const renderProduct = async ({ params }) => {
           ${renderMarketplaceActions(product)}
           <div class="product-actions product-actions-row">
             ${product.isDemo ? '<span class="demo-order-note">Демонстрационная карточка. Оформление заказа отключено.</span>' : product.purchaseChannel === 'kaspi' ? '<span class="demo-order-note">Покупка и оплата доступны на Kaspi.</span>' : '<button class="button button-primary" data-add-product="' + product.id + '">В корзину</button>'}
-            <a class="button button-secondary" href="https://wa.me/77001234567" target="_blank">WhatsApp</a>
+            <a class="button button-secondary" href="/selection" data-link>Помощь с выбором</a>
           </div>
           <div class="product-actions product-actions-row">
             <a data-link href="${getRouteHref('/selection')}" class="button button-ghost">Подобрать похожий товар</a>
@@ -917,7 +917,7 @@ const renderOrderSuccess = (order) => {
       <p>Мы получили заказ №${order.id}.${commerceCode} Ожидайте звонка или сообщение в выбранный канал.</p>
     </div>
     <div class="success-actions">
-      <a class="button button-primary" href="https://wa.me/77001234567" target="_blank">Написать в WhatsApp</a>
+      <a class="button button-primary" href="/selection" data-link>Связаться с менеджером</a>
       <a class="button button-secondary" data-link href="${getRouteHref('/catalog')}">Продолжить покупки</a>
     </div>
   `;
@@ -1004,7 +1004,7 @@ const renderAssistant = () => {
       </form>
       <div class="assistant-status" data-assistant-status>AI подключается через Gemini или OpenAI, при отсутствии ключа работает локальная подсказка.</div>
       <div class="assistant-footer">
-        <a class="button button-ghost" href="https://wa.me/77001234567" target="_blank">Передать менеджеру</a>
+        <a class="button button-ghost" href="/selection" data-link>Передать менеджеру</a>
       </div>
     </div>
   `;
@@ -1099,7 +1099,7 @@ const renderSelection = () => {
       <label>Комментарий<textarea name="comment" placeholder="Дополнительная информация"></textarea></label>
       <div class="selection-actions">
         <button class="button button-primary" type="submit">Отправить запрос</button>
-        <a class="button button-secondary" href="https://wa.me/77001234567" target="_blank">WhatsApp</a>
+        <a class="button button-secondary" href="/selection" data-link>Помощь с выбором</a>
       </div>
     </form>
   `;
@@ -1139,7 +1139,7 @@ const renderSelectionSuccess = () => {
       <p>Ожидайте сообщение или звонок в ближайшее время. Если нужно, напишите менеджеру сразу.</p>
     </div>
     <div class="success-actions">
-      <a class="button button-primary" href="https://wa.me/77001234567" target="_blank">Написать в WhatsApp</a>
+      <a class="button button-primary" href="/selection" data-link>Связаться с менеджером</a>
       <a class="button button-secondary" data-link href="${getRouteHref('/catalog')}">Перейти в каталог</a>
     </div>
   `;
@@ -1150,7 +1150,7 @@ const renderContacts = () => {
   setPageTitle('О нас — REZO MARKET');
   const section = document.createElement('section');
   section.className = 'section rezo-about-page';
-  section.innerHTML = '<div class="rezo-about-hero"><span class="kicker">О REZO MARKET</span><h1>Покупки, которые начинаются с удобного выбора.</h1><p>REZO MARKET — онлайн-витрина товаров разных категорий. Мы собираем ассортимент в одном каталоге, чтобы вам было проще находить нужное, знакомиться с характеристиками и переходить к покупке.</p></div><div class="grid grid-3 rezo-about-values"><article class="feature-card glass-card"><span class="feature-index">01</span><h3>Разнообразный каталог</h3><p>Товары для дома, ухода, интерьера, одежды и других повседневных задач. Ассортимент постепенно расширяется.</p></article><article class="feature-card glass-card"><span class="feature-index">02</span><h3>Удобный поиск</h3><p>Ищите по названию, категории, бренду и характеристикам, чтобы быстрее найти подходящий вариант.</p></article><article class="feature-card glass-card"><span class="feature-index">03</span><h3>Покупка на площадке</h3><p>Карточки могут вести на предложения REZO MARKET на Kaspi и других торговых площадках. Актуальные цену, наличие и доставку проверяйте перед покупкой.</p></article></div><div class="rezo-about-info"><div><span class="kicker">География</span><h2>Алматы, Казахстан</h2><p>Развиваем онлайн-каталог и помогаем сориентироваться в ассортименте.</p></div><div><span class="kicker">Связь</span><h2>WhatsApp и Telegram</h2><p>Можно обратиться за помощью с выбором товара или уточнением информации.</p><a class="button button-secondary" data-link href="/selection">Связаться с нами</a></div></div><div class="rezo-about-bottom"><div><span class="kicker">REZO MARKET</span><h2>Выбирайте то, что нужно именно сейчас.</h2></div><a class="button button-primary" data-link href="/catalog">Перейти в каталог ↗</a></div>';
+  section.innerHTML = '<div class="rezo-about-hero"><span class="kicker">О REZO MARKET</span><h1>Покупки, которые начинаются с удобного выбора.</h1><p>REZO MARKET — онлайн-витрина товаров разных категорий. Мы собираем ассортимент в одном каталоге, чтобы вам было проще находить нужное, знакомиться с характеристиками и переходить к покупке.</p></div><div class="grid grid-3 rezo-about-values"><article class="feature-card glass-card"><span class="feature-index">01</span><h3>Разнообразный каталог</h3><p>Товары для дома, ухода, интерьера, одежды и других повседневных задач. Ассортимент постепенно расширяется.</p></article><article class="feature-card glass-card"><span class="feature-index">02</span><h3>Удобный поиск</h3><p>Ищите по названию, категории, бренду и характеристикам, чтобы быстрее найти подходящий вариант.</p></article><article class="feature-card glass-card"><span class="feature-index">03</span><h3>Покупка на площадке</h3><p>Карточки могут вести на предложения REZO MARKET на Kaspi и других торговых площадках. Актуальные цену, наличие и доставку проверяйте перед покупкой.</p></article></div><div class="rezo-about-info"><div><span class="kicker">География</span><h2>Алматы, Казахстан</h2><p>Развиваем онлайн-каталог и помогаем сориентироваться в ассортименте.</p></div><div><span class="kicker">Связь</span><h2>Связь с менеджером</h2><p>Оставьте запрос через форму, чтобы получить помощь с выбором товара или уточнить информацию.</p><a class="button button-secondary" data-link href="/selection">Связаться с нами</a></div></div><div class="rezo-about-bottom"><div><span class="kicker">REZO MARKET</span><h2>Выбирайте то, что нужно именно сейчас.</h2></div><a class="button button-primary" data-link href="/catalog">Перейти в каталог ↗</a></div>';
   setAppContent(section);
 };
 const renderHowToOrder = () => {
