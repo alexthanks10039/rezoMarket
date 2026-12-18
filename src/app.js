@@ -361,16 +361,17 @@ const renderProductCard = (product) => {
     <a class="product-card-link" data-link href="${getRouteHref(`/product/${product.slug}`)}"></a>
     <div class="product-card-image" style="background-image:url('${getImageUrl(product.images?.[0], 'Фото нет', 520, 360)}')"></div>
     <div class="product-card-body">
-      <span class="badge ${product.inStock ? 'badge-success' : 'badge-soft'}">${product.inStock ? 'В наличии' : 'Под заказ'}</span>
-      <h3>${product.title}</h3>
-      <p class="product-meta">${product.sku} · ${product.size || product.applianceType || 'универсально'}</p>
+      <span class="badge ${product.isDemo ? 'badge-warning' : product.inStock ? 'badge-success' : 'badge-soft'}">${product.isDemo ? 'Демо-позиция' : product.inStock ? 'В наличии' : 'Под заказ'}</span>
+      <h3>${escapeHtml(product.title)}</h3>
+      <p class="product-meta">${escapeHtml(product.sku)} · ${escapeHtml(product.size || product.applianceType || 'параметры уточняются')}</p>
+      ${product.brand ? `<p class="product-meta">Бренд: ${escapeHtml(product.brand)}</p>` : ''}
       <div class="product-price">
         <strong>${formatPrice(product.price)}</strong>
         ${product.oldPrice ? `<span class="old-price">${formatPrice(product.oldPrice)}</span>` : ''}
       </div>
       <div class="product-actions">
-        <button class="button button-sm button-primary" data-action="add-to-cart" data-product-id="${product.id}">В корзину</button>
-        <a class="button button-sm button-secondary" href="https://wa.me/77001234567" target="_blank">WhatsApp</a>
+        ${product.isDemo ? '<span class="demo-order-note">Тестовая карточка · заказ отключён</span>' : '<button class="button button-sm button-primary" data-action="add-to-cart" data-product-id="' + product.id + '">В корзину</button>'}
+        <a class="button button-sm button-secondary" href="https://wa.me/77001234567" target="_blank">Уточнить</a>
       </div>
     </div>
   `;
@@ -550,15 +551,15 @@ const renderProduct = async ({ params }) => {
       <div class="product-header">
         <div class="product-image" style="background-image:url('${getImageUrl(product.images?.[0], 'Фото нет', 520, 360)}')"></div>
         <div class="product-details">
-          <span class="badge ${product.inStock ? 'badge-success' : 'badge-warning'}">${product.inStock ? 'В наличии' : 'Под заказ'}</span>
-          <h1>${product.title}</h1>
+          <span class="badge ${product.isDemo ? 'badge-warning' : product.inStock ? 'badge-success' : 'badge-warning'}">${product.isDemo ? 'Демо-позиция' : product.inStock ? 'В наличии' : 'Под заказ'}</span>
+          <h1>${escapeHtml(product.title)}</h1>
           <p class="product-subtitle">SKU ${product.sku} · ${product.size || product.applianceType || 'универсально'}</p>
           <div class="product-price-large">
             <strong>${formatPrice(product.price)}</strong>
             ${product.oldPrice ? `<span class="old-price">${formatPrice(product.oldPrice)}</span>` : ''}
           </div>
           <div class="product-actions product-actions-row">
-            <button class="button button-primary" data-add-product="${product.id}">В корзину</button>
+            ${product.isDemo ? '<span class="demo-order-note">Демонстрационная карточка. Оформление заказа отключено.</span>' : '<button class="button button-primary" data-add-product="' + product.id + '">В корзину</button>'}
             <a class="button button-secondary" href="https://wa.me/77001234567" target="_blank">WhatsApp</a>
           </div>
           <div class="product-actions product-actions-row">
