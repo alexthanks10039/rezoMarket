@@ -413,8 +413,9 @@ p3Router.get('/api/shop/account/profile', async (req,res) => {
     pool.query('SELECT full_name AS name,phone,email,city,preferred_contact FROM shop_customers WHERE id=$1',[customerId]),
     pool.query('SELECT id,label,recipient_name,phone,city,address,postal_code,is_default,created_at FROM shop_customer_addresses WHERE customer_id=$1 ORDER BY is_default DESC,created_at DESC',[customerId]),
     pool.query(
-      `SELECT f.id,p.id AS product_id,p.slug,p.title,p.sku,p.price,p.images,f.created_at
+      `SELECT f.id,p.id AS product_id,p.slug,p.title,p.sku,l.price,l.currency,p.images,f.created_at
        FROM shop_customer_favorites f JOIN shop_products p ON p.id=f.product_id
+       LEFT JOIN product_channel_listings l ON l.product_id=p.id AND l.channel_id='website'
        WHERE f.customer_id=$1 ORDER BY f.created_at DESC`,[customerId]
     ),
   ]);
@@ -433,6 +434,7 @@ p3Router.post('/api/shop/account/addresses', async (req,res) => {
   try {
     await client.query('BEGIN');
     const isDefault=body.isDefault===true;
+    if (isDefault) await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[customerId]);
     if (isDefault) await client.query('UPDATE shop_customer_addresses SET is_default=false,updated_at=now() WHERE customer_id=$1',[customerId]);
     const result=await client.query(
       `INSERT INTO shop_customer_addresses(id,customer_id,label,recipient_name,phone,city,address,postal_code,is_default)
