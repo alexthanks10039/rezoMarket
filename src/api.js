@@ -77,6 +77,11 @@ export const submitOrder = async (payload) => {
 };
 export const requestAccountOtp = (phone) => request('/api/shop/account/request-otp', { method: 'POST', body: JSON.stringify({ phone }) });
 export const verifyAccountOtp = (phone, code) => request('/api/shop/account/verify-otp', { method: 'POST', body: JSON.stringify({ phone, code }) });
+export const fetchAccountProfile = (token) => request('/api/shop/account/profile', { headers: { Authorization: `Bearer ${token}` } });
+export const saveAccountAddress = (payload, token) => request('/api/shop/account/addresses', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
+export const deleteAccountAddress = (id, token) => request(`/api/shop/account/addresses/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+export const addAccountFavorite = (productId, token) => request('/api/shop/account/favorites', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ productId }) });
+export const removeAccountFavorite = (id, token) => request(`/api/shop/account/favorites/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
 export const fetchAccountOrders = (token) => request('/api/shop/account/orders', { headers: { Authorization: `Bearer ${token}` } });
 export const fetchOrderTracking = (orderId, token) => request(`/api/shop/orders/${encodeURIComponent(orderId)}/track?token=${encodeURIComponent(token)}`);
 export const quoteCheckout = (items) => request('/api/shop/checkout/quote', { method: 'POST', body: JSON.stringify({ items }) });
