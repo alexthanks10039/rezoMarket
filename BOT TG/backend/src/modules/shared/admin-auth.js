@@ -18,7 +18,7 @@ const canAccess = (role, method, path) => {
     return true;
   }
   if (role === 'editor') {
-    return route.includes('/pages') && ['GET', 'POST', 'PATCH'].includes(verb);
+    return route.includes('/session') || (route.includes('/pages') && ['GET', 'POST', 'PATCH'].includes(verb));
   }
   return false;
 };
@@ -27,7 +27,7 @@ export const requireAdminKey = (req, res, next) => {
   const key = req.headers['x-admin-key'] || req.query.adminKey || req.body?.adminKey;
   const role = roleForKey(key);
   if (!role) return res.status(403).json({ success: false, message: 'Admin key required' });
-  if (!canAccess(role, req.method, req.path)) {
+  if (!canAccess(role, req.method, req.originalUrl || req.path)) {
     return res.status(403).json({ success: false, message: 'Недостаточно прав для этой операции', role });
   }
   req.adminRole = role;
