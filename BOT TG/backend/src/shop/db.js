@@ -167,3 +167,161 @@ export const quoteCheckout = async (items=[]) => {
   const totalWithTax=lines.reduce((s,x)=>s+x.lineTotal,0);
   return {ok:unavailable.length===0 && lines.length===(Array.isArray(items)?items.length:0),source:'neon',lines,unavailable,totalQuantity:lines.reduce((s,x)=>s+x.quantity,0),subTotalWithTax:totalWithTax,shippingWithTax:0,totalWithTax,currencyCode:'KZT'};
 };
+
+
+// P2 admin CMS persistence. Public catalog queries intentionally remain separate
+// and continue to expose only active, published, non-demo products.
+export const listAdminProducts = async ({ limit = 200, includeDrafts = true } = {}) => {
+  if (!pool) return null;
+  const result = await pool.query(
+    `SELECT p.*, c.title AS category_title, c.slug AS category_slug,
+      COALESCE(json_agg(json_build_object(
+        'channelId', scl.code, 'channelTitle', scl.title,
+        'externalProductId', l.external_product_id, 'externalSku', l.external_sku,
+        'externalUrl', l.external_url, 'title', l.title, 'description', l.description,
+        'price', l.price, 'currency', l.currency, 'stockQty', l.stock_quantity,
+        'syncStatus', l.sync_status, 'attributes', l.attributes
+      )) FILTER (WHERE l.id IS NOT NULL), '[]'::json) AS channel_listings
+    FROM shop_products p
+    LEFT JOIN shop_categories c ON c.id=p.category_id
+    LEFT JOIN product_channel_listings l ON l.product_id=p.id
+    LEFT JOIN sales_channels scl ON scl.id=l.channel_id
+    WHERE ($2::boolean OR COALESCE(p.publication_status,'published')='published')
+    GROUP BY p.id,c.title,c.slug
+    ORDER BY p.updated_at DESC
+    LIMIT $1`,
+    [Math.min(500, Math.max(1, Number(limit) || 200)), includeDrafts]
+  );
+  return result.rows.map(row => ({
+    ...mapProduct(row),
+    publicationStatus: row.publication_status || 'published',
+    channelListings: row.channel_listings || [],
+    isDemo: row.is_demo === true,
+  }));
+};
+
+const makeAdminId = (prefix) => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+const cleanJsonArray = (value) => Array.isArray(value) ? value : [];
+const cleanJsonObject = (value) => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+
+export const saveAdminProduct = async (payload = {}, productId = null) => {
+  if (!pool) return null;
+  const title = String(payload.title || '').trim();
+  const slug = String(payload.slug || '').trim().toLowerCase();
+  if (!title || !slug) throw new Error('Название и slug обязательны');
+  if (payload.price != null && (!Number.isFinite(Number(payload.price)) || Number(payload.price) < 0)) throw new Error('Некорректная цена');
+  const id = productId || String(payload.id || makeAdminId('product'));
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const fields = [
+      payload.categoryId || null, title, slug, payload.sku || null, payload.description || null,
+      payload.brand || null, payload.size || null, payload.material || null, payload.applianceType || null,
+      JSON.stringify(cleanJsonObject(payload.specs)), JSON.stringify(cleanJsonArray(payload.compatibility)),
+      JSON.stringify(cleanJsonArray(payload.analogs)), JSON.stringify(cleanJsonArray(payload.tags)),
+      JSON.stringify(cleanJsonArray(payload.images)), payload.isActive !== false,
+      payload.productType || null, payload.innerD ?? null, payload.outerD ?? null, payload.height ?? null,
+      payload.unit || 'шт', payload.publicationStatus === 'published' ? 'published' : 'draft',
+      payload.noImageApproved === true, payload.isDemo === true,
+    ];
+    if (productId) {
+      const updated = await client.query(
+        `UPDATE shop_products SET category_id=$1,title=$2,slug=$3,sku=$4,description=$5,brand=$6,size=$7,
+          material=$8,appliance_type=$9,specs=$10::jsonb,compatibility=$11::jsonb,analogs=$12::jsonb,
+          tags=$13::jsonb,images=$14::jsonb,is_active=$15,product_type=$16,inner_d=$17,outer_d=$18,
+          height=$19,unit=$20,publication_status=$21,no_image_approved=$22,is_demo=$23,updated_at=now()
+          WHERE id=$24 RETURNING id`,
+        [...fields, id]
+      );
+      if (!updated.rowCount) throw new Error('Товар не найден');
+    } else {
+      await client.query(
+        `INSERT INTO shop_products(id,category_id,title,slug,sku,description,brand,size,material,appliance_type,
+          specs,compatibility,analogs,tags,images,is_active,product_type,inner_d,outer_d,height,unit,
+          publication_status,no_image_approved,is_demo)
+         VALUES($24,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11::jsonb,$12::jsonb,$13::jsonb,$14::jsonb,
+          $15,$16,$17,$18,$19,$20,$21,$22,$23)`,
+        fields
+      );
+    }
+    if (Array.isArray(payload.channelListings)) {
+      for (const listing of payload.channelListings) {
+        const channel = String(listing.channelId || '').toLowerCase();
+        if (!['website','kaspi','halyk','forte'].includes(channel)) continue;
+        const channelRow = await client.query('SELECT id FROM sales_channels WHERE code=$1 AND is_active=true LIMIT 1', [channel]);
+        if (!channelRow.rows[0]) continue;
+        const price = listing.price === '' || listing.price == null ? null : Number(listing.price);
+        if (price != null && (!Number.isFinite(price) || price < 0)) throw new Error(`Некорректная цена канала: ${channel}`);
+        await client.query(
+          `INSERT INTO product_channel_listings(product_id,channel_id,external_product_id,external_sku,external_url,
+            title,description,price,currency,stock_quantity,sync_status,attributes)
+           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb)
+           ON CONFLICT(product_id,channel_id) DO UPDATE SET
+            external_product_id=EXCLUDED.external_product_id,external_sku=EXCLUDED.external_sku,
+            external_url=EXCLUDED.external_url,title=EXCLUDED.title,description=EXCLUDED.description,
+            price=EXCLUDED.price,currency=EXCLUDED.currency,stock_quantity=EXCLUDED.stock_quantity,
+            sync_status=EXCLUDED.sync_status,attributes=EXCLUDED.attributes,updated_at=now()`,
+          [id, channelRow.rows[0].id, listing.externalProductId || null, listing.externalSku || null,
+            listing.externalUrl || null, listing.title || title, listing.description || null, price,
+            listing.currency || 'KZT', listing.stockQty === '' || listing.stockQty == null ? null : Math.max(0, Math.floor(Number(listing.stockQty))),
+            listing.syncStatus || 'draft', JSON.stringify(cleanJsonObject(listing.attributes))]
+        );
+      }
+    }
+    await client.query('COMMIT');
+    const result = await listAdminProducts({ limit: 500, includeDrafts: true });
+    return result.find(item => item.id === id) || null;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+};
+
+export const removeAdminProduct = async (id) => {
+  if (!pool) return null;
+  const result = await pool.query("UPDATE shop_products SET is_active=false,publication_status='archived',updated_at=now() WHERE id=$1 AND is_demo=false RETURNING id", [id]);
+  return result.rows[0] || null;
+};
+
+export const listAdminCategories = async () => {
+  if (!pool) return null;
+  const result = await pool.query('SELECT id,title,slug,description,image_url,sort_order,is_active,created_at,updated_at FROM shop_categories ORDER BY sort_order,title');
+  return result.rows.map(row => ({ id:row.id,title:row.title,slug:row.slug,description:row.description,image:row.image_url,sortOrder:row.sort_order,isActive:row.is_active,createdAt:row.created_at,updatedAt:row.updated_at }));
+};
+
+export const saveAdminCategory = async (payload = {}, categoryId = null) => {
+  if (!pool) return null;
+  const title = String(payload.title || '').trim();
+  const slug = String(payload.slug || '').trim().toLowerCase();
+  if (!title || !slug) throw new Error('Название и slug категории обязательны');
+  const id = categoryId || String(payload.id || makeAdminId('category'));
+  const values = [title,slug,payload.description || null,payload.image || null,Number(payload.sortOrder) || 0,payload.isActive !== false,id];
+  if (categoryId) {
+    const result = await pool.query('UPDATE shop_categories SET title=$1,slug=$2,description=$3,image_url=$4,sort_order=$5,is_active=$6,updated_at=now() WHERE id=$7 RETURNING id', values);
+    if (!result.rowCount) throw new Error('Категория не найдена');
+  } else {
+    await pool.query('INSERT INTO shop_categories(title,slug,description,image_url,sort_order,is_active,id) VALUES($1,$2,$3,$4,$5,$6,$7)', values);
+  }
+  const categories = await listAdminCategories();
+  return categories.find(item => item.id === id) || null;
+};
+
+export const removeAdminCategory = async (id) => {
+  if (!pool) return null;
+  const result = await pool.query('UPDATE shop_categories SET is_active=false,updated_at=now() WHERE id=$1 RETURNING id', [id]);
+  return result.rows[0] || null;
+};
+
+export const listAdminChangeHistory = async ({ entityType = null, entityId = null, limit = 100 } = {}) => {
+  if (!pool) return null;
+  const result = await pool.query(
+    `SELECT id,entity_type,entity_id,action,actor,before_data,after_data,created_at
+     FROM shop_admin_change_log
+     WHERE ($1::text IS NULL OR entity_type=$1) AND ($2::text IS NULL OR entity_id=$2)
+     ORDER BY created_at DESC LIMIT $3`,
+    [entityType,entityId,Math.min(500,Math.max(1,Number(limit)||100))]
+  );
+  return result.rows;
+};
