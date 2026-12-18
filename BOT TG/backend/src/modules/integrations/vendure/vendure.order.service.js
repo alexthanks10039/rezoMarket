@@ -70,7 +70,7 @@ const normalizeOrderLine = ({ item, product, variant }) => {
   const quantity = Math.max(1, Number(item.quantity) || 1);
   const stockQty = Number(variant.stockOnHand ?? 0);
   const stockLevel = variant.stockLevel || (stockQty > 0 ? 'IN_STOCK' : 'OUT_OF_STOCK');
-  const inStock = stockLevel !== 'OUT_OF_STOCK' && (stockQty <= 0 || stockQty >= quantity);
+  const inStock = stockLevel !== 'OUT_OF_STOCK' && stockQty >= quantity;
   const price = Number(variant.price ?? item.price ?? 0);
   return {
     productId: product.id,
