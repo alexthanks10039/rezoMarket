@@ -3874,3 +3874,62 @@ body:has(.admin-backdrop.open) .admin-launcher {
     padding: 5px 7px;
   }
 }
+
+
+/* Tablet navigation: avoid squeezing desktop navigation into the mobile width. */
+@media (min-width: 701px) and (max-width: 1080px) {
+  .app-header-inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .header-start {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .header-center {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+  }
+
+  .desktop-menu {
+    display: flex;
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    padding: 4px 0;
+  }
+
+  .header-actions {
+    display: flex;
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 820px) {
+  .app-header-inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .header-center,
+  .header-actions {
+    display: none !important;
+  }
+
+  .header-start {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .brand-subtitle {
+    max-width: 46vw;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+}
