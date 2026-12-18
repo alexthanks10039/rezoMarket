@@ -133,10 +133,10 @@ p3Router.post('/api/shop/orders', async (req, res) => {
 
   const customerId = id('customer');
   const orderId = id('order');
-  // Never accept a caller-supplied bearer token: checkout is public and phone ownership
-  // is not verified yet. A fresh unguessable token grants access to this order only.
-  const suppliedAccessToken = '';
-  const accessToken = randomBytes(32).toString('base64url');
+  // The storefront creates a random per-checkout secret and keeps it for idempotent retries.
+  // It is scoped to this order only; it never grants access to all orders sharing a phone.
+  const suppliedAccessToken = clean(body.customerAccessToken, 256);
+  const accessToken = suppliedAccessToken.length >= 32 ? suppliedAccessToken : randomBytes(32).toString('base64url');
   const accessTokenHash = hashToken(accessToken);
   const outboxId = id('notify');
   const total = Number(quote.totalWithTax);
