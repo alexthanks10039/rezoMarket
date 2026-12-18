@@ -6,7 +6,7 @@ const miniAppUrl = process.env.MINI_APP_URL || '';
 export const normalizePhoneForLink = (phone = '') => String(phone).replace(/[^\d+]/g, '');
 
 export const buildMainMenuText = () => [
-  'Главное меню Мир Сальников',
+  'Главное меню REZO MARKET',
   '',
   'Выберите раздел:',
 ].join('\n');
