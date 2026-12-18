@@ -6,7 +6,7 @@ import android.webkit.*;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
-import org.nanohttpd.protocols.http.NanoHTTPD;
+import fi.iki.elonen.NanoHTTPD;
 import java.io.*;
 import java.util.*;
 import org.json.*;
