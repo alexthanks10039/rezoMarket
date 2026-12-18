@@ -25,7 +25,7 @@ const canAccess = (role, method, path) => {
 };
 
 export const requireAdminKey = (req, res, next) => {
-  const key = req.headers['x-admin-key'] || req.query.adminKey || req.body?.adminKey;
+  const key = req.headers['x-admin-key'];
   const role = roleForKey(key);
   if (!role) return res.status(403).json({ success: false, message: 'Admin key required' });
   if (!canAccess(role, req.method, req.originalUrl || req.path)) {
