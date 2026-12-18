@@ -31,6 +31,7 @@ export const mountAdminP2 = async (body, adminRequest) => {
       ${card('Каналы продаж', `<div data-admin-channels>Загрузка каналов…</div>`)}
       ${card('Заявки на подбор', `<div data-admin-selection-requests>Загрузка заявок…</div>`)}
       ${card('Аналитика за 30 дней', `<div data-admin-analytics>Загрузка аналитики…</div>`)}
+      ${card('История изменений', `<div class="admin-inline"><select data-history-filter><option value="">Все разделы</option><option value="product">Товары</option><option value="category">Категории</option><option value="order">Заказы</option><option value="store_settings">Настройки</option><option value="sales_channel">Каналы продаж</option><option value="selection_request">Заявки</option><option value="content_page">Страницы</option></select><button class="button button-secondary" type="button" data-history-refresh>Обновить</button></div><div data-admin-history>Загрузка истории…</div>`)}
     </div>`);
 
   const statusNode = body.querySelector('[data-admin-status]');
@@ -113,6 +114,17 @@ export const mountAdminP2 = async (body, adminRequest) => {
       <div class="admin-history-list">${(result.events||[]).map(e=>`<div class="admin-history-item"><span>${escapeHtml(e.event_type)}</span><strong>${Number(e.total).toLocaleString('ru-RU')}</strong></div>`).join('')}</div>`;
   };
 
+  const loadHistory = async () => {
+    const target=panel.querySelector('[data-admin-history]');
+    const filter=valueOf(panel,'[data-history-filter]');
+    const result=await adminRequest('/api/admin/shop/history?limit=100'+(filter?'&entity_type='+encodeURIComponent(filter):''));
+    target.innerHTML=(result.items||[]).map(item=>{
+      const changes=item.after_data||item.before_data||{};
+      const preview=Object.entries(changes).filter(([key])=>!['created_at','updated_at'].includes(key)).slice(0,5).map(([key,value])=>escapeHtml(key)+': '+escapeHtml(typeof value==='object'?JSON.stringify(value):value)).join(' · ');
+      return `<article class="admin-history-item"><span><strong>${escapeHtml(item.entity_type)} · ${escapeHtml(item.action)}</strong><small>${escapeHtml(item.entity_id)} · ${escapeHtml(item.actor)} · ${new Date(item.created_at).toLocaleString('ru-RU')}</small><small>${preview}</small></span><details><summary>Подробнее</summary><pre>${escapeHtml(JSON.stringify({before:item.before_data,after:item.after_data},null,2))}</pre></details></article>`;
+    }).join('')||'<p>Изменений пока нет.</p>';
+  };
+
   const settingsForm=panel.querySelector('[data-store-settings]');
   settingsForm.addEventListener('submit',async event=>{
     event.preventDefault();
@@ -131,9 +143,11 @@ export const mountAdminP2 = async (body, adminRequest) => {
   panel.querySelector('[data-page-reset]').addEventListener('click',()=>{pageForm.reset();pageForm.elements.id.value='';});
   panel.querySelector('[data-orders-refresh]').addEventListener('click',()=>loadOrders().catch(error=>report(error.message)));
   panel.querySelector('[data-orders-filter]').addEventListener('change',()=>loadOrders().catch(error=>report(error.message)));
+  panel.querySelector('[data-history-refresh]').addEventListener('click',()=>loadHistory().catch(error=>report(error.message)));
+  panel.querySelector('[data-history-filter]').addEventListener('change',()=>loadHistory().catch(error=>report(error.message)));
 
   try {
-    await Promise.all([loadOrders(),loadSettings(),loadPages(),loadChannels(),loadRequests(),loadAnalytics()]);
+    await Promise.all([loadOrders(),loadSettings(),loadPages(),loadChannels(),loadRequests(),loadAnalytics(),loadHistory()]);
     report('Доступ подтверждён. Каталог и модули P2 подключены к Neon.');
   } catch(error) { report(error.message); }
 };
