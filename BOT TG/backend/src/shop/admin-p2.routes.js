@@ -16,6 +16,47 @@ const ORDER_STATUSES = new Set(['new','confirmed','processing','shipped','comple
 
 adminP2Router.get('/api/admin/shop/session', (req, res) => res.json({ success:true, permissions:getAdminPermissions(req.adminRole) }));
 
+const imageSignatures = {
+  'image/jpeg': (b) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  'image/png': (b) => b.length > 8 && b.subarray(0,8).toString('hex') === '89504e470d0a1a0a',
+  'image/webp': (b) => b.length > 12 && b.subarray(0,4).toString() === 'RIFF' && b.subarray(8,12).toString() === 'WEBP',
+  'image/gif': (b) => b.length > 6 && ['GIF87a','GIF89a'].includes(b.subarray(0,6).toString()),
+};
+
+adminP2Router.post('/api/admin/shop/media', async (req, res) => {
+  if (!pool) return res.status(503).json({success:false,message:'Database unavailable'});
+  const mime=clean(req.body?.mimeType,40), filename=clean(req.body?.filename,180).replace(/[^a-zA-Z0-9._ -]/g,'_');
+  const encoded=String(req.body?.dataBase64||'').replace(/^data:[^;]+;base64,/,'');
+  if (!Object.hasOwn(imageSignatures,mime) || !encoded || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) {
+    return res.status(400).json({success:false,message:'Поддерживаются JPEG, PNG, WebP и GIF'});
+  }
+  const data=Buffer.from(encoded,'base64');
+  if (!data.length || data.length>4*1024*1024 || !imageSignatures[mime](data)) {
+    return res.status(400).json({success:false,message:'Файл повреждён или превышает лимит 4 МБ'});
+  }
+  try {
+    const id=randomUUID();
+    await pool.query(
+      'INSERT INTO shop_media_assets(id,filename,mime_type,size_bytes,content,created_by) VALUES($1,$2,$3,$4,$5,$6)',
+      [id,filename||'image',mime,data.length,data,req.adminRole||'admin']
+    );
+    return res.status(201).json({success:true,asset:{id,filename,mimeType:mime,sizeBytes:data.length,url:'/api/shop/media/'+id}});
+  } catch(error){return fail(res,error,'Media upload failed');}
+});
+
+adminP2Router.get('/api/shop/media/:id', async (req, res) => {
+  if (!pool) return res.status(503).end();
+  try {
+    const result=await pool.query('SELECT mime_type,content FROM shop_media_assets WHERE id=$1 AND is_deleted=false LIMIT 1',[req.params.id]);
+    if (!result.rowCount) return res.status(404).end();
+    res.set('Content-Type',result.rows[0].mime_type);
+    res.set('Content-Length',String(result.rows[0].content.length));
+    res.set('Cache-Control','public, max-age=31536000, immutable');
+    res.set('X-Content-Type-Options','nosniff');
+    return res.send(result.rows[0].content);
+  } catch(error){console.error('[shop.media.read]',error);return res.status(503).end();}
+});
+
 adminP2Router.get('/api/shop/pages/:slug', async (req, res) => {
   if (!pool) return res.status(503).json({ success:false,message:'Database unavailable' });
   try {
