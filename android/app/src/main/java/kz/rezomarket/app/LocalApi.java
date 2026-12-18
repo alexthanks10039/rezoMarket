@@ -84,7 +84,7 @@ final class LocalApi extends NanoHTTPD {
   static JSONObject normalizeProduct(SQLiteDatabase d,JSONObject source,String rid)throws Exception{
     JSONObject x=merge(source,obj("id",rid));
     String cid=x.optString("categoryId","");JSONObject category=record(d,"categories",cid);if(category!=null)x.put("category",obj("id",cid,"title",category.optString("title"),"slug",category.optString("slug")));
-    JSONArray listings=x.optJSONArray("channelListings");if(listings!=null){for(int i=0;i<listings.length();i++){JSONObject ch=listings.optJSONObject(i);if(ch!=null&&"website".equals(ch.optString("channelId"))){if(!x.has("price")||x.optInt("price")==0)x.put("price",parseMoney(ch.optString("price","0")));if(!x.has("stockQty"))x.put("stockQty",parseMoney(ch.optString("stockQty","0")));break;}}}
+    JSONArray listings=x.optJSONArray("channelListings");if(listings!=null){for(int i=0;i<listings.length();i++){JSONObject ch=listings.optJSONObject(i);if(ch!=null&&"website".equals(ch.optString("channelId"))){if(!ch.optString("price","").trim().isEmpty())x.put("price",parseMoney(ch.optString("price","0")));if(!ch.optString("stockQty","").trim().isEmpty())x.put("stockQty",parseMoney(ch.optString("stockQty","0")));break;}}}
     if(!x.has("price"))x.put("price",0);if(!x.has("stockQty"))x.put("stockQty",0);return x;
   }
   static int parseMoney(String s){try{return (int)Math.round(Double.parseDouble(s.replace(" ","").replace(",", ".")));}catch(Exception e){return 0;}}
