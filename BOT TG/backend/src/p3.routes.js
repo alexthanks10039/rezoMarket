@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomInt, createHash, timingSafeEqual } from 'node:crypto';
 import { pool, quoteCheckout } from './shop/db.js';
 import { requireAdminKey } from './modules/shared/admin-auth.js';
 import { sendOwnerShopNotification } from './telegram.service.js';
@@ -10,6 +10,28 @@ export const p3Router = Router();
 const id = (prefix) => `${prefix}_${Date.now()}_${randomBytes(5).toString('hex')}`;
 const normalizePhone = (value) => String(value || '').replace(/[^0-9]/g, '');
 const hashToken = (value) => createHash('sha256').update(value).digest('hex');
+
+const otpHash = (phoneNormalized, code) => {
+  const secret = String(process.env.OTP_SECRET || '');
+  if (!secret || secret.length < 32) throw new Error('OTP_SECRET must contain at least 32 characters');
+  return createHash('sha256').update(`${phoneNormalized}:${code}:${secret}`).digest('hex');
+};
+const sendPhoneOtp = async (phone, code) => {
+  if (process.env.INTEGRATION_ENVIRONMENT === 'isolated' && process.env.SMS_DRY_RUN === 'true'
+      && process.env.INTEGRATION_DATABASE_ISOLATED === 'true') return { dryRun:true };
+  const endpoint = String(process.env.SMS_API_URL || '').trim();
+  const token = String(process.env.SMS_API_TOKEN || '').trim();
+  if (!endpoint || !token) throw new Error('SMS provider is not configured');
+  const response = await fetch(endpoint, {
+    method:'POST',
+    headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},
+    body:JSON.stringify({to:phone,message:`REZO MARKET: код подтверждения ${code}. Никому его не сообщайте.`}),
+    signal:AbortSignal.timeout(10000),
+  });
+  if (!response.ok) throw new Error(`SMS provider returned HTTP ${response.status}`);
+  return { sent:true };
+};
+
 const clean = (value, max = 500) => String(value ?? '').trim().slice(0, max);
 const mapOrder = (row, items = []) => ({
   id: row.id, customerName: row.customer_name, phone: row.phone, email: row.email,
@@ -280,24 +302,91 @@ p3Router.post('/api/shop/selection-request', async (req,res) => {
   res.status(201).json({success:true,selection:{id:requestId,name,phone,message,applianceModel,partSize,status:'new'},notification:sent?'sent':'queued'});
 });
 
+
+p3Router.post('/api/shop/account/request-otp', async (req,res) => {
+  if (!pool) return res.status(503).json({success:false,message:'Account verification unavailable'});
+  const phone = clean(req.body?.phone,40);
+  const phoneNormalized = normalizePhone(phone);
+  if (phoneNormalized.length < 7 || phoneNormalized.length > 15) return res.status(400).json({success:false,message:'Укажите корректный номер телефона'});
+  const secret = String(process.env.OTP_SECRET || '');
+  if (secret.length < 32) return res.status(503).json({success:false,message:'Phone verification is not configured'});
+  const customer = await pool.query('SELECT id FROM shop_customers WHERE phone_normalized=$1 LIMIT 1',[phoneNormalized]);
+  // Same response for known and unknown contacts prevents customer enumeration.
+  if (!customer.rows[0]) return res.status(202).json({success:true,message:'Если номер связан с заказами, код будет отправлен.'});
+  const recent = await pool.query(
+    "SELECT COUNT(*)::int AS total FROM shop_customer_otp_challenges WHERE phone_normalized=$1 AND created_at>now()-interval '15 minutes'",
+    [phoneNormalized]
+  );
+  if (Number(recent.rows[0]?.total || 0) >= 3) return res.status(429).json({success:false,message:'Слишком много запросов. Попробуйте позже.'});
+  const code = String(randomInt(0,1000000)).padStart(6,'0');
+  const challengeId = id('otp');
+  await pool.query(
+    "INSERT INTO shop_customer_otp_challenges(id,customer_id,phone_normalized,code_hash,expires_at) VALUES($1,$2,$3,$4,now()+interval '5 minutes')",
+    [challengeId,customer.rows[0].id,phoneNormalized,otpHash(phoneNormalized,code)]
+  );
+  try {
+    await sendPhoneOtp(phone,code);
+  } catch (error) {
+    await pool.query('DELETE FROM shop_customer_otp_challenges WHERE id=$1',[challengeId]);
+    console.error('[p3.otp.delivery_failed]',error.message);
+    return res.status(503).json({success:false,message:'Не удалось отправить код. Попробуйте позже.'});
+  }
+  return res.status(202).json({success:true,message:'Если номер связан с заказами, код будет отправлен.'});
+});
+
+p3Router.post('/api/shop/account/verify-otp', async (req,res) => {
+  if (!pool) return res.status(503).json({success:false,message:'Account verification unavailable'});
+  const phoneNormalized = normalizePhone(req.body?.phone);
+  const code = clean(req.body?.code,6);
+  if (phoneNormalized.length < 7 || !/^\\d{6}$/.test(code)) return res.status(400).json({success:false,message:'Проверьте номер и шестизначный код'});
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const challenge = await client.query(
+      `SELECT * FROM shop_customer_otp_challenges
+       WHERE phone_normalized=$1 AND consumed_at IS NULL AND expires_at>now()
+       ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,[phoneNormalized]
+    );
+    if (!challenge.rows[0] || Number(challenge.rows[0].attempts)>=5) {
+      await client.query('COMMIT');
+      return res.status(401).json({success:false,message:'Код неверный или истёк'});
+    }
+    const expected = Buffer.from(challenge.rows[0].code_hash);
+    const supplied = Buffer.from(otpHash(phoneNormalized,code));
+    if (expected.length!==supplied.length || !timingSafeEqual(expected,supplied)) {
+      await client.query('UPDATE shop_customer_otp_challenges SET attempts=attempts+1 WHERE id=$1',[challenge.rows[0].id]);
+      await client.query('COMMIT');
+      return res.status(401).json({success:false,message:'Код неверный или истёк'});
+    }
+    await client.query('UPDATE shop_customer_otp_challenges SET consumed_at=now() WHERE id=$1',[challenge.rows[0].id]);
+    await client.query('UPDATE shop_customers SET phone_verified_at=now(),updated_at=now() WHERE id=$1',[challenge.rows[0].customer_id]);
+    const accessToken = randomBytes(32).toString('hex');
+    await client.query(
+      "INSERT INTO shop_customer_access_tokens(id,customer_id,order_id,token_hash,expires_at) VALUES($1,$2,NULL,$3,now()+interval '30 days')",
+      [id('access'),challenge.rows[0].customer_id,hashToken(accessToken)]
+    );
+    await client.query('COMMIT');
+    return res.json({success:true,customerAccessToken:accessToken,expiresIn:2592000});
+  } catch(error) {
+    await client.query('ROLLBACK');
+    console.error('[p3.otp.verify]',error.message);
+    return res.status(503).json({success:false,message:'Не удалось подтвердить номер. Попробуйте позже.'});
+  } finally { client.release(); }
+});
+
 p3Router.get('/api/shop/account/orders', async (req,res) => {
   if (!pool) return res.status(503).json({ success:false,message:'Account storage unavailable' });
   const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i,'').trim();
   if (token.length < 32) return res.status(401).json({ success:false,message:'Account token required' });
   const tokenRecord = await pool.query(
     `SELECT customer_id,order_id FROM shop_customer_access_tokens
-     WHERE token_hash=$1 AND order_id IS NOT NULL
-       AND revoked_at IS NULL AND expires_at>now()
+     WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at>now()
      ORDER BY created_at DESC LIMIT 1`, [hashToken(token)]
   );
   if (!tokenRecord.rows[0]) return res.status(401).json({ success:false,message:'Account token is invalid or expired' });
-  // Until phone/email OTP verification exists, a bearer token is scoped to the
-  // single order created with it. Read profile fields from that order, not the
-  // shared CRM contact that may contain unverified data from other checkouts.
-  const orders = await pool.query(
-    'SELECT * FROM shop_orders WHERE id=$1 AND customer_id=$2 LIMIT 1',
-    [tokenRecord.rows[0].order_id, tokenRecord.rows[0].customer_id]
-  );
+  const orders = tokenRecord.rows[0].order_id
+    ? await pool.query('SELECT * FROM shop_orders WHERE id=$1 AND customer_id=$2 LIMIT 1',[tokenRecord.rows[0].order_id,tokenRecord.rows[0].customer_id])
+    : await pool.query('SELECT * FROM shop_orders WHERE customer_id=$1 ORDER BY created_at DESC LIMIT 100',[tokenRecord.rows[0].customer_id]);
   if (!orders.rows[0]) return res.status(401).json({ success:false,message:'Account token is invalid or expired' });
   const items = await pool.query(
     `SELECT i.order_id,i.product_id,i.title,i.sku,i.unit_price,i.quantity,i.metadata,p.slug AS product_slug
@@ -312,7 +401,10 @@ p3Router.get('/api/shop/account/orders', async (req,res) => {
     byOrder.get(item.order_id).push({ productId:item.product_id,slug:item.product_slug || item.metadata?.slug || null,title:item.title,sku:item.sku,unitPrice:Number(item.unit_price),quantity:item.quantity });
   }
   const order = orders.rows[0];
-  res.json({ success:true, customer:{ name:order.customer_name,phone:order.phone,email:order.email,city:order.city }, orders:orders.rows.map(row=>mapOrder(row,byOrder.get(row.id)||[])) });
+  const customer = tokenRecord.rows[0].order_id
+    ? {name:order?.customer_name,phone:order?.phone,email:order?.email,city:order?.city}
+    : (await pool.query('SELECT full_name AS name,phone,email,city FROM shop_customers WHERE id=$1',[tokenRecord.rows[0].customer_id])).rows[0];
+  res.json({ success:true, customer, orders:orders.rows.map(row=>mapOrder(row,byOrder.get(row.id)||[])) });
 });
 
 p3Router.get('/api/shop/orders/:id/track', async (req,res) => {
