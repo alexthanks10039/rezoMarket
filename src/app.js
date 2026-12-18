@@ -1152,8 +1152,22 @@ const renderContacts = () => {
   setPageTitle('О нас — REZO MARKET');
   const section = document.createElement('section');
   section.className = 'section rezo-about-page';
-  section.innerHTML = '<div class="rezo-about-hero"><span class="kicker">О REZO MARKET</span><h1>Покупки, которые начинаются с удобного выбора.</h1><p>REZO MARKET — онлайн-витрина товаров разных категорий. Мы собираем ассортимент в одном каталоге, чтобы вам было проще находить нужное, знакомиться с характеристиками и переходить к покупке.</p></div><div class="grid grid-3 rezo-about-values"><article class="feature-card glass-card"><span class="feature-index">01</span><h3>Разнообразный каталог</h3><p>Товары для дома, ухода, интерьера, одежды и других повседневных задач. Ассортимент постепенно расширяется.</p></article><article class="feature-card glass-card"><span class="feature-index">02</span><h3>Удобный поиск</h3><p>Ищите по названию, категории, бренду и характеристикам, чтобы быстрее найти подходящий вариант.</p></article><article class="feature-card glass-card"><span class="feature-index">03</span><h3>Покупка на площадке</h3><p>Карточки могут вести на предложения REZO MARKET на Kaspi и других торговых площадках. Актуальные цену, наличие и доставку проверяйте перед покупкой.</p></article></div><div class="rezo-about-info"><div><span class="kicker">География</span><h2>Алматы, Казахстан</h2><p>Развиваем онлайн-каталог и помогаем сориентироваться в ассортименте.</p></div><div><span class="kicker">Связь</span><h2>Связь с менеджером</h2><p>Оставьте запрос через форму, чтобы получить помощь с выбором товара или уточнить информацию.</p><a class="button button-secondary" data-link href="/selection">Связаться с нами</a></div></div><div class="rezo-about-bottom"><div><span class="kicker">REZO MARKET</span><h2>Выбирайте то, что нужно именно сейчас.</h2></div><a class="button button-primary" data-link href="/catalog">Перейти в каталог ↗</a></div>';
+  section.innerHTML = '<div class="rezo-about-hero"><span class="kicker">О REZO MARKET</span><h1>Покупки, которые начинаются с удобного выбора.</h1><p>REZO MARKET — онлайн-витрина товаров разных категорий. Мы собираем ассортимент в одном каталоге, чтобы вам было проще находить нужное, знакомиться с характеристиками и переходить к покупке.</p></div><div class="grid grid-3 rezo-about-values"><article class="feature-card glass-card"><span class="feature-index">01</span><h3>Разнообразный каталог</h3><p>Товары для дома, ухода, интерьера, одежды и других повседневных задач. Ассортимент постепенно расширяется.</p></article><article class="feature-card glass-card"><span class="feature-index">02</span><h3>Удобный поиск</h3><p>Ищите по названию, категории, бренду и характеристикам, чтобы быстрее найти подходящий вариант.</p></article><article class="feature-card glass-card"><span class="feature-index">03</span><h3>Покупка на площадке</h3><p>Карточки могут вести на предложения REZO MARKET на Kaspi и других торговых площадках. Актуальные цену, наличие и доставку проверяйте перед покупкой.</p></article></div><div class="rezo-about-info"><div><span class="kicker">Адрес</span><h2 data-store-address>Алматы, Казахстан</h2><p data-store-hours>Онлайн-магазин. График работы уточняйте у менеджера.</p></div><div><span class="kicker">Контакты</span><h2 data-store-phone>Связь с менеджером</h2><p data-store-email></p><p data-store-messengers></p><a class="button button-secondary" data-link href="/selection">Связаться с нами</a></div></div><div class="rezo-about-bottom"><div><span class="kicker">REZO MARKET</span><h2>Выбирайте то, что нужно именно сейчас.</h2></div><a class="button button-primary" data-link href="/catalog">Перейти в каталог ↗</a></div>';
   setAppContent(section);
+  api.fetchStoreSettings().then(({ settings }) => {
+    if (!settings) return;
+    const setText = (selector, value) => {
+      const node = section.querySelector(selector);
+      if (node && value) node.textContent = value;
+    };
+    setText('[data-store-address]', settings.address);
+    setText('[data-store-hours]', settings.working_hours);
+    setText('[data-store-phone]', settings.phone);
+    setText('[data-store-email]', settings.email);
+    const messengers = [settings.whatsapp && `WhatsApp: ${settings.whatsapp}`, settings.telegram && `Telegram: ${settings.telegram}`].filter(Boolean).join(' · ');
+    setText('[data-store-messengers]', messengers);
+    if (settings.company_name) setPageTitle(`О нас — ${settings.company_name}`);
+  }).catch(error => console.warn('[shop.settings.public_error]', error.message));
 };
 const renderHowToOrder = () => {
   setPageTitle('Как заказать — REZO MARKET');
