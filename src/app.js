@@ -1535,9 +1535,9 @@ const bindAdminCms = () => {
           reader.readAsDataURL(file);
         });
         const result = await adminRequest('/api/admin/shop/media',{method:'POST',body:JSON.stringify({filename:file.name,mimeType:file.type,dataBase64:dataUrl})});
-        const current = textarea.value.split('\\n').map(value=>value.trim()).filter(Boolean);
+        const current = textarea.value.split('\n').map(value=>value.trim()).filter(Boolean);
         current.push(result.asset.url);
-        textarea.value = current.join('\\n');
+        textarea.value = current.join('\n');
       }
       if (status) status.textContent = 'Изображения загружены и добавлены в карточку. Не забудьте сохранить товар.';
     } catch(error) { if(status) status.textContent = error.message; }
