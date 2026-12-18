@@ -33,7 +33,7 @@
 
 ## Блокер релиза
 
-Vercel вернул `402 api-deployments-free-per-day` с `retryAfter=86400`. Код находится в ветке `rezo-market`, но новую Preview сборку создать пока нельзя. Последний P2 code commit на момент фиксации: `441008f9be59a72b04c01f7429ef92e3d0391f88`.
+Vercel вернул `402 api-deployments-free-per-day` с `retryAfter=86400`. Код находится в ветке `rezo-market`, но новую Preview сборку создать пока нельзя. Последний P2 code commit на момент фиксации: `b8612eedacc6e16fc62acbb911b1ffad1df91765`.
 
 ## Критерии приёмки после снятия лимита
 
