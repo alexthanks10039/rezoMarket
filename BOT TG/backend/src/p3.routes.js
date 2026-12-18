@@ -1,0 +1,241 @@
+import { Router } from 'express';
+import { randomBytes, createHash } from 'node:crypto';
+import { pool, quoteCheckout } from './shop/db.js';
+import { requireAdminKey } from './modules/shared/admin-auth.js';
+import { sendMessage } from './telegram.service.js';
+
+export const p3Router = Router();
+const id = (prefix) => `${prefix}_${Date.now()}_${randomBytes(5).toString('hex')}`;
+const normalizePhone = (value) => String(value || '').replace(/[^0-9]/g, '');
+const hashToken = (value) => createHash('sha256').update(value).digest('hex');
+const clean = (value, max = 500) => String(value ?? '').trim().slice(0, max);
+const mapOrder = (row, items = []) => ({
+  id: row.id, customerName: row.customer_name, phone: row.phone, email: row.email,
+  city: row.city, address: row.address, contactMethod: row.contact_method,
+  deliveryMethod: row.delivery_method, comment: row.comment, status: row.status,
+  currency: row.currency, totalAmount: Number(row.total_amount), source: row.source,
+  createdAt: row.created_at, updatedAt: row.updated_at, items,
+});
+
+const loadOrder = async (client, orderId) => {
+  const result = await client.query('SELECT * FROM shop_orders WHERE id=$1', [orderId]);
+  if (!result.rows[0]) return null;
+  const items = await client.query('SELECT id,product_id AS "productId",title,sku,unit_price AS "unitPrice",quantity,metadata FROM shop_order_items WHERE order_id=$1 ORDER BY id', [orderId]);
+  return mapOrder(result.rows[0], items.rows.map(x => ({ ...x, unitPrice: Number(x.unitPrice), quantity: Number(x.quantity) })));
+};
+
+const enqueue = async (client, eventType, aggregateId, payload) => {
+  await client.query(
+    "INSERT INTO shop_notification_outbox(id,event_type,aggregate_id,channel,payload) VALUES($1,$2,$3,'telegram',$4::jsonb) ON CONFLICT(event_type,aggregate_id,channel) DO NOTHING",
+    [id('notify'), eventType, aggregateId, JSON.stringify(payload)]
+  );
+};
+
+const deliverNotification = async (outboxId) => {
+  const client = await pool.connect();
+  let row;
+  try {
+    await client.query('BEGIN');
+    const claimed = await client.query(
+      "SELECT * FROM shop_notification_outbox WHERE id=$1 AND status IN ('pending','failed') AND next_attempt_at<=now() FOR UPDATE SKIP LOCKED",
+      [outboxId]
+    );
+    if (!claimed.rows[0]) { await client.query('COMMIT'); return false; }
+    row = claimed.rows[0];
+    await client.query("UPDATE shop_notification_outbox SET status='processing',attempts=attempts+1,updated_at=now() WHERE id=$1", [outboxId]);
+    await client.query('COMMIT');
+  } catch (error) { await client.query('ROLLBACK'); throw error; }
+  finally { client.release(); }
+
+  try {
+    const payload = row.payload || {};
+    if (!process.env.OWNER_ID) throw new Error('OWNER_ID is not configured');
+    await sendMessage({ chatId: process.env.OWNER_ID, text: payload.text || 'Новое событие REZO MARKET' });
+    await pool.query("UPDATE shop_notification_outbox SET status='sent',sent_at=now(),last_error=NULL,updated_at=now() WHERE id=$1", [outboxId]);
+    return true;
+  } catch (error) {
+    const delayMinutes = Math.min(360, 2 ** Math.min(Number(row.attempts) + 1, 8));
+    await pool.query(
+      "UPDATE shop_notification_outbox SET status='failed',last_error=$2,next_attempt_at=now()+($3::text || ' minutes')::interval,updated_at=now() WHERE id=$1",
+      [outboxId, clean(error.message, 1000), delayMinutes]
+    );
+    return false;
+  }
+};
+
+p3Router.post('/api/shop/orders', async (req, res) => {
+  if (!pool) return res.status(503).json({ success:false, message:'Order database is not configured' });
+  const body = req.body || {};
+  const customerName = clean(body.customerName, 160);
+  const phone = clean(body.phone, 40);
+  const phoneNormalized = normalizePhone(phone);
+  const items = Array.isArray(body.items) ? body.items : [];
+  if (!customerName || phoneNormalized.length < 7 || !items.length) {
+    return res.status(400).json({ success:false, message:'Укажите имя, корректный телефон и товары в корзине' });
+  }
+  const idempotencyKey = clean(req.headers['idempotency-key'] || body.idempotencyKey, 128) || id('checkout');
+  const quote = await quoteCheckout(items);
+  if (!quote?.ok) return res.status(409).json({ success:false, message:'Состав, цена или наличие товаров изменились. Обновите корзину.', quote });
+
+  const customerId = id('customer');
+  const orderId = id('order');
+  const accessToken = randomBytes(32).toString('base64url');
+  const accessTokenHash = hashToken(accessToken);
+  const outboxId = id('notify');
+  const quotedItems = quote.lines.map(line => ({
+    productId: line.productId, slug: line.productSlug, title: line.title,
+    sku: line.sku, price: Number(line.unitPrice), quantity: Number(line.quantity),
+  }));
+  const total = Number(quote.totalWithTax);
+  const client = await pool.connect();
+  let order;
+  try {
+    await client.query('BEGIN');
+    const duplicate = await client.query('SELECT * FROM shop_orders WHERE idempotency_key=$1 LIMIT 1', [idempotencyKey]);
+    if (duplicate.rows[0]) {
+      order = await loadOrder(client, duplicate.rows[0].id);
+      await client.query('COMMIT');
+      return res.status(200).json({ success:true, order, duplicate:true });
+    }
+    const customer = await client.query(
+      `INSERT INTO shop_customers(id,full_name,phone,phone_normalized,email,city,preferred_contact,total_orders,total_spent,last_order_at)
+       VALUES($1,$2,$3,$4,$5,$6,$7,1,$8,now())
+       ON CONFLICT(phone_normalized) DO UPDATE SET full_name=EXCLUDED.full_name,phone=EXCLUDED.phone,
+       email=COALESCE(EXCLUDED.email,shop_customers.email),city=COALESCE(EXCLUDED.city,shop_customers.city),
+       preferred_contact=COALESCE(EXCLUDED.preferred_contact,shop_customers.preferred_contact),
+       total_orders=shop_customers.total_orders+1,total_spent=shop_customers.total_spent+EXCLUDED.total_spent,
+       last_order_at=now(),updated_at=now()
+       RETURNING id`,
+      [customerId, customerName, phone, phoneNormalized, clean(body.email, 254) || null,
+       clean(body.city, 120) || null, clean(body.contactMethod, 30) || null, total]
+    );
+    const actualCustomerId = customer.rows[0].id;
+    await client.query(
+      `INSERT INTO shop_customer_access_tokens(id,customer_id,token_hash,expires_at)
+       VALUES($1,$2,$3,now()+interval '180 days')`,
+      [id('access'), actualCustomerId, accessTokenHash]
+    );
+    await client.query(
+      `INSERT INTO shop_orders(id,customer_id,customer_name,phone,email,city,address,contact_method,delivery_method,delivery,comment,status,currency,total_amount,source,metadata,idempotency_key,tracking_token_hash)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9,$10,'new',$11,$12,$13,$14::jsonb,$15,$16)`,
+      [orderId, actualCustomerId, customerName, phone, clean(body.email,254)||null,
+       clean(body.city,120)||null, clean(body.address,500)||null, clean(body.contactMethod,30)||null,
+       clean(body.deliveryMethod,50)||'manager', clean(body.comment,2000)||null,
+       quote.currencyCode || 'KZT', total, clean(body.source,80)||'website',
+       JSON.stringify({ sessionId:clean(body.sessionId,160)||null, checkoutSource:'p3', quoteSource:quote.source }),
+       idempotencyKey, hashToken(accessToken)]
+    );
+    for (const item of quotedItems) {
+      await client.query(
+        'INSERT INTO shop_order_items(order_id,product_id,title,sku,unit_price,quantity,metadata) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)',
+        [orderId,item.productId,item.title,item.sku||null,item.price,item.quantity,JSON.stringify({slug:item.slug||null})]
+      );
+    }
+    const notificationText = [
+      '🛍 Новый заказ REZO MARKET',
+      `Заказ: ${orderId}`,
+      `Клиент: ${customerName}`,
+      `Телефон: ${phone}`,
+      `Получение: ${clean(body.deliveryMethod,50)||'уточнить'}`,
+      `Город: ${clean(body.city,120)||'не указан'}`,
+      ...quotedItems.map(item => `• ${item.title} × ${item.quantity} — ${item.price.toLocaleString('ru-RU')} ₸`),
+      `Итого: ${total.toLocaleString('ru-RU')} ${quote.currencyCode || 'KZT'}`,
+      clean(body.comment,1000) ? `Комментарий: ${clean(body.comment,1000)}` : '',
+    ].filter(Boolean).join('\n');
+    await enqueue(client, 'order.created', orderId, { text:notificationText });
+    order = await loadOrder(client, orderId);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('[p3.checkout.persistence]', error);
+    return res.status(503).json({ success:false, message:'Не удалось сохранить заказ. Корзина не очищена.' });
+  } finally { client.release(); }
+
+  const outbox = await pool.query("SELECT id FROM shop_notification_outbox WHERE aggregate_id=$1 AND event_type='order.created' AND channel='telegram' LIMIT 1", [orderId]);
+  const telegramSent = outbox.rows[0] ? await deliverNotification(outbox.rows[0].id) : false;
+  if (body.sessionId) {
+    await pool.query('DELETE FROM shop_cart_items WHERE session_id=$1', [clean(body.sessionId,160)]);
+  }
+  return res.status(201).json({
+    success:true, order, quote,
+    customerAccessToken:accessToken,
+    account:{ accessToken, expiresInDays:180 },
+    notifications:{ telegram:telegramSent?'sent':'queued' },
+  });
+});
+
+p3Router.get('/api/shop/account/orders', async (req,res) => {
+  if (!pool) return res.status(503).json({ success:false,message:'Account storage unavailable' });
+  const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i,'').trim();
+  if (token.length < 32) return res.status(401).json({ success:false,message:'Account token required' });
+  const customer = await pool.query(
+    `SELECT c.id,c.full_name,c.phone,c.email,c.city FROM shop_customer_access_tokens t
+     JOIN shop_customers c ON c.id=t.customer_id
+     WHERE t.token_hash=$1 AND t.revoked_at IS NULL AND t.expires_at>now()
+     ORDER BY t.created_at DESC LIMIT 1`, [hashToken(token)]
+  );
+  if (!customer.rows[0]) return res.status(401).json({ success:false,message:'Account token is invalid or expired' });
+  const orders = await pool.query(
+    'SELECT * FROM shop_orders WHERE customer_id=$1 ORDER BY created_at DESC LIMIT 100',
+    [customer.rows[0].id]
+  );
+  const items = await pool.query(
+    'SELECT i.order_id,i.title,i.sku,i.unit_price,i.quantity FROM shop_order_items i JOIN shop_orders o ON o.id=i.order_id WHERE o.customer_id=$1 ORDER BY i.id',
+    [customer.rows[0].id]
+  );
+  const byOrder = new Map();
+  for (const item of items.rows) {
+    if (!byOrder.has(item.order_id)) byOrder.set(item.order_id, []);
+    byOrder.get(item.order_id).push({ title:item.title,sku:item.sku,unitPrice:Number(item.unit_price),quantity:item.quantity });
+  }
+  res.json({ success:true, customer:{ name:customer.rows[0].full_name,phone:customer.rows[0].phone,email:customer.rows[0].email,city:customer.rows[0].city }, orders:orders.rows.map(row=>mapOrder(row,byOrder.get(row.id)||[])) });
+});
+
+p3Router.get('/api/shop/orders/:id/track', async (req,res) => {
+  if (!pool) return res.status(503).json({ success:false,message:'Order tracking unavailable' });
+  const token = String(req.query.token || '').trim();
+  if (token.length < 32) return res.status(401).json({ success:false,message:'Tracking token required' });
+  const result = await pool.query('SELECT * FROM shop_orders WHERE id=$1 AND tracking_token_hash=$2 LIMIT 1',[req.params.id,hashToken(token)]);
+  if (!result.rows[0]) return res.status(404).json({ success:false,message:'Заказ не найден' });
+  const items = await pool.query('SELECT title,sku,unit_price,quantity FROM shop_order_items WHERE order_id=$1 ORDER BY id',[req.params.id]);
+  res.json({ success:true,order:mapOrder(result.rows[0],items.rows.map(x=>({title:x.title,sku:x.sku,unitPrice:Number(x.unit_price),quantity:x.quantity}))) });
+});
+
+p3Router.get('/api/admin/shop/customers', requireAdminKey, async (req,res) => {
+  if (!pool) return res.status(503).json({ success:false,message:'CRM database unavailable' });
+  const q = clean(req.query.q,120);
+  const limit = Math.min(100,Math.max(1,Number(req.query.limit)||50));
+  const result = await pool.query(
+    `SELECT c.*,COUNT(o.id)::int AS order_count,COALESCE(SUM(o.total_amount),0)::numeric AS lifetime_value
+     FROM shop_customers c LEFT JOIN shop_orders o ON o.customer_id=c.id
+     WHERE ($1='' OR c.full_name ILIKE '%'||$1||'%' OR c.phone ILIKE '%'||$1||'%' OR COALESCE(c.email,'') ILIKE '%'||$1||'%')
+     GROUP BY c.id ORDER BY c.last_order_at DESC NULLS LAST LIMIT $2`,[q,limit]
+  );
+  res.json({success:true,items:result.rows.map(x=>({...x,orderCount:Number(x.order_count),lifetimeValue:Number(x.lifetime_value)}))});
+});
+
+p3Router.get('/api/admin/shop/customers/:id', requireAdminKey, async (req,res) => {
+  if (!pool) return res.status(503).json({success:false,message:'CRM database unavailable'});
+  const customer = await pool.query('SELECT * FROM shop_customers WHERE id=$1',[req.params.id]);
+  if (!customer.rows[0]) return res.status(404).json({success:false,message:'Customer not found'});
+  const orders = await pool.query('SELECT * FROM shop_orders WHERE customer_id=$1 ORDER BY created_at DESC LIMIT 100',[req.params.id]);
+  const notes = await pool.query('SELECT * FROM shop_customer_notes WHERE customer_id=$1 ORDER BY created_at DESC',[req.params.id]);
+  res.json({success:true,customer:customer.rows[0],orders:orders.rows,notes:notes.rows});
+});
+
+p3Router.post('/api/admin/shop/customers/:id/notes', requireAdminKey, async (req,res) => {
+  if (!pool) return res.status(503).json({success:false,message:'CRM database unavailable'});
+  const body = clean(req.body?.body,3000);
+  if (!body) return res.status(400).json({success:false,message:'Note text is required'});
+  const note = {id:id('note'),customerId:req.params.id,body};
+  const result = await pool.query('INSERT INTO shop_customer_notes(id,customer_id,body,created_by) VALUES($1,$2,$3,$4) RETURNING *',[note.id,note.customerId,note.body,req.adminRole||'manager']);
+  res.status(201).json({success:true,note:result.rows[0]});
+});
+
+p3Router.post('/api/admin/shop/notifications/retry', requireAdminKey, async (_req,res) => {
+  if (!pool) return res.status(503).json({success:false,message:'Notification queue unavailable'});
+  const due = await pool.query("SELECT id FROM shop_notification_outbox WHERE status IN ('pending','failed') AND next_attempt_at<=now() ORDER BY created_at LIMIT 25");
+  const results = [];
+  for (const row of due.rows) results.push({id:row.id,sent:await deliverNotification(row.id)});
+  res.json({success:true,processed:results.length,results});
+});
