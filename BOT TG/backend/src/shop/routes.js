@@ -130,60 +130,66 @@ shopRouter.get('/api/shop/products/:slug', async (req, res) => {
   }
 });
 
-shopRouter.post('/api/shop/cart', (req, res) => {
+shopRouter.post('/api/shop/cart', async (req, res) => {
   const sessionId = String(req.body?.sessionId || '').trim() || `session_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-  const cart = shopStore.getOrCreateCart(sessionId);
-  return res.status(201).json({ success: true, cart, sessionId });
-});
-
-shopRouter.get('/api/shop/cart/:sessionId', (req, res) => {
-  const cart = shopStore.getOrCreateCart(req.params.sessionId);
-  if (!cart) {
-    return res.status(400).json(formatValidationError('Session ID is required')); 
+  try {
+    const cart = await shopDb.getOrCreateCart(sessionId) || shopStore.getOrCreateCart(sessionId);
+    return res.status(201).json({ success: true, cart, sessionId });
+  } catch (error) {
+    console.error('[shop.cart.create_error]', error);
+    return res.status(503).json({ success:false, message:'Cart storage unavailable' });
   }
-  return res.json({ cart });
 });
 
-shopRouter.post('/api/shop/cart/items', (req, res) => {
+shopRouter.get('/api/shop/cart/:sessionId', async (req, res) => {
+  try {
+    const cart = await shopDb.getOrCreateCart(req.params.sessionId) || shopStore.getOrCreateCart(req.params.sessionId);
+    if (!cart) return res.status(400).json(formatValidationError('Session ID is required'));
+    return res.json({ cart });
+  } catch (error) {
+    console.error('[shop.cart.get_error]', error);
+    return res.status(503).json({ success:false, message:'Cart storage unavailable' });
+  }
+});
+
+shopRouter.post('/api/shop/cart/items', async (req, res) => {
   const { sessionId, productId, quantity } = req.body || {};
-  if (!sessionId || !productId) {
-    return res.status(400).json(formatValidationError('sessionId and productId are required')); 
+  if (!sessionId || !productId) return res.status(400).json(formatValidationError('sessionId and productId are required'));
+  try {
+    await shopDb.getOrCreateCart(sessionId);
+    const cart = await shopDb.addCartItem(sessionId, productId, quantity || 1) || shopStore.addCartItem(sessionId, productId, quantity || 1);
+    if (!cart) return res.status(404).json(formatValidationError('Product not found or cart could not be created'));
+    return res.status(201).json({ success:true, cart });
+  } catch (error) {
+    console.error('[shop.cart.add_error]', error);
+    return res.status(503).json({ success:false, message:'Cart storage unavailable' });
   }
-
-  const cart = shopStore.addCartItem(sessionId, productId, quantity || 1);
-  if (!cart) {
-    return res.status(404).json(formatValidationError('Product not found or cart could not be created')); 
-  }
-
-  return res.status(201).json({ success: true, cart });
 });
 
-shopRouter.patch('/api/shop/cart/items/:id', (req, res) => {
+shopRouter.patch('/api/shop/cart/items/:id', async (req, res) => {
   const { sessionId, quantity } = req.body || {};
-  if (!sessionId || quantity == null) {
-    return res.status(400).json(formatValidationError('sessionId and quantity are required')); 
+  if (!sessionId || quantity == null) return res.status(400).json(formatValidationError('sessionId and quantity are required'));
+  try {
+    const cart = await shopDb.updateCartItem(sessionId, req.params.id, quantity) || shopStore.updateCartItem(sessionId, req.params.id, quantity);
+    if (!cart) return res.status(404).json(formatValidationError('Cart item not found or invalid quantity'));
+    return res.json({ success:true, cart });
+  } catch (error) {
+    console.error('[shop.cart.update_error]', error);
+    return res.status(503).json({ success:false, message:'Cart storage unavailable' });
   }
-
-  const cart = shopStore.updateCartItem(sessionId, req.params.id, quantity);
-  if (!cart) {
-    return res.status(404).json(formatValidationError('Cart item not found or invalid quantity')); 
-  }
-
-  return res.json({ success: true, cart });
 });
 
-shopRouter.delete('/api/shop/cart/items/:id', (req, res) => {
+shopRouter.delete('/api/shop/cart/items/:id', async (req, res) => {
   const sessionId = String(req.query.sessionId || req.body?.sessionId || '').trim();
-  if (!sessionId) {
-    return res.status(400).json(formatValidationError('sessionId is required')); 
+  if (!sessionId) return res.status(400).json(formatValidationError('sessionId is required'));
+  try {
+    const cart = await shopDb.removeCartItem(sessionId, req.params.id) || shopStore.removeCartItem(sessionId, req.params.id);
+    if (!cart) return res.status(404).json(formatValidationError('Cart item not found'));
+    return res.json({ success:true, cart });
+  } catch (error) {
+    console.error('[shop.cart.remove_error]', error);
+    return res.status(503).json({ success:false, message:'Cart storage unavailable' });
   }
-
-  const cart = shopStore.removeCartItem(sessionId, req.params.id);
-  if (!cart) {
-    return res.status(404).json(formatValidationError('Cart item not found')); 
-  }
-
-  return res.json({ success: true, cart });
 });
 
 shopRouter.post('/api/shop/orders', async (req, res) => {
@@ -232,6 +238,13 @@ shopRouter.post('/api/shop/orders', async (req, res) => {
     source: body.source || 'shop',
   });
 
+  try {
+    await shopDb.saveOrder(order);
+  } catch (error) {
+    console.error('[shop.order.persistence_error]', error);
+    return res.status(503).json({ success:false, message:'Order storage unavailable' });
+  }
+
   const leadPayload = {
     name: order.customerName,
     phone: order.phone,
@@ -272,6 +285,7 @@ shopRouter.post('/api/shop/orders', async (req, res) => {
   }
 
   if (body.sessionId) {
+    await shopDb.clearCart(body.sessionId);
     shopStore.clearCart(body.sessionId);
   }
 
@@ -301,6 +315,13 @@ shopRouter.post('/api/shop/selection-request', async (req, res) => {
     source: 'shop_selection',
   });
 
+  try {
+    await shopDb.saveSelectionRequest(selection);
+  } catch (error) {
+    console.error('[shop.selection.persistence_error]', error);
+    return res.status(503).json({ success:false, message:'Selection request storage unavailable' });
+  }
+
   const leadPayload = {
     name: selection.name,
     phone: selection.phone,
@@ -329,15 +350,18 @@ shopRouter.post('/api/shop/selection-request', async (req, res) => {
   return res.status(201).json({ success: true, selection, leadId: lead.id, telegram: telegramResult });
 });
 
-shopRouter.post('/api/shop/analytics', (req, res) => {
+shopRouter.post('/api/shop/analytics', async (req, res) => {
   const body = req.body || {};
-  if (!body.eventType) {
-    return res.status(400).json(formatValidationError('eventType is required')); 
+  if (!body.eventType) return res.status(400).json(formatValidationError('eventType is required'));
+  try {
+    const event = shopStore.logAnalyticsEvent(body);
+    await shopDb.saveAnalyticsEvent(event);
+    console.info('[shop.analytics]', event);
+    return res.status(201).json({ success:true, event });
+  } catch (error) {
+    console.error('[shop.analytics.persistence_error]', error);
+    return res.status(503).json({ success:false, message:'Analytics storage unavailable' });
   }
-
-  const event = shopStore.logAnalyticsEvent(body);
-  console.info('[shop.analytics]', event);
-  return res.status(201).json({ success: true, event });
 });
 
 shopRouter.get('/api/admin/shop/products', requireAdminKey, (_req, res) => {
