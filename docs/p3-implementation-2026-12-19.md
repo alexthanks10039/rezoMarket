@@ -148,3 +148,18 @@ A focused source audit found and fixed several gaps in the initial Telegram impl
 - Checkout quote now rejects mixed-currency carts rather than summing unlike currency values into a total labeled with the first line's currency.
 - Checkout quote now rejects non-finite or negative unit prices.
 - Changes are source-only on `qa/p2-p3-virtual-journey`. They have not been validated against a live Vendure channel/catalog; inventory tracking configuration and currency precision still require isolated integration tests.
+
+
+## Security hardening — customer cabinet token scope (2026-12-19)
+
+A source review identified an account-takeover/privacy risk: checkout grouped CRM profiles by normalized phone and issued a bearer token for the whole customer profile, although public checkout does not verify phone ownership. A person who knows another customer's phone number could otherwise obtain access to that customer's previous order history.
+
+Fix committed on the QA branch:
+- Checkout no longer accepts a caller-supplied customer bearer token. It always generates a fresh cryptographically random token.
+- Migration 009 adds `order_id` to `shop_customer_access_tokens`, linked to `shop_orders`.
+- A token is stored against the exact order created by that checkout.
+- `GET /api/shop/account/orders` now returns only the order bound to that token, not all orders grouped by phone.
+- Legacy tokens with no `order_id` are rejected by the account endpoint. Existing order tracking remains independently protected by the per-order tracking-token hash.
+- Full customer-wide order history must remain disabled until a phone/email OTP verification flow is implemented.
+
+Migration 009 is committed only; it has not been applied to any database. No Preview/Production changes or Telegram messages were made.
