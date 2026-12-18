@@ -1121,7 +1121,7 @@ const parseImportCsv = (source) => {
   }
   if (field.length || row.length) { row.push(field); if (row.some(value => String(value).trim())) rows.push(row); }
   if (rows.length < 2) return [];
-  const headers = rows.shift().map(value => value.trim());
+  const headers = rows.shift().map(value => value.replace(/^\uFEFF/, '').trim());
   return rows.map(values => Object.fromEntries(headers.map((header, index) => [header, values[index] ?? ''])));
 };
 
@@ -1203,8 +1203,10 @@ const loadImportHistory = async () => {
         if (status) status.textContent = error.message;
       }
     }));
+    return true;
   } catch (error) {
     target.textContent = error.message;
+    return false;
   }
 };
 
@@ -1259,8 +1261,8 @@ const renderAdminModal = () => {
   body.querySelector('[data-admin-connect]')?.addEventListener('click', async () => {
     sessionStorage.setItem('rezo_market_admin_key', keyInput.value.trim());
     try {
-      await loadImportHistory();
-      if (status) status.textContent = 'Доступ подтверждён.';
+      const connected = await loadImportHistory();
+      if (status) status.textContent = connected ? 'Доступ подтверждён.' : 'Ключ не принят. Проверьте значение ADMIN_KEY.';
     } catch (error) {
       if (status) status.textContent = error.message;
     }
