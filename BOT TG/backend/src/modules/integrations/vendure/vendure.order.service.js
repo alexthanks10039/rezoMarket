@@ -36,7 +36,7 @@ const normalizePhone = (value) => String(value || '').replace(/[^\d+]/g, '');
 
 const emailFromPhone = (phone) => {
   const normalized = normalizePhone(phone).replace(/[^\d]/g, '') || `${Date.now()}`;
-  return `client-${normalized}@mir-salnikov.local`;
+  return `client-${normalized}@rezo-market.local`;
 };
 
 const splitName = (value) => {
