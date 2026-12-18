@@ -31,9 +31,14 @@ jobs:
       - name: Install backend dependencies
         working-directory: BOT TG/backend
         run: npm ci
+      - name: Run backend unit tests
+        working-directory: BOT TG/backend
+        run: npm run test:unit
       - name: Check changed JavaScript modules
         run: |
           node --check "BOT TG/backend/src/p3.routes.js"
+          node --check "BOT TG/backend/src/modules/shared/admin-auth.js"
+          node --check "BOT TG/backend/test/unit/admin-auth.test.js"
           node --check "BOT TG/backend/src/telegram.service.js"
           node --check "BOT TG/backend/src/modules/integrations/vendure/vendure.import.service.js"
           node --check "BOT TG/backend/src/modules/integrations/vendure/vendure.order.service.js"
