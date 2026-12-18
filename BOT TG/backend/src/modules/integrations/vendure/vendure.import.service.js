@@ -505,6 +505,7 @@ export const importSeedCatalogToVendure = async () => {
     created: productResults.filter((item) => item.action === 'created').length,
     updated: productResults.filter((item) => item.action === 'updated').length,
     indexed: syncResult.indexed,
+    persisted: syncResult.persisted,
     commerceSettings,
   };
 
