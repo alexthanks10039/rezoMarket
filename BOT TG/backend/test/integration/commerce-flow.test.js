@@ -23,7 +23,7 @@ const assertSafeIntegrationTarget = () => {
 
 const request = async (path, requestOptions = {}) => {
   assertSafeIntegrationTarget();
-  const { timeoutMs = 30_000, ...options } = requestOptions;
+  const { timeoutMs = 30_000, allowError = false, ...options } = requestOptions;
   const response = await fetch(`${backendUrl}${path}`, {
     ...options,
     signal: options.signal || AbortSignal.timeout(timeoutMs),
@@ -35,7 +35,7 @@ const request = async (path, requestOptions = {}) => {
   });
   const text = await response.text();
   const body = text ? JSON.parse(text) : null;
-  assert.ok(response.ok, `${options.method || 'GET'} ${path} failed: ${response.status} ${text}`);
+  if (!allowError) assert.ok(response.ok, `${options.method || 'GET'} ${path} failed: ${response.status} ${text}`);
   return { response, body };
 };
 
@@ -186,13 +186,14 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
       body:JSON.stringify({phone:createdOrder.phone}),
     });
     assert.equal(requestOtp.response.status,202);
-    assert.match(requestOtp.body.debugCode,/^\\d{6}$/,'OTP is visible only in the isolated SMS dry-run');
+    assert.match(requestOtp.body.debugCode,/^\d{6}$/,'OTP is visible only in the isolated SMS dry-run');
 
     const wrong = await request('/api/shop/account/verify-otp', {
       method:'POST',
-      body:JSON.stringify({phone:createdOrder.phone,code:'000000'}),
+      body:JSON.stringify({phone:createdOrder.phone,code:requestOtp.body.debugCode === '000000' ? '000001' : '000000'}),
+      allowError:true,
     });
-    if (requestOtp.body.debugCode !== '000000') assert.equal(wrong.response.status,401);
+    assert.equal(wrong.response.status,401);
 
     const verified = await request('/api/shop/account/verify-otp', {
       method:'POST',
@@ -212,6 +213,7 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
     const replay = await request('/api/shop/account/verify-otp', {
       method:'POST',
       body:JSON.stringify({phone:createdOrder.phone,code:requestOtp.body.debugCode}),
+      allowError:true,
     });
     assert.equal(replay.response.status,401);
   });
