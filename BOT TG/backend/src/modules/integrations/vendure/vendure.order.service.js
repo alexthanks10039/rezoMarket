@@ -320,7 +320,7 @@ export const createVendureDraftOrderFromShopOrder = async (order) => {
       firstName: customerName.firstName,
       lastName: customerName.lastName,
       phoneNumber: normalizePhone(order.phone),
-      emailAddress: emailFromPhone(order.phone),
+      emailAddress: order.email || emailFromPhone(order.phone),
     },
   });
   if (customerData.setCustomerForDraftOrder?.errorCode) {
@@ -338,7 +338,7 @@ export const createVendureDraftOrderFromShopOrder = async (order) => {
     orderId: draftOrder.id,
     input: {
       fullName: order.customerName || 'Клиент',
-      streetLine1: order.deliveryMethod || 'Согласовать с менеджером',
+      streetLine1: order.address || (order.deliveryMethod === 'pickup' ? 'Самовывоз' : 'Согласовать с менеджером'),
       city: order.city || 'Алматы',
       countryCode: 'KZ',
       phoneNumber: normalizePhone(order.phone),
