@@ -1,3 +1,5 @@
+import { timingSafeEqual } from 'node:crypto';
+
 const secret = (value) => String(value || '').trim();
 
 const roleSecrets = () => [
@@ -6,7 +8,13 @@ const roleSecrets = () => [
   ['editor', process.env.ADMIN_EDITOR_KEY],
 ].filter(([, value]) => secret(value));
 
-const roleForKey = (key) => roleSecrets().find(([, value]) => secret(value) === secret(key))?.[0] || null;
+const constantTimeEquals = (left, right) => {
+  const a = Buffer.from(secret(left));
+  const b = Buffer.from(secret(right));
+  return a.length === b.length && timingSafeEqual(a, b);
+};
+
+const roleForKey = (key) => roleSecrets().find(([, value]) => constantTimeEquals(value, key))?.[0] || null;
 
 const isRead = (method) => String(method || 'GET').toUpperCase() === 'GET';
 const isMethod = (method, allowed) => allowed.includes(String(method || 'GET').toUpperCase());
