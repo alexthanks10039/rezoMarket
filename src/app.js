@@ -1303,6 +1303,139 @@ const loadImportHistory = async () => {
   }
 };
 
+
+const resetAdminProductForm = () => {
+  const form = document.querySelector('[data-admin-product-form]');
+  if (!form) return;
+  form.reset();
+  form.querySelector('[data-product-id]').value = '';
+  form.querySelector('[data-product-status]').value = 'draft';
+  form.querySelector('[data-product-active]').checked = true;
+};
+
+const renderAdminProductList = (items = []) => {
+  const target = document.querySelector('[data-admin-products-list]');
+  if (!target) return;
+  target.innerHTML = items.map(item => `
+    <div class="admin-history-item">
+      <span><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.sku || item.slug)} · ${escapeHtml(item.publicationStatus || 'published')}</small></span>
+      <button class="button button-secondary" type="button" data-product-edit="${escapeHtml(item.id)}">Изменить</button>
+    </div>
+  `).join('') || '<p>Товаров пока нет.</p>';
+  target.querySelectorAll('[data-product-edit]').forEach(button => button.addEventListener('click', () => {
+    const item = items.find(product => product.id === button.dataset.productEdit);
+    if (!item) return;
+    const form = document.querySelector('[data-admin-product-form]');
+    form.querySelector('[data-product-id]').value = item.id;
+    form.querySelector('[data-product-title]').value = item.title || '';
+    form.querySelector('[data-product-slug]').value = item.slug || '';
+    form.querySelector('[data-product-sku]').value = item.sku || '';
+    form.querySelector('[data-product-category]').value = item.categoryId || '';
+    form.querySelector('[data-product-brand]').value = item.brand || '';
+    form.querySelector('[data-product-type]').value = item.productType || '';
+    form.querySelector('[data-product-description]').value = item.description || '';
+    form.querySelector('[data-product-size]').value = item.size || '';
+    form.querySelector('[data-product-material]').value = item.material || '';
+    form.querySelector('[data-product-compatibility]').value = (item.compatibility || []).join(', ');
+    form.querySelector('[data-product-images]').value = (item.images || []).map(image => typeof image === 'string' ? image : image.url || '').filter(Boolean).join('\n');
+    form.querySelector('[data-product-status]').value = item.publicationStatus || 'published';
+    form.querySelector('[data-product-active]').checked = item.isActive !== false;
+    form.querySelector('[data-product-no-image]').checked = item.noImageApproved === true;
+    for (const channel of ['website','kaspi','halyk','forte']) {
+      const listing = (item.channelListings || []).find(value => value.channelId === channel) || {};
+      form.querySelector(`[data-channel-price="${channel}"]`).value = listing.price ?? '';
+      form.querySelector(`[data-channel-stock="${channel}"]`).value = listing.stockQty ?? '';
+      form.querySelector(`[data-channel-url="${channel}"]`).value = listing.externalUrl || '';
+      form.querySelector(`[data-channel-external="${channel}"]`).value = listing.externalProductId || '';
+    }
+    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
+};
+
+const loadAdminCatalog = async () => {
+  const [products, categories, history] = await Promise.all([
+    adminRequest('/api/admin/shop/products?limit=300'),
+    adminRequest('/api/admin/shop/categories'),
+    adminRequest('/api/admin/shop/history?limit=50'),
+  ]);
+  const categorySelect = document.querySelector('[data-product-category]');
+  const categoryList = document.querySelector('[data-admin-categories-list]');
+  if (categorySelect) categorySelect.innerHTML = (categories.items || []).map(item => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.title)}</option>`).join('');
+  renderAdminProductList(products.items || []);
+  if (categoryList) categoryList.innerHTML = (categories.items || []).map(item => `
+    <div class="admin-history-item"><span><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.slug)}</small></span><button class="button button-secondary" type="button" data-category-edit="${escapeHtml(item.id)}">Изменить</button></div>
+  `).join('') || '<p>Категорий пока нет.</p>';
+  categoryList?.querySelectorAll('[data-category-edit]').forEach(button => button.addEventListener('click', () => {
+    const item = (categories.items || []).find(value => value.id === button.dataset.categoryEdit);
+    if (!item) return;
+    const form = document.querySelector('[data-admin-category-form]');
+    form.querySelector('[data-category-id]').value = item.id;
+    form.querySelector('[data-category-title]').value = item.title || '';
+    form.querySelector('[data-category-slug]').value = item.slug || '';
+    form.querySelector('[data-category-description]').value = item.description || '';
+  }));
+  const historyTarget = document.querySelector('[data-admin-change-history]');
+  if (historyTarget) historyTarget.innerHTML = (history.items || []).map(item => `
+    <div class="admin-history-item"><span><strong>${escapeHtml(item.entity_type)} · ${escapeHtml(item.action)}</strong><small>${escapeHtml(item.entity_id)} · ${new Date(item.created_at).toLocaleString('ru-RU')}</small></span></div>
+  `).join('') || '<p>История пока пуста.</p>';
+};
+
+const bindAdminCms = () => {
+  const productForm = document.querySelector('[data-admin-product-form]');
+  productForm?.addEventListener('submit', async event => {
+    event.preventDefault();
+    const value = selector => productForm.querySelector(selector)?.value ?? '';
+    const channelListings = ['website','kaspi','halyk','forte'].map(channel => ({
+      channelId: channel,
+      price: value(`[data-channel-price="${channel}"]`),
+      stockQty: value(`[data-channel-stock="${channel}"]`),
+      externalUrl: value(`[data-channel-url="${channel}"]`),
+      externalProductId: value(`[data-channel-external="${channel}"]`),
+      currency: 'KZT',
+      syncStatus: 'draft',
+    }));
+    const payload = {
+      title:value('[data-product-title]').trim(), slug:value('[data-product-slug]').trim(), sku:value('[data-product-sku]').trim(),
+      categoryId:value('[data-product-category]'), brand:value('[data-product-brand]').trim(), productType:value('[data-product-type]').trim(),
+      description:value('[data-product-description]').trim(), size:value('[data-product-size]').trim(), material:value('[data-product-material]').trim(),
+      compatibility:value('[data-product-compatibility]').split(',').map(item=>item.trim()).filter(Boolean),
+      images:value('[data-product-images]').split('\n').map(item=>item.trim()).filter(Boolean).map(url=>({url})),
+      publicationStatus:value('[data-product-status]'), isActive:productForm.querySelector('[data-product-active]').checked,
+      noImageApproved:productForm.querySelector('[data-product-no-image]').checked, channelListings,
+    };
+    if (payload.images.some(image => !/^https:\/\//i.test(image.url))) {
+      document.querySelector('[data-admin-status]').textContent = 'Изображения должны быть указаны по HTTPS.';
+      return;
+    }
+    try {
+      const id = value('[data-product-id]');
+      await adminRequest(id ? `/api/admin/shop/products/${encodeURIComponent(id)}` : '/api/admin/shop/products', {
+        method:id ? 'PATCH' : 'POST', body:JSON.stringify(payload),
+      });
+      resetAdminProductForm();
+      await loadAdminCatalog();
+      document.querySelector('[data-admin-status]').textContent = 'Карточка товара сохранена.';
+    } catch (error) { document.querySelector('[data-admin-status]').textContent = error.message; }
+  });
+  document.querySelector('[data-product-reset]')?.addEventListener('click', resetAdminProductForm);
+  const categoryForm = document.querySelector('[data-admin-category-form]');
+  categoryForm?.addEventListener('submit', async event => {
+    event.preventDefault();
+    const value = selector => categoryForm.querySelector(selector)?.value.trim() || '';
+    const id = value('[data-category-id]');
+    const payload = { title:value('[data-category-title]'), slug:value('[data-category-slug]'), description:value('[data-category-description]'), isActive:true };
+    try {
+      await adminRequest(id ? `/api/admin/shop/categories/${encodeURIComponent(id)}` : '/api/admin/shop/categories', {
+        method:id ? 'PATCH' : 'POST', body:JSON.stringify(payload),
+      });
+      categoryForm.reset(); categoryForm.querySelector('[data-category-id]').value = '';
+      await loadAdminCatalog();
+      document.querySelector('[data-admin-status]').textContent = 'Категория сохранена.';
+    } catch (error) { document.querySelector('[data-admin-status]').textContent = error.message; }
+  });
+  document.querySelector('[data-category-reset]')?.addEventListener('click', () => categoryForm.reset());
+};
+
 const renderAdminModal = () => {
   const body = document.querySelector('[data-admin-modal-body]');
   if (!body) return;
@@ -1340,6 +1473,57 @@ const renderAdminModal = () => {
         <h3>История импорта</h3>
         <div data-import-history>Подключите ключ администратора, чтобы загрузить историю.</div>
       </div>
+      <div class="admin-card admin-cms-card">
+        <h3>Управление каталогом</h3>
+        <p>Создание и редактирование карточек, статусы публикации и предложения по каналам продаж. Изображения добавляются по HTTPS-ссылкам.</p>
+        <form data-admin-product-form class="admin-cms-form">
+          <input type="hidden" data-product-id />
+          <div class="admin-inline">
+            <label>Название<input required data-product-title /></label>
+            <label>Slug<input required data-product-slug /></label>
+            <label>Артикул / SKU<input data-product-sku /></label>
+          </div>
+          <div class="admin-inline">
+            <label>Категория<select data-product-category></select></label>
+            <label>Бренд<input data-product-brand /></label>
+            <label>Тип товара<input data-product-type /></label>
+          </div>
+          <label>Описание<textarea rows="3" data-product-description></textarea></label>
+          <div class="admin-inline">
+            <label>Размер<input data-product-size /></label>
+            <label>Материал<input data-product-material /></label>
+            <label>Совместимость<input data-product-compatibility placeholder="Через запятую" /></label>
+          </div>
+          <label>Изображения (HTTPS URL, по одному на строку)<textarea rows="3" data-product-images></textarea></label>
+          <div class="admin-inline">
+            <label>Публикация<select data-product-status><option value="draft">Черновик</option><option value="published">Опубликован</option></select></label>
+            <label class="admin-check"><input type="checkbox" data-product-active checked /> Активен</label>
+            <label class="admin-check"><input type="checkbox" data-product-no-image /> Разрешить без фото</label>
+          </div>
+          <h4>Цены, остатки и ссылки по каналам</h4>
+          <div class="admin-channel-grid">
+            <fieldset data-channel="website"><legend>Сайт</legend><label>Цена, ₸<input type="number" min="0" step="1" data-channel-price="website" /></label><label>Остаток<input type="number" min="0" step="1" data-channel-stock="website" /></label><label>Ссылка на товар<input type="url" data-channel-url="website" placeholder="https://" /></label><label>Внешний ID<input data-channel-external="website" /></label></fieldset><fieldset data-channel="kaspi"><legend>Kaspi</legend><label>Цена, ₸<input type="number" min="0" step="1" data-channel-price="kaspi" /></label><label>Остаток<input type="number" min="0" step="1" data-channel-stock="kaspi" /></label><label>Ссылка на товар<input type="url" data-channel-url="kaspi" placeholder="https://" /></label><label>Внешний ID<input data-channel-external="kaspi" /></label></fieldset><fieldset data-channel="halyk"><legend>Halyk Market</legend><label>Цена, ₸<input type="number" min="0" step="1" data-channel-price="halyk" /></label><label>Остаток<input type="number" min="0" step="1" data-channel-stock="halyk" /></label><label>Ссылка на товар<input type="url" data-channel-url="halyk" placeholder="https://" /></label><label>Внешний ID<input data-channel-external="halyk" /></label></fieldset><fieldset data-channel="forte"><legend>ForteMarket</legend><label>Цена, ₸<input type="number" min="0" step="1" data-channel-price="forte" /></label><label>Остаток<input type="number" min="0" step="1" data-channel-stock="forte" /></label><label>Ссылка на товар<input type="url" data-channel-url="forte" placeholder="https://" /></label><label>Внешний ID<input data-channel-external="forte" /></label></fieldset>
+          </div>
+          <div class="admin-actions"><button class="button button-primary" type="submit">Сохранить товар</button><button class="button button-secondary" type="button" data-product-reset>Новый товар</button></div>
+        </form>
+        <div data-admin-products-list>Подключите ключ администратора.</div>
+      </div>
+      <div class="admin-card">
+        <h3>Категории</h3>
+        <form data-admin-category-form class="admin-inline">
+          <input type="hidden" data-category-id />
+          <label>Название<input required data-category-title /></label>
+          <label>Slug<input required data-category-slug /></label>
+          <label>Описание<input data-category-description /></label>
+          <button class="button button-secondary" type="submit">Сохранить категорию</button>
+          <button class="button button-ghost" type="button" data-category-reset>Новая</button>
+        </form>
+        <div data-admin-categories-list></div>
+      </div>
+      <div class="admin-card">
+        <h3>История изменений</h3>
+        <div data-admin-change-history>Подключите ключ администратора.</div>
+      </div>
       <div class="admin-card">
         <h3>Состояние каталога</h3>
         <p>Загруженные категории: <strong>${state.categories.length}</strong>.</p>
@@ -1355,7 +1539,9 @@ const renderAdminModal = () => {
     sessionStorage.setItem('rezo_market_admin_key', keyInput.value.trim());
     try {
       const connected = await loadImportHistory();
-      if (status) status.textContent = connected ? 'Доступ подтверждён.' : 'Ключ не принят. Проверьте значение ADMIN_KEY.';
+      await loadAdminCatalog();
+      bindAdminCms();
+      if (status) status.textContent = connected ? 'Доступ подтверждён. CMS подключена.' : 'Ключ не принят. Проверьте значение ADMIN_KEY.';
     } catch (error) {
       if (status) status.textContent = error.message;
     }
