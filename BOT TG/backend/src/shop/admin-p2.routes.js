@@ -31,8 +31,8 @@ adminP2Router.post('/api/admin/shop/media', async (req, res) => {
     return res.status(400).json({success:false,message:'Поддерживаются JPEG, PNG, WebP и GIF'});
   }
   const data=Buffer.from(encoded,'base64');
-  if (!data.length || data.length>4*1024*1024 || !imageSignatures[mime](data)) {
-    return res.status(400).json({success:false,message:'Файл повреждён или превышает лимит 4 МБ'});
+  if (!data.length || data.length>3*1024*1024 || !imageSignatures[mime](data)) {
+    return res.status(400).json({success:false,message:'Файл повреждён или превышает лимит 3 МБ'});
   }
   try {
     const id=randomUUID();
