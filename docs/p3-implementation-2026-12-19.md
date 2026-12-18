@@ -155,10 +155,10 @@ A focused source audit found and fixed several gaps in the initial Telegram impl
 A source review identified an account-takeover/privacy risk: checkout grouped CRM profiles by normalized phone and issued a bearer token for the whole customer profile, although public checkout does not verify phone ownership. A person who knows another customer's phone number could otherwise obtain access to that customer's previous order history.
 
 Fix committed on the QA branch:
-- Checkout no longer accepts a caller-supplied customer bearer token. It always generates a fresh cryptographically random token.
+- Checkout accepts the storefront-generated random per-checkout secret (or generates one server-side if absent) so an idempotent retry can recover access to the same order. The secret is hashed in storage.
 - Migration 009 adds `order_id` to `shop_customer_access_tokens`, linked to `shop_orders`.
-- A token is stored against the exact order created by that checkout.
-- `GET /api/shop/account/orders` now returns only the order bound to that token, not all orders grouped by phone.
+- A token is stored against the exact order created by that checkout; it cannot be reused for another order because token hashes are unique.
+- `GET /api/shop/account/orders` now returns only the order bound to that token, not all orders grouped by phone. This preserves retry recovery while preventing access to other orders grouped by an unverified phone number.
 - Legacy tokens with no `order_id` are rejected by the account endpoint. Existing order tracking remains independently protected by the per-order tracking-token hash.
 - Full customer-wide order history must remain disabled until a phone/email OTP verification flow is implemented.
 
