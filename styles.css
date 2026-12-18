@@ -2359,3 +2359,23 @@ body{
   .category-page .catalog-pagination{flex-wrap:wrap}
   .legal-page .legal-content article{padding:18px}
 }
+
+
+/* P2 admin CMS */
+.admin-cms-form{display:grid;gap:14px}
+.admin-cms-form label,.admin-category-form label{display:grid;gap:6px;min-width:0;color:var(--muted,#929bad);font-size:13px}
+.admin-cms-form input,.admin-cms-form select,.admin-cms-form textarea,.admin-card [data-admin-category-form] input{width:100%;min-width:0;padding:11px 12px;border:1px solid var(--line,rgba(255,255,255,.14));border-radius:10px;background:var(--surface,rgba(255,255,255,.05));color:inherit;font:inherit}
+.admin-cms-form .admin-inline{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.admin-cms-form .admin-check{display:flex;align-items:center;gap:8px}
+.admin-cms-form .admin-check input{width:auto}
+.admin-channel-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.admin-channel-grid fieldset{display:grid;gap:9px;min-width:0;padding:12px;border:1px solid var(--line,rgba(255,255,255,.14));border-radius:12px}
+.admin-channel-grid legend{padding:0 6px;font-weight:700}
+.admin-channel-grid label{font-size:12px}
+.admin-channel-grid input{padding:8px;font-size:13px}
+.admin-cms-card h4{margin:6px 0}
+.admin-history-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line,rgba(255,255,255,.1))}
+.admin-history-item span{display:grid;gap:4px;min-width:0}
+.admin-history-item small{color:var(--muted,#929bad);overflow-wrap:anywhere}
+@media(max-width:760px){.admin-cms-form .admin-inline{grid-template-columns:1fr 1fr}.admin-channel-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:480px){.admin-cms-form .admin-inline,.admin-channel-grid{grid-template-columns:1fr}.admin-history-item{align-items:flex-start;flex-direction:column}}
