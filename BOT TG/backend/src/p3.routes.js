@@ -3,6 +3,7 @@ import { randomBytes, createHash } from 'node:crypto';
 import { pool, quoteCheckout } from './shop/db.js';
 import { requireAdminKey } from './modules/shared/admin-auth.js';
 import { sendMessage } from './telegram.service.js';
+import { quoteVendureCheckout, createVendureDraftOrderFromShopOrder } from './modules/integrations/vendure/vendure.order.service.js';
 
 export const p3Router = Router();
 const id = (prefix) => `${prefix}_${Date.now()}_${randomBytes(5).toString('hex')}`;
@@ -74,7 +75,8 @@ p3Router.post('/api/shop/orders', async (req, res) => {
     return res.status(400).json({ success:false, message:'Укажите имя, корректный телефон и товары в корзине' });
   }
   const idempotencyKey = clean(req.headers['idempotency-key'] || body.idempotencyKey, 128) || id('checkout');
-  const quote = await quoteCheckout(items);
+  const vendureQuote = await quoteVendureCheckout({ items });
+  const quote = vendureQuote?.source === 'vendure' ? vendureQuote : await quoteCheckout(items);
   if (!quote?.ok) return res.status(409).json({ success:false, message:'Состав, цена или наличие товаров изменились. Обновите корзину.', quote });
 
   const customerId = id('customer');
@@ -151,6 +153,28 @@ p3Router.post('/api/shop/orders', async (req, res) => {
     return res.status(503).json({ success:false, message:'Не удалось сохранить заказ. Корзина не очищена.' });
   } finally { client.release(); }
 
+  let vendure = { ok:false, skipped:true, reason:'Vendure quote unavailable' };
+  if (quote.source === 'vendure') {
+    try {
+      vendure = await createVendureDraftOrderFromShopOrder({
+        ...order,
+        items: quotedItems.map(item => ({ ...item, price:item.price, productId:item.productId })),
+      });
+      if (vendure.ok && vendure.order) {
+        await pool.query(
+          "UPDATE shop_orders SET metadata=metadata || $2::jsonb,updated_at=now() WHERE id=$1",
+          [orderId, JSON.stringify({ vendureOrderId:vendure.order.id, vendureOrderCode:vendure.order.code, vendureOrderState:vendure.order.state })]
+        );
+        order.vendureOrderId = vendure.order.id;
+        order.vendureOrderCode = vendure.order.code;
+        order.vendureOrderState = vendure.order.state;
+      }
+    } catch (error) {
+      console.error('[p3.checkout.vendure_sync]', error);
+      vendure = { ok:false, error:clean(error.message,1000) };
+    }
+  }
+
   const outbox = await pool.query("SELECT id FROM shop_notification_outbox WHERE aggregate_id=$1 AND event_type='order.created' AND channel='telegram' LIMIT 1", [orderId]);
   const telegramSent = outbox.rows[0] ? await deliverNotification(outbox.rows[0].id) : false;
   if (body.sessionId) {
@@ -161,6 +185,7 @@ p3Router.post('/api/shop/orders', async (req, res) => {
     customerAccessToken:accessToken,
     account:{ accessToken, expiresInDays:180 },
     notifications:{ telegram:telegramSent?'sent':'queued' },
+    vendure,
   });
 });
 
