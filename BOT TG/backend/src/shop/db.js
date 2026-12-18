@@ -78,3 +78,71 @@ export const getProductBySlug = async (slug) => {
   const r = await pool.query(selectProducts + ' AND p.slug=$1 LIMIT 1', [slug]);
   return r.rows[0] ? mapProduct(r.rows[0]) : null;
 };
+
+const loadCart = async (sessionId) => {
+  const cartResult = await pool.query('SELECT * FROM shop_carts WHERE session_id=$1', [sessionId]);
+  if (!cartResult.rows[0]) return null;
+  const itemsResult = await pool.query("SELECT ci.id,ci.product_id,ci.quantity,p.title,p.slug,p.sku,l.price,l.currency FROM shop_cart_items ci JOIN shop_products p ON p.id=ci.product_id LEFT JOIN product_channel_listings l ON l.product_id=p.id AND l.channel_id='website' WHERE ci.session_id=$1 ORDER BY ci.created_at", [sessionId]);
+  const items = itemsResult.rows.map(x => ({ id:x.id, productId:x.product_id, title:x.title, slug:x.slug, sku:x.sku, price:Number(x.price||0), quantity:Number(x.quantity), currency:x.currency||'KZT' }));
+  return { id:cartResult.rows[0].id, sessionId, items, itemCount:items.reduce((s,x)=>s+x.quantity,0), totalAmount:items.reduce((s,x)=>s+x.price*x.quantity,0) };
+};
+
+export const getOrCreateCart = async (sessionId) => {
+  if (!pool) return null;
+  const id = 'cart_' + Date.now() + '_' + Math.random().toString(36).slice(2,8);
+  await pool.query('INSERT INTO shop_carts(session_id,id) VALUES($1,$2) ON CONFLICT(session_id) DO NOTHING', [sessionId,id]);
+  return loadCart(sessionId);
+};
+
+export const addCartItem = async (sessionId, productId, quantity=1) => {
+  if (!pool) return null;
+  const found = await pool.query('SELECT id FROM shop_products WHERE (id=$1 OR slug=$1 OR sku=$1) AND is_active=true LIMIT 1', [productId]);
+  if (!found.rows[0]) return null;
+  const id = 'ci_' + Date.now() + '_' + Math.random().toString(36).slice(2,8);
+  await pool.query('INSERT INTO shop_cart_items(id,session_id,product_id,quantity) VALUES($1,$2,$3,$4) ON CONFLICT(session_id,product_id) DO UPDATE SET quantity=shop_cart_items.quantity+EXCLUDED.quantity,updated_at=now()', [id,sessionId,found.rows[0].id,Math.max(1,Math.floor(Number(quantity)||1))]);
+  return getOrCreateCart(sessionId);
+};
+
+export const updateCartItem = async (sessionId,itemId,quantity) => {
+  if (!pool) return null;
+  if (Number(quantity)<=0) await pool.query('DELETE FROM shop_cart_items WHERE session_id=$1 AND id=$2',[sessionId,itemId]);
+  else await pool.query('UPDATE shop_cart_items SET quantity=$3,updated_at=now() WHERE session_id=$1 AND id=$2',[sessionId,itemId,Math.floor(Number(quantity))]);
+  return loadCart(sessionId);
+};
+
+export const removeCartItem = async (sessionId,itemId) => {
+  if (!pool) return null;
+  await pool.query('DELETE FROM shop_cart_items WHERE session_id=$1 AND id=$2',[sessionId,itemId]);
+  return loadCart(sessionId);
+};
+
+export const clearCart = async (sessionId) => {
+  if (!pool) return null;
+  await pool.query('DELETE FROM shop_cart_items WHERE session_id=$1',[sessionId]);
+  return loadCart(sessionId);
+};
+
+export const saveOrder = async (order) => {
+  if (!pool) return null;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query("INSERT INTO shop_orders(id,customer_name,phone,email,city,address,contact_method,delivery_method,delivery,comment,status,currency,total_amount,source,metadata) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$8,$9,'new','KZT',$10,$11,$12::jsonb) ON CONFLICT(id) DO NOTHING", [order.id,order.customerName,order.phone,order.email||null,order.city||null,order.address||null,order.contactMethod||null,order.deliveryMethod||null,order.comment||null,Number(order.totalAmount||0),order.source||'website',JSON.stringify({sessionId:order.sessionId||null})]);
+    for (const item of order.items||[]) await client.query('INSERT INTO shop_order_items(order_id,product_id,title,sku,unit_price,quantity,metadata) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)', [order.id,item.productId||null,item.title,item.sku||null,Number(item.price||0),Number(item.quantity||1),JSON.stringify({slug:item.slug||null})]);
+    await client.query('COMMIT');
+    return order;
+  } catch(error) { await client.query('ROLLBACK'); throw error; }
+  finally { client.release(); }
+};
+
+export const saveSelectionRequest = async (item) => {
+  if (!pool) return null;
+  await pool.query("INSERT INTO product_selection_requests(id,name,phone,message,appliance_model,part_size,status,source,metadata) VALUES($1,$2,$3,$4,$5,$6,'new',$7,$8::jsonb)", [item.id,item.name,item.phone,item.message||item.comment||null,item.applianceModel||null,item.partSize||null,item.source||'website',JSON.stringify({comment:item.comment||null})]);
+  return item;
+};
+
+export const saveAnalyticsEvent = async (event) => {
+  if (!pool) return null;
+  await pool.query('INSERT INTO shop_analytics_events(event_type,session_id,product_id,search_query,source,value,metadata) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)', [event.eventType,event.sessionId||null,event.productId||null,event.searchQuery||null,event.source||'website',event.value==null?null:Number(event.value),JSON.stringify(event)]);
+  return event;
+};
