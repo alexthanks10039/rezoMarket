@@ -13,6 +13,7 @@ const canAccess = (role, method, path) => {
   const route = String(path || '');
   const verb = String(method || 'GET').toUpperCase();
   if (role === 'manager') {
+    if (verb === 'DELETE') return false;
     if (/\/settings(?:\/|$)/.test(route) && verb !== 'GET') return false;
     if (/\/history(?:\/|$)/.test(route) && verb !== 'GET') return false;
     return true;
