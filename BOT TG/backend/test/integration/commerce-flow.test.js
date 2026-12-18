@@ -186,6 +186,14 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
   });
 
   await t.test('phone OTP grants verified customer-wide order history once', async () => {
+    const unknownPhone = await request('/api/shop/account/request-otp', {
+      method:'POST',
+      body:JSON.stringify({phone:'79990000000'}),
+    });
+    assert.equal(unknown.response.status,202);
+    assert.equal(unknown.body.message,'Если номер связан с заказами, код будет отправлен.');
+    assert.equal(unknown.body.debugCode,undefined);
+
     const requestOtp = await request('/api/shop/account/request-otp', {
       method:'POST',
       body:JSON.stringify({phone:createdOrder.phone}),
