@@ -365,55 +365,108 @@ shopRouter.post('/api/shop/analytics', async (req, res) => {
   }
 });
 
-shopRouter.get('/api/admin/shop/products', requireAdminKey, (_req, res) => {
-  const items = shopStore.listProducts({ page: 1, limit: 200 }).items;
-  res.json({ success: true, items });
-});
-
-shopRouter.post('/api/admin/shop/products', requireAdminKey, (req, res) => {
-  const product = shopStore.createProduct(req.body || {});
-  res.status(201).json({ success: true, product });
-});
-
-shopRouter.patch('/api/admin/shop/products/:id', requireAdminKey, (req, res) => {
-  const product = shopStore.updateProduct(req.params.id, req.body || {});
-  if (!product) {
-    return res.status(404).json({ success: false, message: 'Product not found' });
+shopRouter.get('/api/admin/shop/products', requireAdminKey, async (req, res) => {
+  try {
+    const items = await shopDb.listAdminProducts({ limit: req.query.limit, includeDrafts: req.query.includeDrafts !== 'false' });
+    return res.json({ success: true, items: items || shopStore.listProducts({ page: 1, limit: 200 }).items, provider: items ? 'neon' : 'memory' });
+  } catch (error) {
+    console.error('[shop.admin.products_error]', error);
+    return res.status(503).json({ success: false, message: error.message || 'Products unavailable' });
   }
-  res.json({ success: true, product });
 });
 
-shopRouter.delete('/api/admin/shop/products/:id', requireAdminKey, (req, res) => {
-  const removed = shopStore.deleteProduct(req.params.id);
-  if (!removed) {
-    return res.status(404).json({ success: false, message: 'Product not found' });
+shopRouter.post('/api/admin/shop/products', requireAdminKey, async (req, res) => {
+  try {
+    const product = await shopDb.saveAdminProduct(req.body || {}) || shopStore.createProduct(req.body || {});
+    return res.status(201).json({ success: true, product });
+  } catch (error) {
+    return res.status(400).json({ success: false, message: error.message || 'Product creation failed' });
   }
-  res.json({ success: true });
 });
 
-shopRouter.get('/api/admin/shop/categories', requireAdminKey, (_req, res) => {
-  res.json({ success: true, items: shopStore.listCategories() });
-});
-
-shopRouter.post('/api/admin/shop/categories', requireAdminKey, (req, res) => {
-  const category = shopStore.createCategory(req.body || {});
-  res.status(201).json({ success: true, category });
-});
-
-shopRouter.patch('/api/admin/shop/categories/:id', requireAdminKey, (req, res) => {
-  const category = shopStore.updateCategory(req.params.id, req.body || {});
-  if (!category) {
-    return res.status(404).json({ success: false, message: 'Category not found' });
+shopRouter.patch('/api/admin/shop/products/:id', requireAdminKey, async (req, res) => {
+  try {
+    const product = await shopDb.saveAdminProduct(req.body || {}, req.params.id) || shopStore.updateProduct(req.params.id, req.body || {});
+    if (!product) return res.status(404).json({ success: false, message: 'Product not found' });
+    return res.json({ success: true, product });
+  } catch (error) {
+    return res.status(400).json({ success: false, message: error.message || 'Product update failed' });
   }
-  res.json({ success: true, category });
 });
 
-shopRouter.delete('/api/admin/shop/categories/:id', requireAdminKey, (req, res) => {
-  const removed = shopStore.deleteCategory(req.params.id);
-  if (!removed) {
-    return res.status(404).json({ success: false, message: 'Category not found' });
+shopRouter.delete('/api/admin/shop/products/:id', requireAdminKey, async (req, res) => {
+  try {
+    const removed = await shopDb.removeAdminProduct(req.params.id) || shopStore.deleteProduct(req.params.id);
+    if (!removed) return res.status(404).json({ success: false, message: 'Product not found' });
+    return res.json({ success: true, archived: Boolean(removed.id) });
+  } catch (error) {
+    return res.status(503).json({ success: false, message: error.message || 'Product archive failed' });
   }
-  res.json({ success: true });
+});
+
+shopRouter.get('/api/admin/shop/categories', requireAdminKey, async (_req, res) => {
+  try {
+    const items = await shopDb.listAdminCategories();
+    return res.json({ success: true, items: items || shopStore.listCategories(), provider: items ? 'neon' : 'memory' });
+  } catch (error) {
+    return res.status(503).json({ success: false, message: error.message || 'Categories unavailable' });
+  }
+});
+
+shopRouter.post('/api/admin/shop/categories', requireAdminKey, async (req, res) => {
+  try {
+    const category = await shopDb.saveAdminCategory(req.body || {}) || shopStore.createCategory(req.body || {});
+    return res.status(201).json({ success: true, category });
+  } catch (error) {
+    return res.status(400).json({ success: false, message: error.message || 'Category creation failed' });
+  }
+});
+
+shopRouter.patch('/api/admin/shop/categories/:id', requireAdminKey, async (req, res) => {
+  try {
+    const category = await shopDb.saveAdminCategory(req.body || {}, req.params.id) || shopStore.updateCategory(req.params.id, req.body || {});
+    if (!category) return res.status(404).json({ success: false, message: 'Category not found' });
+    return res.json({ success: true, category });
+  } catch (error) {
+    return res.status(400).json({ success: false, message: error.message || 'Category update failed' });
+  }
+});
+
+shopRouter.delete('/api/admin/shop/categories/:id', requireAdminKey, async (req, res) => {
+  try {
+    const removed = await shopDb.removeAdminCategory(req.params.id) || shopStore.deleteCategory(req.params.id);
+    if (!removed) return res.status(404).json({ success: false, message: 'Category not found' });
+    return res.json({ success: true, archived: Boolean(removed.id) });
+  } catch (error) {
+    return res.status(503).json({ success: false, message: error.message || 'Category archive failed' });
+  }
+});
+
+shopRouter.get('/api/admin/shop/channels', requireAdminKey, async (_req, res) => {
+  try {
+    const result = await shopDb.pool?.query('SELECT code,title,is_active,settings FROM sales_channels ORDER BY title');
+    return res.json({ success: true, items: result?.rows || [
+      { code: 'website', title: 'Сайт', is_active: true },
+      { code: 'kaspi', title: 'Kaspi', is_active: true },
+      { code: 'halyk', title: 'Halyk Market', is_active: true },
+      { code: 'forte', title: 'ForteMarket', is_active: true },
+    ] });
+  } catch (error) {
+    return res.status(503).json({ success: false, message: error.message || 'Channels unavailable' });
+  }
+});
+
+shopRouter.get('/api/admin/shop/history', requireAdminKey, async (req, res) => {
+  try {
+    const items = await shopDb.listAdminChangeHistory({
+      entityType: req.query.entityType || null,
+      entityId: req.query.entityId || null,
+      limit: req.query.limit,
+    });
+    return res.json({ success: true, items: items || [] });
+  } catch (error) {
+    return res.status(503).json({ success: false, message: error.message || 'Change history unavailable' });
+  }
 });
 
 shopRouter.get('/api/admin/shop/orders', requireAdminKey, (_req, res) => {
