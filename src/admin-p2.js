@@ -74,12 +74,18 @@ export const mountAdminP2 = async (body, adminRequest) => {
     target.innerHTML=`
       <section class="admin-card"><h3>${escapeHtml(customer.full_name)}</h3>
         <p>${escapeHtml(customer.phone)} · ${escapeHtml(customer.email||'Email не указан')} · ${escapeHtml(customer.city||'Город не указан')}</p>
+        <form class="admin-inline" data-customer-manager><input name="managerId" placeholder="Ответственный менеджер" value="${escapeHtml(customer.manager_id||'')}"><button class="button button-secondary" type="submit">Назначить</button></form>
         <h4>История заказов</h4>
         ${(result.orders||[]).map(order=>`<div class="admin-history-item"><span><strong>${escapeHtml(order.id)}</strong><small>${escapeHtml(order.status)} · ${Number(order.total_amount||0).toLocaleString('ru-RU')} ₸ · ${new Date(order.created_at).toLocaleDateString('ru-RU')}</small></span></div>`).join('')||'<p>Заказов нет.</p>'}
         <h4>Заметки менеджера</h4>
         ${(result.notes||[]).map(note=>`<div class="admin-history-item"><span>${escapeHtml(note.body)}<small>${escapeHtml(note.created_by)} · ${new Date(note.created_at).toLocaleString('ru-RU')}</small></span></div>`).join('')||'<p>Заметок пока нет.</p>'}
         <form class="admin-inline" data-customer-note><input name="body" placeholder="Добавить заметку" required maxlength="3000"><button class="button button-primary" type="submit">Сохранить</button></form>
       </section>`;
+    target.querySelector('[data-customer-manager]').addEventListener('submit',async event=>{
+      event.preventDefault();
+      try{await adminRequest('/api/admin/shop/customers/'+encodeURIComponent(customerId)+'/manager',{method:'PATCH',body:JSON.stringify({managerId:event.currentTarget.elements.managerId.value})});report('Ответственный менеджер сохранён.');}
+      catch(error){report(error.message);}
+    });
     target.querySelector('[data-customer-note]').addEventListener('submit',async event=>{
       event.preventDefault();
       try{await adminRequest('/api/admin/shop/customers/'+encodeURIComponent(customerId)+'/notes',{method:'POST',body:JSON.stringify({body:event.currentTarget.elements.body.value})});await loadCustomerDetail(customerId);report('Заметка сохранена.');}
