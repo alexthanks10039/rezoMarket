@@ -18,6 +18,10 @@
     {
       "path": "/api/internal/cron/shop-notifications",
       "schedule": "0 9 * * *"
+    },
+    {
+      "path": "/api/internal/cron/shop-automation",
+      "schedule": "0 10 * * *"
     }
   ]
 }
