@@ -1,7 +1,7 @@
 import pg from 'pg';
 
 const { Pool } = pg;
-const pool = process.env.DATABASE_URL ? new Pool({
+export const pool = process.env.DATABASE_URL ? new Pool({
   connectionString: process.env.DATABASE_URL,
   max: 1,
   idleTimeoutMillis: 10000,
@@ -19,6 +19,10 @@ const mapProduct = (r) => ({
   applianceType: r.appliance_type, specs: r.specs || {}, compatibility: r.compatibility || [],
   analogs: r.analogs || [], tags: r.tags || [], images: r.images || [],
   isActive: r.is_active, isDemo: r.is_demo === true, productType: r.product_type,
+  purchaseChannel: r.purchase_channel || null, purchaseUrl: r.external_url || null,
+  marketplaces: r.external_url ? [{ name: r.purchase_channel === 'kaspi' ? 'Kaspi' : 'Магазин', url: r.external_url }] : [],
+  priceObservedAt: r.price_observed_at || null, availabilityObservedAt: r.availability_observed_at || null,
+  publicationStatus: r.publication_status || 'published', noImageApproved: r.no_image_approved === true,
   innerD: r.inner_d == null ? null : Number(r.inner_d),
   outerD: r.outer_d == null ? null : Number(r.outer_d),
   height: r.height == null ? null : Number(r.height), unit: r.unit || 'шт',
@@ -26,7 +30,7 @@ const mapProduct = (r) => ({
   createdAt: r.created_at, updatedAt: r.updated_at,
 });
 
-const selectProducts = "SELECT p.*, c.title AS category_title, c.slug AS category_slug, l.price, l.currency, l.stock_quantity FROM shop_products p LEFT JOIN shop_categories c ON c.id=p.category_id LEFT JOIN product_channel_listings l ON l.product_id=p.id AND l.channel_id='website' WHERE p.is_active=true";
+const selectProducts = `SELECT p.*, c.title AS category_title, c.slug AS category_slug, l.price, l.currency, l.stock_quantity, l.external_url, l.channel_id AS purchase_channel, l.price_observed_at, l.availability_observed_at FROM shop_products p LEFT JOIN shop_categories c ON c.id=p.category_id LEFT JOIN LATERAL (SELECT pcl.* FROM product_channel_listings pcl WHERE pcl.product_id=p.id AND pcl.channel_id IN ('website','kaspi') ORDER BY CASE WHEN pcl.channel_id='website' THEN 0 ELSE 1 END LIMIT 1) l ON true WHERE p.is_active=true AND COALESCE(p.publication_status,'published')='published'`;
 
 export const listCategories = async () => {
   if (!pool) return null;
@@ -42,7 +46,7 @@ export const getCategoryBySlug = async (slug) => {
 
 export const getCatalogFilters = async () => {
   if (!pool) return null;
-  const r = await pool.query("SELECT p.brand,p.material,p.appliance_type,p.compatibility,l.price FROM shop_products p LEFT JOIN product_channel_listings l ON l.product_id=p.id AND l.channel_id='website' WHERE p.is_active=true");
+  const r = await pool.query("SELECT p.brand,p.material,p.appliance_type,p.compatibility,l.price FROM shop_products p LEFT JOIN LATERAL (SELECT pcl.price FROM product_channel_listings pcl WHERE pcl.product_id=p.id AND pcl.channel_id IN ('website','kaspi') ORDER BY CASE WHEN pcl.channel_id='website' THEN 0 ELSE 1 END LIMIT 1) l ON true WHERE p.is_active=true AND COALESCE(p.publication_status,'published')='published'");
   if (!r.rows.length) return null;
   const unique = a => [...new Set(a.flat().filter(Boolean).map(String))].sort((a,b)=>a.localeCompare(b,'ru'));
   const prices = r.rows.map(x=>Number(x.price)).filter(Number.isFinite);
