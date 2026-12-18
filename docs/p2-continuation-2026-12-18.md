@@ -22,6 +22,7 @@ Database migration: `006_p2_content_orders_settings.sql`
 ### Content CMS
 - Added `shop_content_pages` for slug-addressable pages with draft/published/archived status and SEO metadata.
 - Admin can create, edit and archive pages.
+- Admin can upload product images directly from the product editor; uploads are MIME/signature checked and audited.
 - Public endpoint returns only active, published pages.
 - Storefront renders published pages at `/page/:slug`; page content is escaped and rendered as plain text with line breaks, not arbitrary HTML.
 
@@ -35,9 +36,9 @@ Database migration: `006_p2_content_orders_settings.sql`
 - Demo and real products can both be archived; archival is soft, not physical deletion.
 - Product image validation now validates the actual HTTPS URL string.
 
-## Database migration
+## Database migrations
 
-Migration 006 is additive and was applied to the isolated Neon Preview branch `rezo-market-p0-preview` (`br-quiet-hall-bh0wetue`) only. It adds the content pages table, supporting indexes and audit triggers for orders, store settings, sales channels, selection requests and content pages. Neon Object Storage is enabled on this branch and the `rezo-market-media` public-read bucket is provisioned.
+Migrations 006 and 007 are additive and were applied to the isolated Neon Preview branch `rezo-market-p0-preview` (`br-quiet-hall-bh0wetue`) only. Migration 007 adds `shop_media_assets` for validated image uploads, with an audit trigger. It adds the content pages table, supporting indexes and audit triggers for orders, store settings, sales channels, selection requests and content pages. Neon Object Storage is enabled on this branch and the `rezo-market-media` public-read bucket is provisioned.
 
 Production Neon branch `main` was not modified.
 
@@ -55,11 +56,14 @@ Production Neon branch `main` was not modified.
 - `GET /api/admin/shop/selection-requests`
 - `PATCH /api/admin/shop/selection-requests/:id`
 - `GET /api/admin/shop/history` (audit log, optional `entity_type` filter)
+- `GET /api/admin/shop/session` (current admin role and permissions)
+- `POST /api/admin/shop/media` (authenticated image upload, base64 JSON, 3 MB file cap)
+- `GET /api/shop/media/:id` (public immutable media delivery)
 - `GET /api/admin/shop/analytics`
 - `GET /api/shop/pages/:slug` (published only)
 - `GET /api/shop/settings` (public contact fields only)
 
-Admin routes continue to require the configured `ADMIN_KEY` in the `x-admin-key` header. The key is kept in browser session storage. This is a shared-secret admin gate, not yet multi-user role-based authentication; Neon `shop_admin_users` is not wired into login.
+Admin routes accept `ADMIN_KEY`/`ADMIN_OWNER_KEY`, `ADMIN_MANAGER_KEY`, and `ADMIN_EDITOR_KEY` in the `x-admin-key` header. Keys are kept only in browser session storage. Owner has full access; manager can operate catalog/orders/requests/channels but cannot delete or change store settings; editor can create and edit CMS pages only. Configure the manager/editor secrets as Preview-only Vercel environment variables scoped to branch `rezo-market`. This is role-based shared-secret authentication, not individual user accounts; Neon `shop_admin_users` is not wired into login.
 
 ## Remaining P2 acceptance work
 
@@ -73,3 +77,12 @@ Admin routes continue to require the configured `ADMIN_KEY` in the `x-admin-key`
 8. Connect external CRM and Telegram workflows to the same durable order/selection records.
 
 Production deployment and Production database remain unchanged.
+
+## P2 completion follow-up (2026-12-19)
+
+- Fixed malformed `admin-p2.js` import in `src/app.js` that prevented the storefront module graph from parsing.
+- Added role-aware authorization in the shared admin middleware and a session permissions endpoint.
+- Added owner/manager/editor permission tiers. The Preview branch still needs manager/editor secret values configured in Vercel before those two roles can be used.
+- Added direct image upload from the product editor; binary files are validated by MIME and file signature and stored in `shop_media_assets`. Maximum upload size is 3 MB to stay within serverless request limits.
+- Added public media delivery endpoint and audit logging for uploaded media.
+- Migration 007 applied to Neon Preview only; the `shop_media_assets` audit trigger was installed.
