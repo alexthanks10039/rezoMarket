@@ -410,7 +410,7 @@ const renderProductCard = (product) => {
       ${marketplaceLinks.length ? renderMarketplaceActions(product, true) : ''}
       <div class="product-actions">
         ${product.isDemo ? '<span class="demo-order-note">Демонстрационная позиция</span>' : '<button class="button button-sm button-secondary" data-action="add-to-cart" data-product-id="' + product.id + '">В корзину</button>'}
-        <a class="product-details-link" data-link href="${getRouteHref(`/product/${product.slug}')}">Подробнее</a>
+        <a class="product-details-link" data-link href="${getRouteHref(`/product/${product.slug}`)}">Подробнее</a>
       </div>
     </div>
   `;
