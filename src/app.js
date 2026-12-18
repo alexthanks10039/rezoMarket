@@ -1,7 +1,5 @@
 import * as api from './api.js';
 import * as cartStore from './cart-store.js';
-import { renderMarketplaceSection } from './marketplace-view.js';
-import { REZO_KASPI_STORE } from './rezo-market-products.js';
 
 const appRoot = document.querySelector('#app');
 let routeDefinitions;
@@ -211,23 +209,28 @@ const createNavItem = (href, label, icon, active = false) => {
 };
 
 const renderHeader = () => {
-  const header=document.querySelector('[data-app-header]');
-  if(!header)return;
-  const path=getCurrentPath();
-  const navLinks=[{href:'/',label:'Главная',icon:'⌂'},{href:'/catalog',label:'Каталог',icon:'▦'},{href:'/contacts',label:'О магазине',icon:'✦'}];
-  header.innerHTML=`<div class="header-start"><a class="brand" data-link href="${getRouteHref('/')}"><span class="brand-mark"></span><span class="brand-title">REZO MARKET</span></a><div class="brand-subtitle">Товары для дома, ухода и жизни</div></div><div class="header-center"><nav class="desktop-menu">${navLinks.map(item=>createNavItem(item.href,item.label,item.icon,path===item.href)).join('')}</nav></div><div class="header-actions"><a class="button button-primary" data-link href="${getRouteHref('/catalog')}">Каталог</a><a class="button button-secondary" href="${REZO_KASPI_STORE}" target="_blank" rel="noopener noreferrer">Kaspi ↗</a></div>`;
+  const header = document.querySelector('[data-app-header]');
+  if (!header) return;
+  const path = getCurrentPath();
+  const navLinks = [
+    { href: '/', label: 'Главная', icon: '⌂' },
+    { href: '/catalog', label: 'Каталог', icon: '▦' },
+    { href: '/selection', label: 'Подбор детали', icon: '⌕' },
+    { href: '/contacts', label: 'О магазине', icon: '✦' },
+  ];
+  header.innerHTML = \`<div class="header-start"><a class="brand" data-link href="\${getRouteHref('/')}"><span class="brand-mark"></span><span class="brand-title">МИР САЛЬНИКОВ</span></a><div class="brand-subtitle">Запчасти и комплектующие для техники</div></div><div class="header-center"><nav class="desktop-menu">\${navLinks.map(item => createNavItem(item.href, item.label, item.icon, item.href === '/' ? path === '/' : path.startsWith(item.href))).join('')}</nav></div><div class="header-actions"><a class="button button-primary" data-link href="\${getRouteHref('/catalog')}">Открыть каталог</a><a class="button button-secondary" data-link href="\${getRouteHref('/selection')}">Подобрать деталь</a></div>\`;
 };
 
 const renderFooter = () => {
-  const footer=document.querySelector('.app-footer');
-  if(!footer)return;
-  footer.innerHTML=`<div class="footer-inner"><div class="footer-grid"><section class="footer-brand-block"><div class="footer-brand-row"><span class="footer-brand-mark"></span><div><div class="footer-brand">REZO MARKET</div><p class="footer-tagline">Товары для дома, ухода и повседневной жизни</p></div></div><p class="footer-text">Онлайн-витрина ассортимента REZO MARKET с переходом к оформлению заказа на торговых площадках.</p><div class="footer-badges"><span>Kaspi.kz</span><span>Онлайн-витрина</span></div></section><section class="footer-panel"><h3>Магазин</h3><a href="${REZO_KASPI_STORE}" target="_blank" rel="noopener noreferrer">REZO MARKET на Kaspi ↗</a><p class="footer-note">Заказ, оплата и доставка — на странице товара Kaspi.</p></section><section class="footer-panel"><h3>Разделы</h3><a data-link href="${getRouteHref('/catalog')}">Каталог товаров</a><a data-link href="${getRouteHref('/contacts')}">О магазине</a></section><section class="footer-panel"><h3>Покупка</h3><p class="footer-note">Проверьте актуальную цену, наличие и характеристики на торговой площадке перед оформлением.</p></section><section class="footer-cta"><h3>Весь ассортимент</h3><p>Откройте страницу продавца REZO MARKET.</p><a class="button button-primary" href="${REZO_KASPI_STORE}" target="_blank" rel="noopener noreferrer">Перейти на Kaspi ↗</a></section></div><div class="footer-bottom"><span>© ${new Date().getFullYear()} REZO MARKET</span><span>Витрина товаров · Kaspi.kz</span></div></div>`;
+  const footer = document.querySelector('.app-footer');
+  if (!footer) return;
+  footer.innerHTML = \`<div class="footer-inner"><div class="footer-grid"><section class="footer-brand-block"><div class="footer-brand-row"><span class="footer-brand-mark"></span><div><div class="footer-brand">МИР САЛЬНИКОВ</div><p class="footer-tagline">Запчасти, уплотнения и комплектующие</p></div></div><p class="footer-text">Каталог деталей для бытовой техники и оборудования. Помогаем подобрать по размеру, артикулу и модели.</p><div class="footer-badges"><span>Подбор по параметрам</span><span>Алматы</span></div></section><section class="footer-panel"><h3>Каталог</h3><a data-link href="\${getRouteHref('/catalog')}">Все товары</a><a data-link href="\${getRouteHref('/catalog/salniki')}">Сальники</a><a data-link href="\${getRouteHref('/catalog/podshipniki')}">Подшипники</a><a data-link href="\${getRouteHref('/catalog/remni')}">Ремни</a></section><section class="footer-panel"><h3>Помощь</h3><a data-link href="\${getRouteHref('/selection')}">Подбор детали</a><a data-link href="\${getRouteHref('/how-to-order')}">Как заказать</a><a data-link href="\${getRouteHref('/contacts')}">Контакты</a></section><section class="footer-cta"><h3>Не нашли нужную деталь?</h3><p>Отправьте размер, маркировку или модель техники. Менеджер поможет с подбором.</p><a class="button button-primary" data-link href="\${getRouteHref('/selection')}">Запросить подбор</a></section></div><div class="footer-bottom"><span>© \${new Date().getFullYear()} Мир Сальников</span><span>Каталог запчастей · Алматы</span></div></div>\`;
 };
 
 const renderMobileNav = () => {
-  const nav=document.querySelector('[data-mobile-nav]');
-  if(!nav)return;
-  nav.innerHTML=`<a class="mobile-nav-item" data-link href="${getRouteHref('/')}"><span>⌂</span><span>Главная</span></a><a class="mobile-nav-item" data-link href="${getRouteHref('/catalog')}"><span>▦</span><span>Каталог</span></a><a class="mobile-nav-item" data-link href="${getRouteHref('/contacts')}"><span>✦</span><span>О магазине</span></a><a class="mobile-nav-item" href="${REZO_KASPI_STORE}" target="_blank" rel="noopener noreferrer"><span>↗</span><span>Kaspi</span></a>`;
+  const nav = document.querySelector('[data-mobile-nav]');
+  if (!nav) return;
+  nav.innerHTML = \`<a class="mobile-nav-item" data-link href="\${getRouteHref('/')}"><span>⌂</span><span>Главная</span></a><a class="mobile-nav-item" data-link href="\${getRouteHref('/catalog')}"><span>▦</span><span>Каталог</span></a><a class="mobile-nav-item" data-link href="\${getRouteHref('/selection')}"><span>⌕</span><span>Подбор</span></a><a class="mobile-nav-item" data-link href="\${getRouteHref('/contacts')}"><span>✦</span><span>Контакты</span></a>\`;
 };
 
 const renderLoading = (message = 'Загрузка...') => {
@@ -413,22 +416,84 @@ const renderTrustSection = () => {
   return section;
 };
 
-const renderHome = () => {
-  setPageTitle('REZO MARKET — товары для дома, ухода и повседневной жизни');
-  addAnalytics({ eventType:'shop_home_view', source:'frontend' });
-  const page=document.createElement('div');
-  page.innerHTML = `<section class="hero-section rezo-hero"><div class="hero-copy glass-card"><p class="eyebrow">REZO MARKET · Казахстан</p><h1>Нужные товары. Удобная покупка.</h1><p class="hero-text">Ассортимент для дома, ухода и повседневной жизни. Выбирайте товар на витрине и переходите к покупке в карточке REZO MARKET на Kaspi.</p><div class="hero-actions"><a class="button button-primary" href="${REZO_KASPI_STORE}" target="_blank" rel="noopener noreferrer">Магазин на Kaspi ↗</a><a class="button button-secondary" href="#marketplace">Смотреть товары</a></div><div class="hero-proof"><span>01 / Подбор ассортимента</span><span>02 / Карточка Kaspi</span><span>03 / Заказ на площадке</span></div></div><div class="hero-orbit glass-card"><div class="orbit-glow"></div><div class="orbit-label">REZO<br><strong>MARKET</strong></div><div class="orbit-chip orbit-chip-one">HOME</div><div class="orbit-chip orbit-chip-two">CARE</div><div class="orbit-chip orbit-chip-three">STYLE</div><div class="orbit-caption">Магазин на Kaspi.kz</div></div></section><div id="marketplace"></div>`;
-  page.appendChild(renderMarketplaceSection());
-  page.appendChild(renderFeatureCards());
+const renderHome = async () => {
+  setPageTitle('Мир Сальников — каталог запчастей и уплотнений');
+  addAnalytics({ eventType: 'shop_home_view', source: 'frontend' });
+  const page = document.createElement('div');
+  page.innerHTML = \`<section class="hero-section rezo-hero"><div class="hero-copy glass-card"><p class="eyebrow">МИР САЛЬНИКОВ · АЛМАТЫ</p><h1>Найдём нужную деталь для вашей техники</h1><p class="hero-text">Сальники, подшипники, ремни, манжеты и комплектующие. Ищите по размеру, артикулу, бренду или модели оборудования.</p><form class="search-row" data-home-search><input name="q" type="search" placeholder="Например: 35×62×10, 6204 2RS, LG или артикул" autocomplete="off"><button class="button button-primary" type="submit">Найти деталь</button></form><div class="hero-actions"><a class="button button-secondary" data-link href="\${getRouteHref('/catalog')}">Перейти в каталог</a><a class="button button-ghost" data-link href="\${getRouteHref('/selection')}">Помогите подобрать</a></div><div class="hero-proof"><span>По размеру</span><span>По артикулу</span><span>По модели техники</span></div></div><div class="hero-orbit glass-card"><div class="orbit-glow"></div><div class="orbit-label">PARTS<br><strong>FINDER</strong></div><div class="orbit-chip orbit-chip-one">SEALS</div><div class="orbit-chip orbit-chip-two">BEARINGS</div><div class="orbit-chip orbit-chip-three">BELTS</div><div class="orbit-caption">Подбор запчастей без лишнего поиска</div></div></section>\`;
+  page.querySelector('[data-home-search]').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const q = event.currentTarget.q.value.trim();
+    if (q) navigate(buildUrl('/search', { q }));
+  });
+  const categorySection = renderCategoryGrid();
+  categorySection.classList.add('home-category-section');
+  page.appendChild(categorySection);
+  const featured = document.createElement('section');
+  featured.className = 'section';
+  featured.innerHTML = \`<div class="section-heading"><span class="kicker">Ассортимент</span><h2>Популярные позиции</h2><p>Каталог пополняется. Если нужной позиции пока нет на сайте, отправьте запрос на подбор.</p></div><div class="grid grid-4" data-featured-grid></div><div class="section-footer"><a class="button button-primary" data-link href="\${getRouteHref('/catalog')}">Все товары каталога</a></div>\`;
+  const grid = featured.querySelector('[data-featured-grid]');
+  try {
+    const response = await api.fetchProducts({ page: 1, limit: 8, sort: 'in_stock' });
+    (response.items || []).forEach(product => grid.appendChild(renderProductCard(product)));
+    if (!response.items?.length) grid.appendChild(renderEmptyState('Каталог наполняется', 'Оставьте запрос, и мы поможем найти нужную позицию.', 'Подобрать деталь', '/selection'));
+  } catch (error) {
+    grid.appendChild(renderEmptyState('Не удалось загрузить товары', 'Попробуйте открыть каталог позже или отправьте запрос менеджеру.', 'Открыть каталог', '/catalog'));
+  }
+  page.appendChild(featured);
+  const help = document.createElement('section');
+  help.className = 'section rezo-features';
+  help.innerHTML = \`<div class="section-heading"><span class="kicker">Как мы помогаем</span><h2>Подбор по техническим параметрам</h2></div><div class="grid grid-3"><article class="feature-card glass-card"><span class="feature-index">01</span><h3>Размер и маркировка</h3><p>Укажите внутренний и внешний диаметр, толщину или код детали.</p></article><article class="feature-card glass-card"><span class="feature-index">02</span><h3>Модель оборудования</h3><p>Подберём запчасть по бренду и модели техники, уточним совместимость.</p></article><article class="feature-card glass-card"><span class="feature-index">03</span><h3>Аналоги и комплект</h3><p>Поможем найти совместимую замену и сопутствующие позиции для ремонта.</p></article></div>\`;
+  page.appendChild(help);
   setAppContent(page);
 };
 
-const renderCatalog = () => {
-  setPageTitle('Каталог товаров — REZO MARKET');
-  addAnalytics({eventType:'catalog_view',source:'frontend'});
-  const page=document.createElement('div');
-  page.appendChild(renderMarketplaceSection({catalog:true,search:getQueryParams().q||''}));
+const renderCatalog = async () => {
+  const params = getQueryParams();
+  const filters = {
+    q: params.q || '',
+    brand: params.brand || '',
+    size: params.size || '',
+    applianceType: params.applianceType || '',
+    material: params.material || '',
+    inStock: params.inStock || '',
+    sort: params.sort || 'newest',
+    page: Math.max(1, Number(params.page) || 1),
+    limit: 24,
+  };
+  setPageTitle('Каталог запчастей — Мир Сальников');
+  addAnalytics({ eventType: 'catalog_view', source: 'frontend' });
+  const page = document.createElement('div');
+  page.appendChild(renderLoading('Загружаем каталог деталей...'));
   setAppContent(page);
+  try {
+    const [response, options] = await Promise.all([
+      api.fetchProducts(filters),
+      api.fetchFilterOptions().catch(() => ({})),
+    ]);
+    const total = Number(response.total || 0);
+    const totalPages = Math.max(1, Math.ceil(total / filters.limit));
+    const section = document.createElement('section');
+    section.className = 'section catalog-page';
+    section.innerHTML = \`<div class="catalog-breadcrumb"><a data-link href="\${getRouteHref('/')}">Главная</a><span>/</span><span>Каталог</span></div><div class="section-heading"><span class="kicker">Каталог деталей</span><h1>Запчасти и комплектующие</h1><p>Выберите категорию или отфильтруйте товары по бренду, размеру, материалу и наличию.</p></div><div class="catalog-layout"><aside class="catalog-sidebar"><div class="catalog-side-block"><h3>Категории</h3><a class="catalog-side-link \${!params.category ? 'active' : ''}" data-link href="\${getRouteHref('/catalog')}">Все категории</a>\${state.categories.map(category => \`<a class="catalog-side-link \${params.category === category.slug ? 'active' : ''}" data-link href="\${getRouteHref('/catalog/' + category.slug)}">\${escapeHtml(category.title)}<small>\${Number(category.productsCount || 0)}</small></a>\`).join('')}</div><div class="catalog-side-block"><h3>Нужна помощь?</h3><p>Не знаете точный артикул? Отправьте нам параметры старой детали.</p><a class="button button-secondary button-sm" data-link href="\${getRouteHref('/selection')}">Подбор детали</a></div></aside><div class="catalog-main"><form class="catalog-filter-panel glass-card" data-catalog-filters><div class="catalog-search-line"><input name="q" type="search" value="\${escapeHtml(filters.q)}" placeholder="Артикул, размер, бренд или модель"><button class="button button-primary" type="submit">Найти</button></div><div class="catalog-filter-grid"><label>Бренд<select name="brand"><option value="">Все бренды</option>\${(options.brands || []).map(v => \`<option value="\${escapeHtml(v)}" \${filters.brand === v ? 'selected' : ''}>\${escapeHtml(v)}</option>\`).join('')}</select></label><label>Размер<input name="size" value="\${escapeHtml(filters.size)}" placeholder="35x62x10"></label><label>Тип техники<select name="applianceType"><option value="">Любой тип</option>\${(options.applianceTypes || []).map(v => \`<option value="\${escapeHtml(v)}" \${filters.applianceType === v ? 'selected' : ''}>\${escapeHtml(v)}</option>\`).join('')}</select></label><label>Материал<select name="material"><option value="">Любой материал</option>\${(options.materials || []).map(v => \`<option value="\${escapeHtml(v)}" \${filters.material === v ? 'selected' : ''}>\${escapeHtml(v)}</option>\`).join('')}</select></label><label>Наличие<select name="inStock"><option value="">Любое</option><option value="true" \${filters.inStock === 'true' ? 'selected' : ''}>В наличии</option><option value="false" \${filters.inStock === 'false' ? 'selected' : ''}>Под заказ</option></select></label><label>Сортировка<select name="sort"><option value="newest" \${filters.sort === 'newest' ? 'selected' : ''}>Сначала новые</option><option value="price_asc" \${filters.sort === 'price_asc' ? 'selected' : ''}>Сначала дешевле</option><option value="price_desc" \${filters.sort === 'price_desc' ? 'selected' : ''}>Сначала дороже</option><option value="in_stock" \${filters.sort === 'in_stock' ? 'selected' : ''}>Сначала в наличии</option><option value="discount" \${filters.sort === 'discount' ? 'selected' : ''}>По скидке</option></select></label></div><div class="catalog-filter-actions"><button class="button button-primary" type="submit">Применить фильтры</button><a class="button button-ghost" data-link href="\${getRouteHref('/catalog')}">Сбросить</a></div></form><div class="catalog-results-head"><strong>\${total} \${formatItemsCount(total)}</strong><span>Страница \${filters.page} из \${totalPages}</span></div><div class="grid grid-3 catalog-product-grid" data-catalog-products></div><div class="catalog-pagination" data-catalog-pagination></div></div></div>\`;
+    const grid = section.querySelector('[data-catalog-products]');
+    if (response.items?.length) response.items.forEach(product => grid.appendChild(renderProductCard(product)));
+    else grid.appendChild(renderEmptyState('Ничего не найдено', 'Измените фильтры или отправьте запрос на подбор.', 'Подобрать деталь', '/selection'));
+    const form = section.querySelector('[data-catalog-filters]');
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const data = new FormData(form);
+      const next = Object.fromEntries(data.entries());
+      if (params.category) next.category = params.category;
+      navigate(buildUrl('/catalog', { ...next, page: 1 }));
+    });
+    const pagination = section.querySelector('[data-catalog-pagination]');
+    if (filters.page > 1) pagination.insertAdjacentHTML('beforeend', \`<a class="button button-secondary" data-link href="\${getRouteHref(buildUrl('/catalog', { ...filters, page: filters.page - 1 }))}">← Назад</a>\`);
+    if (filters.page < totalPages) pagination.insertAdjacentHTML('beforeend', \`<a class="button button-primary" data-link href="\${getRouteHref(buildUrl('/catalog', { ...filters, page: filters.page + 1 }))}">Следующая →</a>\`);
+    setAppContent(section);
+  } catch (error) {
+    setAppContent(renderEmptyState('Каталог временно недоступен', 'Не удалось получить список товаров. Проверьте подключение к серверу.', 'На главную', '/'));
+  }
 };
 
 const renderCategory = async ({ params }) => {
@@ -945,18 +1010,18 @@ const renderSelectionSuccess = () => {
 };
 
 const renderContacts = () => {
-  setPageTitle('О магазине — REZO MARKET');
-  const section=document.createElement('section');
-  section.className='section';
-  section.innerHTML=`<div class="section-heading"><span class="kicker">О магазине</span><h2>REZO MARKET</h2><p>Онлайн-витрина товаров для дома, ухода и повседневной жизни. Для покупки перейдите в карточку товара на Kaspi.</p></div><div class="grid grid-2"><article class="contact-card glass-card"><h3>Магазин на Kaspi</h3><p>Все доступные предложения продавца REZO MARKET собраны на странице магазина.</p><a class="button button-primary" href="${REZO_KASPI_STORE}" target="_blank" rel="noopener noreferrer">Открыть магазин ↗</a></article><article class="contact-card glass-card"><h3>Покупка и доставка</h3><p>Актуальная цена, наличие, способы оплаты и доставки отображаются в карточке товара на Kaspi.kz.</p></article></div>`;
+  setPageTitle('О магазине — Мир Сальников');
+  const section = document.createElement('section');
+  section.className = 'section';
+  section.innerHTML = \`<div class="section-heading"><span class="kicker">О магазине</span><h1>Мир Сальников</h1><p>Специализированный магазин сальников, подшипников, ремней, манжет и комплектующих для бытовой техники и оборудования.</p></div><div class="grid grid-2"><article class="contact-card glass-card"><h3>Подбор деталей</h3><p>Помогаем найти нужную позицию по размерам, маркировке, бренду и модели оборудования.</p><a class="button button-primary" data-link href="\${getRouteHref('/selection')}">Оставить запрос</a></article><article class="contact-card glass-card"><h3>Каталог</h3><p>В каталоге собраны основные группы запчастей. Ассортимент постепенно расширяется.</p><a class="button button-secondary" data-link href="\${getRouteHref('/catalog')}">Открыть каталог</a></article></div>\`;
   setAppContent(section);
 };
 
 const renderHowToOrder = () => {
-  setPageTitle('Как купить — REZO MARKET');
-  const section=document.createElement('section');
-  section.className='section';
-  section.innerHTML=`<div class="section-heading"><span class="kicker">Как купить</span><h2>Три шага до заказа</h2><p>REZO MARKET — витрина. Оформление покупки проходит на выбранной торговой площадке.</p></div><div class="grid grid-3 steps-grid"><article class="step-card glass-card"><strong>01</strong><p>Выберите товар в каталоге REZO MARKET.</p></article><article class="step-card glass-card"><strong>02</strong><p>Откройте карточку продавца REZO MARKET на Kaspi.</p></article><article class="step-card glass-card"><strong>03</strong><p>Проверьте наличие, цену и доставку, затем оформите заказ на Kaspi.</p></article></div><div class="section-footer"><a class="button button-primary" href="${REZO_KASPI_STORE}" target="_blank" rel="noopener noreferrer">Перейти в магазин ↗</a></div>`;
+  setPageTitle('Как заказать — Мир Сальников');
+  const section = document.createElement('section');
+  section.className = 'section';
+  section.innerHTML = \`<div class="section-heading"><span class="kicker">Как заказать</span><h1>От поиска до подходящей детали</h1><p>Если точного артикула нет, не нужно угадывать. Передайте параметры менеджеру.</p></div><div class="grid grid-3 steps-grid"><article class="step-card glass-card"><strong>01</strong><h3>Найдите товар</h3><p>Ищите в каталоге по размеру, артикулу, бренду или модели техники.</p></article><article class="step-card glass-card"><strong>02</strong><h3>Уточните совместимость</h3><p>Сверьте характеристики или отправьте запрос на подбор аналога.</p></article><article class="step-card glass-card"><strong>03</strong><h3>Оформите заказ</h3><p>Менеджер подтвердит наличие, стоимость и способ получения.</p></article></div><div class="section-footer"><a class="button button-primary" data-link href="\${getRouteHref('/catalog')}">Перейти в каталог</a></div>\`;
   setAppContent(section);
 };
 
@@ -1003,10 +1068,16 @@ const renderAdmin = () => {
 };
 
 routeDefinitions = [
-  { pattern: /^\/$/, title: 'REZO MARKET — товары для дома и повседневной жизни', action: renderHome },
-  { pattern: /^\/catalog\/?$/, title: 'Каталог товаров REZO MARKET', action: renderCatalog },
+  { pattern: /^\/$/, title: 'Мир Сальников — запчасти и комплектующие', action: renderHome },
+  { pattern: /^\/catalog\/?$/, title: 'Каталог — Мир Сальников', action: renderCatalog },
+  { pattern: /^\/catalog\/([^/]+)\/?$/, title: 'Категория каталога', action: renderCategory },
+  { pattern: /^\/product\/([^/]+)\/?$/, title: 'Карточка товара', action: renderProduct },
+  { pattern: /^\/search\/?$/, title: 'Поиск по каталогу', action: renderSearch },
+  { pattern: /^\/selection\/?$/, title: 'Подбор детали', action: renderSelection },
+  { pattern: /^\/assistant\/?$/, title: 'AI-помощник', action: renderAssistant },
+  { pattern: /^\/cart\/?$/, title: 'Корзина', action: renderCart },
   { pattern: /^\/contacts\/?$/, title: 'О магазине', action: renderContacts },
-  { pattern: /^\/how-to-order\/?$/, title: 'Как купить', action: renderHowToOrder },
+  { pattern: /^\/how-to-order\/?$/, title: 'Как заказать', action: renderHowToOrder },
   { pattern: /^\/offer\/?$/, title: 'Условия покупки', action: renderOffer },
   { pattern: /^\/admin\/?$/, title: 'Админ-панель', action: renderAdmin },
 ];
