@@ -1026,10 +1026,10 @@ const renderHowToOrder = () => {
 };
 
 const renderOffer = () => {
-  setPageTitle('Условия покупки — REZO MARKET');
-  const section=document.createElement('section');
-  section.className='section legal-page';
-  section.innerHTML=`<div class="section-heading"><span class="kicker">Информация покупателю</span><h2>Покупка на торговой площадке</h2><p>REZO MARKET показывает ассортимент и направляет покупателя на карточку товара продавца.</p></div><div class="legal-content"><article><h3>1. Оформление заказа</h3><p>Нажмите «Открыть товар на Kaspi» в карточке выбранного товара. Заказ оформляется непосредственно на Kaspi.kz.</p></article><article><h3>2. Цена и наличие</h3><p>Цены на витрине информационные и могут изменяться. Актуальная стоимость, наличие и продавец отображаются на странице товара перед покупкой.</p></article><article><h3>3. Оплата и доставка</h3><p>Доступные способы оплаты, рассрочки, доставки и самовывоза определяются правилами Kaspi и условиями, указанными в карточке товара.</p></article><article><h3>4. Возврат и обмен</h3><p>Возврат, обмен и гарантийные вопросы оформляются в соответствии с правилами торговой площадки и применимым законодательством.</p></article></div>`;
+  setPageTitle('Условия заказа — Мир Сальников');
+  const section = document.createElement('section');
+  section.className = 'section legal-page';
+  section.innerHTML = \`<div class="section-heading"><span class="kicker">Информация покупателю</span><h1>Условия заказа</h1><p>Перед подтверждением заказа менеджер уточняет совместимость, наличие, стоимость и способ получения.</p></div><div class="legal-content"><article><h3>1. Подбор товара</h3><p>Проверьте размеры, маркировку, материал и совместимость. Если есть сомнения, отправьте запрос на подбор.</p></article><article><h3>2. Наличие и стоимость</h3><p>Окончательные наличие и цена подтверждаются менеджером перед оформлением заказа.</p></article><article><h3>3. Оплата и получение</h3><p>Доступные способы оплаты, доставки или самовывоза согласовываются при подтверждении заказа.</p></article><article><h3>4. Возврат и обмен</h3><p>Условия возврата и обмена согласовываются с продавцом и применяются в соответствии с законодательством Республики Казахстан.</p></article></div><div class="section-footer"><a class="button button-primary" data-link href="\${getRouteHref('/selection')}">Запросить подбор</a></div>\`;
   setAppContent(section);
 };
 
