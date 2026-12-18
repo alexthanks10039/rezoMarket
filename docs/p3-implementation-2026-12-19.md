@@ -140,3 +140,11 @@ A focused source audit found and fixed several gaps in the initial Telegram impl
 - Replaced the generated synthetic Vendure customer email domain `@mir-salnikov.local` with `@rezo-market.local`. No customer email is sent to this reserved local domain.
 - These are source-only changes on `qa/p2-p3-virtual-journey`. The test suite itself was not run against any backend; no order, Telegram message, catalog sync, migration, or deployment was performed.
 - The Cron entry exists in `vercel.json`; the earlier statement that no Cron was provisioned is superseded. Runtime scheduling and the configured Preview `CRON_SECRET` still require deployment verification.
+
+
+## P3 continuation — Vendure checkout validation hardening
+
+- Stock validation now fails closed: a variant is available only when Vendure does not report `OUT_OF_STOCK` and `stockOnHand >= requested quantity`. The previous condition could accept a zero-stock variant when its aggregate stock level was not `OUT_OF_STOCK`.
+- Checkout quote now rejects mixed-currency carts rather than summing unlike currency values into a total labeled with the first line's currency.
+- Checkout quote now rejects non-finite or negative unit prices.
+- Changes are source-only on `qa/p2-p3-virtual-journey`. They have not been validated against a live Vendure channel/catalog; inventory tracking configuration and currency precision still require isolated integration tests.
