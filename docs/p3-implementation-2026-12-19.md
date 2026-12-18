@@ -255,3 +255,6 @@ Migration `011_p3_customer_addresses_favorites.sql` adds per-customer saved deli
 
 
 The integration Compose overlay uses the Compose `!override` tag for every published port list. This replaces, rather than merges with, the development stack's default host ports, ensuring the isolated stack publishes only its dedicated loopback addresses.
+
+
+OTP delivery failures intentionally return the same generic 202 response as an unknown customer phone after provider configuration is validated. This avoids leaking whether a phone number exists in the CRM through delivery errors. Provider misconfiguration returns a uniform 503 before the customer lookup.
