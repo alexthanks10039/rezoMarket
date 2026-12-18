@@ -158,8 +158,11 @@ shopRouter.post('/api/shop/cart/items', async (req, res) => {
   if (!sessionId || !productId) return res.status(400).json(formatValidationError('sessionId and productId are required'));
   try {
     await shopDb.getOrCreateCart(sessionId);
-    const cart = await shopDb.addCartItem(sessionId, productId, quantity || 1) || shopStore.addCartItem(sessionId, productId, quantity || 1);
-    if (!cart) return res.status(404).json(formatValidationError('Product not found or cart could not be created'));
+    const databaseCart = await shopDb.addCartItem(sessionId, productId, quantity || 1);
+    const cart = shopDb.isDatabaseConfigured()
+      ? databaseCart
+      : (databaseCart || shopStore.addCartItem(sessionId, productId, quantity || 1));
+    if (!cart) return res.status(404).json(formatValidationError('Product not found, unpublished, demo-only or unavailable for cart'));
     return res.status(201).json({ success:true, cart });
   } catch (error) {
     console.error('[shop.cart.add_error]', error);
