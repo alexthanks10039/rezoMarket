@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { pool } from './shop/db.js';
 import {
   answerCallbackQuery,
   editMessage,
@@ -20,6 +21,7 @@ import {
   persistentNavigationKeyboard,
   settingsMessage,
   statusMenuKeyboard,
+  shopOrderKeyboard,
 } from './bot-ui.service.js';
 import {
   getLeadById,
@@ -246,6 +248,59 @@ const handleLeadCallback = async ({ data, chatId, messageId, username }) => {
   }
 };
 
+const handleShopOrderCallback = async ({ data, chatId, messageId }) => {
+  if (!pool) {
+    await safeEditOrSend({chatId,messageId,text:'База заказов временно недоступна.',replyMarkup:mainMenuKeyboard()});
+    return;
+  }
+  const [, action, orderId] = data.split(':');
+  const labels = {new:'Новый',confirmed:'Подтверждён',processing:'В обработке',shipped:'Отправлен',completed:'Завершён',cancelled:'Отменён',refunded:'Возврат'};
+  const transitions = {
+    new:['confirmed','cancelled'],
+    confirmed:['processing','cancelled'],
+    processing:['shipped','cancelled'],
+    shipped:['completed'],
+    completed:[],
+    cancelled:[],
+    refunded:[],
+  };
+  const current = await pool.query('SELECT * FROM shop_orders WHERE id=$1 LIMIT 1',[orderId]);
+  if (!current.rowCount) {
+    await safeEditOrSend({chatId,messageId,text:'Заказ не найден.',replyMarkup:mainMenuKeyboard()});
+    return;
+  }
+  let order = current.rows[0];
+  if (action !== 'open') {
+    if (!Object.hasOwn(labels,action) || !transitions[order.status]?.includes(action)) {
+      await safeEditOrSend({chatId,messageId,text:'Это изменение статуса сейчас недоступно.',replyMarkup:shopOrderKeyboard(orderId)});
+      return;
+    }
+    const updated = await pool.query(
+      'UPDATE shop_orders SET status=$1,updated_at=now() WHERE id=$2 AND status=$3 RETURNING *',
+      [action,orderId,order.status]
+    );
+    if (!updated.rowCount) {
+      await safeEditOrSend({chatId,messageId,text:'Заказ уже изменён другим сотрудником. Откройте его заново.',replyMarkup:shopOrderKeyboard(orderId)});
+      return;
+    }
+    order = updated.rows[0];
+  }
+  const items = await pool.query('SELECT title,sku,unit_price,quantity FROM shop_order_items WHERE order_id=$1 ORDER BY id',[orderId]);
+  const text = [
+    '📦 REZO MARKET — заказ',
+    `Номер: ${order.id}`,
+    `Клиент: ${order.customer_name}`,
+    `Телефон: ${order.phone}`,
+    `Статус: ${labels[order.status] || order.status}`,
+    ...items.rows.map(item=>`• ${item.title} × ${item.quantity} — ${Number(item.unit_price).toLocaleString('ru-RU')} ₸`),
+    `Итого: ${Number(order.total_amount).toLocaleString('ru-RU')} ${order.currency || 'KZT'}`,
+    order.city ? `Город: ${order.city}` : '',
+    order.address ? `Адрес: ${order.address}` : '',
+    order.comment ? `Комментарий: ${order.comment}` : '',
+  ].filter(Boolean).join('\\n');
+  await safeEditOrSend({chatId,messageId,text,replyMarkup:shopOrderKeyboard(orderId)});
+};
+
 const handleTextMessage = async ({ chatId, text }) => {
   const normalized = String(text || '').trim().toLowerCase();
 
@@ -344,6 +399,8 @@ botRouter.post('/api/telegram/webhook', async (req, res) => {
         await handleMenuCallback({ data, chatId, messageId });
       } else if (data.startsWith('lead:')) {
         await handleLeadCallback({ data, chatId, messageId, username });
+      } else if (data.startsWith('shoporder:')) {
+        await handleShopOrderCallback({ data, chatId, messageId });
       } else {
         await sendMessage({
           chatId,
