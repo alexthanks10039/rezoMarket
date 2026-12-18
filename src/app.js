@@ -1319,9 +1319,14 @@ const renderAdminProductList = (items = []) => {
   target.innerHTML = items.map(item => `
     <div class="admin-history-item">
       <span><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.sku || item.slug)} · ${escapeHtml(item.publicationStatus || 'published')}</small></span>
-      <button class="button button-secondary" type="button" data-product-edit="${escapeHtml(item.id)}">Изменить</button>
+      <div class="admin-actions"><button class="button button-secondary" type="button" data-product-edit="${escapeHtml(item.id)}">Изменить</button><button class="button button-ghost" type="button" data-product-archive="${escapeHtml(item.id)}">В архив</button></div>
     </div>
   `).join('') || '<p>Товаров пока нет.</p>';
+  target.querySelectorAll('[data-product-archive]').forEach(button => button.addEventListener('click', async () => {
+    if (!window.confirm('Переместить товар в архив?')) return;
+    try { await adminRequest(`/api/admin/shop/products/${encodeURIComponent(button.dataset.productArchive)}`, { method:'DELETE' }); await loadAdminCatalog(); }
+    catch (error) { document.querySelector('[data-admin-status]').textContent = error.message; }
+  }));
   target.querySelectorAll('[data-product-edit]').forEach(button => button.addEventListener('click', () => {
     const item = items.find(product => product.id === button.dataset.productEdit);
     if (!item) return;
@@ -1363,8 +1368,13 @@ const loadAdminCatalog = async () => {
   if (categorySelect) categorySelect.innerHTML = (categories.items || []).map(item => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.title)}</option>`).join('');
   renderAdminProductList(products.items || []);
   if (categoryList) categoryList.innerHTML = (categories.items || []).map(item => `
-    <div class="admin-history-item"><span><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.slug)}</small></span><button class="button button-secondary" type="button" data-category-edit="${escapeHtml(item.id)}">Изменить</button></div>
+    <div class="admin-history-item"><span><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.slug)}</small></span><div class="admin-actions"><button class="button button-secondary" type="button" data-category-edit="${escapeHtml(item.id)}">Изменить</button><button class="button button-ghost" type="button" data-category-archive="${escapeHtml(item.id)}">Скрыть</button></div></div>
   `).join('') || '<p>Категорий пока нет.</p>';
+  categoryList?.querySelectorAll('[data-category-archive]').forEach(button => button.addEventListener('click', async () => {
+    if (!window.confirm('Скрыть категорию?')) return;
+    try { await adminRequest(`/api/admin/shop/categories/${encodeURIComponent(button.dataset.categoryArchive)}`, { method:'DELETE' }); await loadAdminCatalog(); }
+    catch (error) { document.querySelector('[data-admin-status]').textContent = error.message; }
+  }));
   categoryList?.querySelectorAll('[data-category-edit]').forEach(button => button.addEventListener('click', () => {
     const item = (categories.items || []).find(value => value.id === button.dataset.categoryEdit);
     if (!item) return;
