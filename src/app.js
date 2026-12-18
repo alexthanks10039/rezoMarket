@@ -952,8 +952,15 @@ const renderAccount = async () => {
         <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><strong>Заказ №${escapeHtml(order.id)}</strong><span>${escapeHtml(order.status)}</span></div>
         <p>${new Date(order.createdAt).toLocaleString('ru-RU')} · ${formatPrice(order.totalAmount)}</p>
         <ul>${order.items.map(item => `<li>${escapeHtml(item.title)} × ${item.quantity}</li>`).join('')}</ul>
+        <button class="button button-secondary" type="button" data-reorder="${escapeHtml(order.id)}">Повторить заказ</button>
       </article>`).join('');
     target.innerHTML = `<p>Здравствуйте, ${escapeHtml(response.customer?.name || '')}.</p>${rows || '<p>Заказов пока нет.</p>'}<button class="button button-ghost" type="button" data-account-logout>Выйти из кабинета на этом устройстве</button>`;
+    target.querySelectorAll('[data-reorder]').forEach(button=>button.addEventListener('click',async()=>{
+      const order=(response.orders||[]).find(item=>item.id===button.dataset.reorder);
+      if(!order)return;
+      try{for(const item of order.items||[]){if(item.productId) await cartStore.addToCart(item.productId,item.quantity);}showToast('Товары добавлены в корзину');navigate('/cart');}
+      catch(error){showToast(error.message||'Не удалось повторить заказ','error');}
+    }));
     target.querySelector('[data-account-logout]')?.addEventListener('click', () => { localStorage.removeItem('rezo_market_account_token'); renderAccount(); });
   } catch (error) {
     target.innerHTML = `<h2>Не удалось загрузить историю</h2><p>${escapeHtml(error.message)}</p><p>Доступ можно восстановить через менеджера.</p>`;
