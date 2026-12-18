@@ -1,11 +1,40 @@
-# REZO MARKET Android offline shell
+# Rezo Market Offline Android
 
-This Android target packages the current storefront source into a WebView and starts a loopback HTTP service on 127.0.0.1:8765. No remote web host is needed to open the storefront.
+Android preview build: the web frontend is served by an embedded NanoHTTPD instance on `127.0.0.1:8765`. All `/api/*` calls are handled locally by `LocalApi` and persisted in an Android SQLite database. No external API server or cloud database is required for the local preview.
 
 ## Build
-GitHub Actions workflow: **Build offline Android APK**. Run it manually from branch `feature/android-offline-apk`; the APK is uploaded as `rezo-market-offline-debug-apk`.
 
-## Current implementation boundary
-The embedded HTTP service currently supplies a small demonstration catalog and a few read-only endpoints. It is an integration scaffold, not yet a port of the complete Express backend. Cart persistence, order creation, full admin CRUD, file uploads, account flows, and the existing admin P2/P3 endpoints still need to be ported to an Android-local SQLite-backed API before this APK can be described as a complete offline full-stack build.
+From the repository root:
 
-The existing Express backend depends on Node.js, PostgreSQL/Prisma, and optional external services. Those processes cannot be assumed to run inside Android merely by copying their source into an APK. This native Android service is the planned replacement for the offline-preview profile.
+```bash
+cd android
+gradle assembleDebug
+```
+
+The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+GitHub Actions builds the same APK on pushes to `feature/android-offline-apk` and stores it as `rezo-market-offline-debug-apk`.
+
+## Local preview features
+
+- Catalog: categories, product list, search, category filters and product details.
+- SQLite catalog persistence and local product/category CRUD.
+- Cart sessions, quantity updates and delete operations.
+- Checkout quote and order creation, with order persistence.
+- Customer records generated from orders; OTP preview login uses code `123456`.
+- Account profile, orders, addresses and favorites in local storage.
+- Selection requests and analytics events.
+- Admin: product/category CRUD, orders and status updates, customer details/manager/notes, store settings, content pages, sales channels, selection requests, analytics, automation task status, change history, media uploads and import preview/approval.
+- Demo catalog is seeded on first launch.
+
+## Open the admin panel
+
+Open the admin section from the shop UI and enable **Dev Mode**. This is a local preview-only shortcut; it is not a production authentication system.
+
+## Offline-only limitations
+
+This APK is a local preview environment. Telegram messages and external marketplace synchronization cannot be delivered without connectivity and credentials; order/selection notifications are stored in the local outbox. The AI assistant returns an offline guidance message rather than calling a hosted model. Kaspi import approval stores the parsed rows locally; it does not fetch live Kaspi catalog data. These external integrations need to be connected when the project has a real backend or an online sync layer.
+
+## Data
+
+The app stores its preview data in a private SQLite database on the device. Uninstalling the app removes this local database. The app uses a separate versioned DB filename for the offline build.
