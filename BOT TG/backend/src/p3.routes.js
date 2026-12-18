@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { randomBytes, createHash } from 'node:crypto';
+import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import { pool, quoteCheckout } from './shop/db.js';
 import { requireAdminKey } from './modules/shared/admin-auth.js';
 import { sendOwnerShopNotification } from './telegram.service.js';
@@ -304,6 +304,32 @@ p3Router.post('/api/admin/shop/customers/:id/notes', requireAdminKey, async (req
   const note = {id:id('note'),customerId:req.params.id,body};
   const result = await pool.query('INSERT INTO shop_customer_notes(id,customer_id,body,created_by) VALUES($1,$2,$3,$4) RETURNING *',[note.id,note.customerId,note.body,req.adminRole||'manager']);
   res.status(201).json({success:true,note:result.rows[0]});
+});
+
+
+const isValidCronRequest = (req) => {
+  const secret = String(process.env.CRON_SECRET || '');
+  const supplied = String(req.headers.authorization || '').replace(/^Bearer\\s+/i,'').trim();
+  if (!secret || !supplied) return false;
+  const expectedBuffer = Buffer.from(secret);
+  const suppliedBuffer = Buffer.from(supplied);
+  return expectedBuffer.length === suppliedBuffer.length && timingSafeEqual(expectedBuffer,suppliedBuffer);
+};
+
+p3Router.get('/api/internal/cron/shop-notifications', async (req,res) => {
+  if (!isValidCronRequest(req)) return res.status(401).json({success:false,message:'Unauthorized'});
+  if (!pool) return res.status(503).json({success:false,message:'Notification queue unavailable'});
+  try {
+    const due = await pool.query(
+      "SELECT id FROM shop_notification_outbox WHERE (status IN ('pending','failed') OR (status='processing' AND updated_at<now()-interval '10 minutes')) AND next_attempt_at<=now() ORDER BY created_at LIMIT 25"
+    );
+    const results = [];
+    for (const row of due.rows) results.push({id:row.id,sent:await deliverNotification(row.id)});
+    return res.json({success:true,processed:results.length,sent:results.filter(x=>x.sent).length,failed:results.filter(x=>!x.sent).length});
+  } catch(error) {
+    console.error('[p3.notifications.cron]',error);
+    return res.status(503).json({success:false,message:'Notification queue processing failed'});
+  }
 });
 
 p3Router.get('/api/admin/shop/notifications', requireAdminKey, async (_req,res) => {
