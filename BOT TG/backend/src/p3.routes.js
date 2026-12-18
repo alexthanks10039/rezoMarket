@@ -264,3 +264,21 @@ p3Router.post('/api/admin/shop/notifications/retry', requireAdminKey, async (_re
   for (const row of due.rows) results.push({id:row.id,sent:await deliverNotification(row.id)});
   res.json({success:true,processed:results.length,results});
 });
+
+export const notifyOrderStatusChange = async (order) => {
+  if (!pool || !order?.id) return { sent:false, reason:'missing_order' };
+  const statusLabels = { new:'Новый', confirmed:'Подтверждён', processing:'В обработке', shipped:'Отправлен', completed:'Завершён', cancelled:'Отменён', refunded:'Возврат' };
+  const text = [
+    '🔔 Изменён статус заказа REZO MARKET',
+    `Заказ: ${order.id}`,
+    `Клиент: ${order.customer_name || 'Клиент'}`,
+    `Статус: ${statusLabels[order.status] || order.status}`,
+  ].join('\\n');
+  const eventType = `order.status.${String(order.status).replace(/[^a-z0-9_-]/gi,'')}`;
+  await pool.query(
+    "INSERT INTO shop_notification_outbox(id,event_type,aggregate_id,channel,payload) VALUES($1,$2,$3,'telegram',$4::jsonb) ON CONFLICT(event_type,aggregate_id,channel) DO NOTHING",
+    [id('notify'),eventType,order.id,JSON.stringify({text})]
+  );
+  const found = await pool.query('SELECT id FROM shop_notification_outbox WHERE event_type=$1 AND aggregate_id=$2 AND channel=\\'telegram\\' LIMIT 1',[eventType,order.id]);
+  return { sent:found.rows[0] ? await deliverNotification(found.rows[0].id) : false };
+};
