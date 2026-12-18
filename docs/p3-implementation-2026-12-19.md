@@ -213,3 +213,8 @@ This reuses the existing idempotent seed importer instead of maintaining a secon
 The Vendure sync now also maintains the relational catalog projection in Neon/PostgreSQL, not just OpenSearch. For each enabled Vendure product with a SKU-bearing variant it upserts a category by slug, a local `shop_products` row with a stable `vendure_<id>` key and source metadata, and the website channel listing with price/stock. This is the local FK mapping required by `shop_order_items.product_id`; Vendure remains the source of truth and OpenSearch remains a rebuildable search projection.
 
 The integration seed acceptance now requires all three outputs: Vendure products imported, OpenSearch documents indexed, and local catalog rows persisted. The initdb migration runner now connects as the isolated backend DB owner so newly created application tables are accessible to the backend role (rather than being owned by the PostgreSQL superuser).
+
+
+### Currency precision correction
+
+Vendure's default `MoneyStrategy` uses precision 2 and stores prices in minor units. The product importer now multiplies KZT major-unit prices by 100 before writing variants; checkout quotes divide the Vendure value by 100; OpenSearch and the local website-channel projection also expose KZT major units. The integration suite checks that catalog search price equals the checkout quote and that the persisted Vendure draft-order total divided by 100 equals the local order total. Reference: Vendure's [money handling documentation](https://docs.vendure.io/current/framework/core-concepts/money).
