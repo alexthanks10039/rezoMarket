@@ -12,6 +12,7 @@ import { searchCatalog } from '../modules/search/opensearch.service.js';
 import { sendOwnerLeadNotification } from '../telegram.service.js';
 import * as shopStore from './store.js';
 import * as shopDb from './db.js';
+import * as catalogImport from './catalog-import.service.js';
 
 export const shopRouter = Router();
 
@@ -490,6 +491,77 @@ shopRouter.post('/api/admin/shop/orders/:id/commerce/actions', requireAdminKey, 
 
 shopRouter.get('/api/admin/shop/analytics', requireAdminKey, (_req, res) => {
   res.json({ success: true, items: shopStore.listAnalytics() });
+});
+
+
+shopRouter.get('/api/admin/shop/imports', requireAdminKey, async (req, res) => {
+  try {
+    const items = await catalogImport.listCatalogImportBatches({ limit: req.query.limit });
+    res.json({ success: true, items });
+  } catch (error) {
+    res.status(503).json({ success: false, message: error.message || 'Import history unavailable' });
+  }
+});
+
+shopRouter.get('/api/admin/shop/imports/category-mappings', requireAdminKey, async (_req, res) => {
+  try {
+    const items = await catalogImport.listCatalogCategoryMappings();
+    res.json({ success: true, items });
+  } catch (error) {
+    res.status(503).json({ success: false, message: error.message || 'Category mappings unavailable' });
+  }
+});
+
+shopRouter.put('/api/admin/shop/imports/category-mappings', requireAdminKey, async (req, res) => {
+  try {
+    const mapping = await catalogImport.saveCatalogCategoryMapping({
+      sourcePlatform: req.body?.sourcePlatform || 'kaspi',
+      sourceCategory: req.body?.sourceCategory,
+      categorySlug: req.body?.categorySlug,
+    });
+    res.status(200).json({ success: true, mapping });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message || 'Category mapping failed' });
+  }
+});
+
+shopRouter.post('/api/admin/shop/imports/preview', requireAdminKey, async (req, res) => {
+  try {
+    const batch = await catalogImport.createCatalogImportPreview({
+      sourcePlatform: req.body?.sourcePlatform || 'kaspi',
+      sourceUrl: req.body?.sourceUrl || null,
+      rows: req.body?.rows || [],
+      categoryMappings: req.body?.categoryMappings || {},
+      operator: 'admin',
+    });
+    res.status(201).json({ success: true, batch });
+  } catch (error) {
+    const status = /maximum|non-empty|must be|only Kaspi/i.test(error.message) ? 400 : 503;
+    res.status(status).json({ success: false, message: error.message || 'Import preview failed' });
+  }
+});
+
+shopRouter.get('/api/admin/shop/imports/:id', requireAdminKey, async (req, res) => {
+  try {
+    const batch = await catalogImport.getCatalogImportBatch(req.params.id);
+    if (!batch) return res.status(404).json({ success: false, message: 'Import batch not found' });
+    res.json({ success: true, batch });
+  } catch (error) {
+    res.status(503).json({ success: false, message: error.message || 'Import batch unavailable' });
+  }
+});
+
+shopRouter.post('/api/admin/shop/imports/:id/approve', requireAdminKey, async (req, res) => {
+  if (req.body?.confirm !== true) {
+    return res.status(400).json({ success: false, message: 'Explicit confirm=true is required to publish imported products' });
+  }
+  try {
+    const batch = await catalogImport.approveCatalogImportBatch(req.params.id, { operator: 'admin' });
+    res.json({ success: true, batch });
+  } catch (error) {
+    const status = /not found|Only a preview/i.test(error.message) ? 409 : 503;
+    res.status(status).json({ success: false, message: error.message || 'Import approval failed' });
+  }
 });
 
 shopRouter.post('/api/admin/shop/import', requireAdminKey, async (_req, res) => {
