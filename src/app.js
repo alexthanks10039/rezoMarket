@@ -1,5 +1,5 @@
-import * as api from './api.js?v=1.1.0';
-import * as cartStore from './cart-store.js?v=1.1.0';
+import * as api from './api.js?v=1.2.0';
+import * as cartStore from './cart-store.js?v=1.2.0';
 
 const appRoot = document.querySelector('#app');
 let routeDefinitions;
