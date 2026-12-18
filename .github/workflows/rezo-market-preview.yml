@@ -1,0 +1,79 @@
+name: REZO MARKET preview
+
+on:
+  push:
+    branches:
+      - qa/p2-p3-virtual-journey
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: rezo-market-github-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy-preview:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout QA branch
+        uses: actions/checkout@v4
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Assemble isolated static preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf preview-dist
+          mkdir -p preview-dist/src
+          cp index.html styles.css script.js preview-dist/
+          cp -R src/. preview-dist/src/
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("preview-dist")
+          index = (root / "index.html").read_text()
+          index = index.replace(
+              "</head>",
+              '  <base href="/rezoMarket/">\\n'
+              '  <meta name="robots" content="noindex,nofollow">\\n'
+              "</head>"
+          )
+          banner = """
+          <script>
+          (() => {
+            const show = () => {
+              if (document.querySelector('[data-preview-banner]')) return;
+              const node = document.createElement('div');
+              node.dataset.previewBanner = 'true';
+              node.textContent = 'REZO MARKET · PREVIEW · ДЕМО-ДАННЫЕ — API, отправка заявок и оформление заказов отключены';
+              node.style.cssText = 'position:fixed;z-index:9999;left:12px;right:12px;bottom:12px;padding:10px 14px;border-radius:14px;background:#10294a;color:#fff;text-align:center;font:600 12px/1.4 Inter,Arial,sans-serif;box-shadow:0 8px 28px #10294a33;pointer-events:none';
+              document.body.appendChild(node);
+            };
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show, { once: true });
+            else show();
+          })();
+          </script>
+          """
+          index = index.replace("</body>", banner + "\\n</body>")
+          (root / "index.html").write_text(index)
+          (root / "404.html").write_text(index)
+          (root / "robots.txt").write_text("User-agent: *\\nDisallow: /\\n")
+          PY
+
+      - name: Upload static preview
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: preview-dist
+
+      - name: Deploy preview
+        id: deployment
+        uses: actions/deploy-pages@v4
