@@ -286,7 +286,7 @@ export const saveAdminProduct = async (payload = {}, productId = null) => {
 
 export const removeAdminProduct = async (id) => {
   if (!pool) return null;
-  const result = await pool.query("UPDATE shop_products SET is_active=false,publication_status='archived',updated_at=now() WHERE id=$1 AND is_demo=false RETURNING id", [id]);
+  const result = await pool.query("UPDATE shop_products SET is_active=false,publication_status='archived',updated_at=now() WHERE id=$1 RETURNING id", [id]);
   return result.rows[0] || null;
 };
 
