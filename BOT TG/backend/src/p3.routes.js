@@ -313,17 +313,30 @@ p3Router.post('/api/shop/account/request-otp', async (req,res) => {
   const customer = await pool.query('SELECT id FROM shop_customers WHERE phone_normalized=$1 LIMIT 1',[phoneNormalized]);
   // Same response for known and unknown contacts prevents customer enumeration.
   if (!customer.rows[0]) return res.status(202).json({success:true,message:'Если номер связан с заказами, код будет отправлен.'});
-  const recent = await pool.query(
-    "SELECT COUNT(*)::int AS total FROM shop_customer_otp_challenges WHERE phone_normalized=$1 AND created_at>now()-interval '15 minutes'",
-    [phoneNormalized]
-  );
-  if (Number(recent.rows[0]?.total || 0) >= 3) return res.status(429).json({success:false,message:'Слишком много запросов. Попробуйте позже.'});
   const code = String(randomInt(0,1000000)).padStart(6,'0');
   const challengeId = id('otp');
-  await pool.query(
-    "INSERT INTO shop_customer_otp_challenges(id,customer_id,phone_normalized,code_hash,expires_at) VALUES($1,$2,$3,$4,now()+interval '5 minutes')",
-    [challengeId,customer.rows[0].id,phoneNormalized,otpHash(phoneNormalized,code)]
-  );
+  const challengeClient = await pool.connect();
+  try {
+    await challengeClient.query('BEGIN');
+    await challengeClient.query('SELECT pg_advisory_xact_lock(hashtext($1))',[phoneNormalized]);
+    const recent = await challengeClient.query(
+      "SELECT COUNT(*)::int AS total FROM shop_customer_otp_challenges WHERE phone_normalized=$1 AND created_at>now()-interval '15 minutes'",
+      [phoneNormalized]
+    );
+    if (Number(recent.rows[0]?.total || 0) >= 3) {
+      await challengeClient.query('ROLLBACK');
+      return res.status(429).json({success:false,message:'Слишком много запросов. Попробуйте позже.'});
+    }
+    await challengeClient.query(
+      "INSERT INTO shop_customer_otp_challenges(id,customer_id,phone_normalized,code_hash,expires_at) VALUES($1,$2,$3,$4,now()+interval '5 minutes')",
+      [challengeId,customer.rows[0].id,phoneNormalized,otpHash(phoneNormalized,code)]
+    );
+    await challengeClient.query('COMMIT');
+  } catch(error) {
+    await challengeClient.query('ROLLBACK');
+    console.error('[p3.otp.request]',error.message);
+    return res.status(503).json({success:false,message:'Не удалось создать код. Попробуйте позже.'});
+  } finally { challengeClient.release(); }
   try {
     await sendPhoneOtp(phone,code);
   } catch (error) {
