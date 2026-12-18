@@ -266,6 +266,14 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
     });
     assert.equal(noTokenRecovery.response.status,401);
 
+    const missingRecovery=await request('/api/shop/cart/recovery-contact',{
+      method:'POST',
+      headers:authHeaders,
+      body:JSON.stringify({sessionId:`missing_${randomBytes(8).toString('hex')}`,consent:true}),
+      allowError:true,
+    });
+    assert.equal(missingRecovery.response.status,404,'A missing cart must not be accepted for recovery');
+
     const recoverySessionId=`integration_recovery_${randomBytes(8).toString('hex')}`;
     await request('/api/shop/cart',{method:'POST',body:JSON.stringify({sessionId:recoverySessionId})});
     await request('/api/shop/cart/items',{method:'POST',body:JSON.stringify({sessionId:recoverySessionId,productId:selectedProduct.slug,quantity:1})});
