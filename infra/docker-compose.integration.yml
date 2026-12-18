@@ -1,5 +1,5 @@
 # Isolated integration overlay for REZO MARKET.
-# Run with: docker compose -p rezo-market-integration -f infra/docker-compose.yml -f infra/docker-compose.integration.yml --env-file infra/.env.integration up -d postgres redis opensearch backend-svet vendure-server vendure-worker vendure-worker
+# Run with: docker compose -p rezo-market-integration -f infra/docker-compose.yml -f infra/docker-compose.integration.yml --env-file infra/.env.integration up -d postgres redis opensearch backend-svet vendure-server vendure-worker
 # All state is stored in integration-only volumes and all published ports are separate.
 services:
   postgres:
