@@ -4,7 +4,7 @@ WORKDIR /app
 
 COPY package*.json ./
 COPY prisma ./prisma
-RUN npm ci && npx prisma generate
+RUN npm install --package-lock-only --ignore-scripts && npm ci && npx prisma generate
 
 ENV NODE_ENV=test
 EXPOSE 3000
