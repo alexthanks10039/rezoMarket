@@ -1074,6 +1074,23 @@ const renderAccount = async () => {
         showToast('Товары из заказа больше недоступны. Обратитесь к менеджеру.', 'error');
       }
     }));
+    target.querySelectorAll('[data-address-remove]').forEach(button=>button.addEventListener('click',async()=>{
+      try { await api.deleteAccountAddress(button.dataset.addressRemove,token); renderAccount(); }
+      catch(error) { showToast(error.message || 'Не удалось удалить адрес','error'); }
+    }));
+    target.querySelectorAll('[data-favorite-remove]').forEach(button=>button.addEventListener('click',async()=>{
+      try { await api.removeAccountFavorite(button.dataset.favoriteRemove,token); renderAccount(); }
+      catch(error) { showToast(error.message || 'Не удалось удалить товар','error'); }
+    }));
+    target.querySelector('[data-address-form]')?.addEventListener('submit',async(event)=>{
+      event.preventDefault();
+      const form=event.currentTarget;
+      const data=new FormData(form);
+      const payload=Object.fromEntries(data.entries());
+      payload.isDefault=form.isDefault.checked;
+      try { await api.saveAccountAddress(payload,token); showToast('Адрес сохранён'); renderAccount(); }
+      catch(error) { showToast(error.message || 'Не удалось сохранить адрес','error'); }
+    });
     target.querySelector('[data-account-logout]')?.addEventListener('click', () => { localStorage.removeItem('rezo_market_account_token'); renderAccount(); });
   } catch (error) {
     target.innerHTML = `<h2>Не удалось загрузить историю</h2><p>${escapeHtml(error.message)}</p><p>Восстановите доступ через подтверждение номера телефона выше.</p>`;
