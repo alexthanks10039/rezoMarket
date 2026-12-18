@@ -14,7 +14,8 @@ import java.util.*;
 
 final class LocalApi extends NanoHTTPD {
   private final Db db;
-  LocalApi(Context context) { super("127.0.0.1", 8765); db = new Db(context); }
+  private final Context context;
+  LocalApi(Context context) { super("127.0.0.1", 8765); this.context=context; db = new Db(context); }
 
   static final class Db extends SQLiteOpenHelper {
     Db(Context c) { super(c, "rezomarket-local-v3.db", null, 3); }
@@ -99,11 +100,36 @@ final class LocalApi extends NanoHTTPD {
     String path=s.getUri(),method=s.getMethod().name();Map<String,String> q=s.getParms(),files=new HashMap<>();
     JSONObject b=readBody(s,files);SQLiteDatabase d=db.getWritableDatabase();
     try{
+      if(!path.startsWith("/api/"))return staticAsset(path);
       if(path.equals("/api/health"))return json(obj("ok",true,"mode","offline","database","sqlite"));
       if(path.startsWith("/api/shop/media/")){String mid=path.substring(path.lastIndexOf('/')+1);Cursor c=d.rawQuery("SELECT mime,data FROM media WHERE id=?",new String[]{mid});if(!c.moveToFirst()){c.close();return error(404,"Медиа не найдено");}String mime=c.getString(0),data=c.getString(1);c.close();return newFixedLengthResponse(Response.Status.OK,mime,new ByteArrayInputStream(Base64.decode(data,Base64.DEFAULT)),Base64.decode(data,Base64.DEFAULT).length);}
       if(path.startsWith("/api/admin/"))return admin(s,path,method,q,b,d);
       return shop(s,path,method,q,b,d);
     }catch(Exception e){return error(400,e.getMessage()==null?"Ошибка локального API":e.getMessage());}
+  }
+
+  Response staticAsset(String path) {
+    String asset=path.equals("/")?"index.html":path.substring(1);
+    try {
+      InputStream in=context.getAssets().open(asset);ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n;
+      while((n=in.read(buf))>0)out.write(buf,0,n);in.close();byte[] data=out.toByteArray();
+      String mime="application/octet-stream";
+      if(asset.endsWith(".html"))mime="text/html; charset=utf-8";
+      else if(asset.endsWith(".css"))mime="text/css; charset=utf-8";
+      else if(asset.endsWith(".js")||asset.endsWith(".mjs"))mime="application/javascript; charset=utf-8";
+      else if(asset.endsWith(".json"))mime="application/json; charset=utf-8";
+      else if(asset.endsWith(".svg"))mime="image/svg+xml";
+      else if(asset.endsWith(".png"))mime="image/png";
+      else if(asset.endsWith(".jpg")||asset.endsWith(".jpeg"))mime="image/jpeg";
+      else if(asset.endsWith(".webp"))mime="image/webp";
+      else if(asset.endsWith(".gif"))mime="image/gif";
+      else if(asset.endsWith(".woff2"))mime="font/woff2";
+      else if(asset.endsWith(".woff"))mime="font/woff";
+      else if(asset.endsWith(".ttf"))mime="font/ttf";
+      return newFixedLengthResponse(Response.Status.OK,mime,new ByteArrayInputStream(data),data.length);
+    } catch(Exception e) {
+      return newFixedLengthResponse(Response.Status.NOT_FOUND,"text/plain; charset=utf-8","Asset not found: "+asset);
+    }
   }
 
   Response shop(IHTTPSession s,String p,String m,Map<String,String> q,JSONObject b,SQLiteDatabase d)throws Exception{
