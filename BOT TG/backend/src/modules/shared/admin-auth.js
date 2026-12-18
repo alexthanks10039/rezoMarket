@@ -52,10 +52,21 @@ export const canAccess = (role, method, path) => {
   return false;
 };
 
+const isDevModeAllowed = () =>
+  process.env.REZO_DEV_MODE === 'true' &&
+  ['development', 'test', 'preview'].includes(String(process.env.REZO_ENVIRONMENT || '').toLowerCase());
+
 export const requireAdminKey = (req, res, next) => {
+  // Temporary developer bypass. It is fail-closed unless BOTH explicit
+  // environment flags are set; production is never an allowed environment.
+  if (req.headers['x-admin-dev-mode'] === 'true' && isDevModeAllowed()) {
+    req.adminRole = 'owner';
+    req.adminDevMode = true;
+    return next();
+  }
   const key = req.headers['x-admin-key'];
   const role = roleForKey(key);
-  if (!role) return res.status(403).json({ success: false, message: 'Admin key required' });
+  if (!role) return res.status(403).json({ success: false, message: 'Admin key required or Dev Mode is disabled for this environment' });
   if (!canAccess(role, req.method, req.originalUrl || req.path)) {
     return res.status(403).json({ success: false, message: 'Недостаточно прав для этой операции', role });
   }
