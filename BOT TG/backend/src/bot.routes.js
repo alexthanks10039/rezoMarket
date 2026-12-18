@@ -299,7 +299,7 @@ const handleShopOrderCallback = async ({ data, chatId, messageId }) => {
     order.city ? `Город: ${order.city}` : '',
     order.address ? `Адрес: ${order.address}` : '',
     order.comment ? `Комментарий: ${order.comment}` : '',
-  ].filter(Boolean).join('\\n');
+  ].filter(Boolean).join('\n');
   await safeEditOrSend({chatId,messageId,text,replyMarkup:shopOrderKeyboard(orderId)});
 };
 
