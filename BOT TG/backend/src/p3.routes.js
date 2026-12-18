@@ -325,6 +325,10 @@ p3Router.post('/api/shop/account/request-otp', async (req,res) => {
   if (phoneNormalized.length < 7 || phoneNormalized.length > 15) return res.status(400).json({success:false,message:'Укажите корректный номер телефона'});
   const secret = String(process.env.OTP_SECRET || '');
   if (secret.length < 32) return res.status(503).json({success:false,message:'Phone verification is not configured'});
+  const smsDryRun = process.env.INTEGRATION_ENVIRONMENT === 'isolated' && process.env.SMS_DRY_RUN === 'true' && process.env.INTEGRATION_DATABASE_ISOLATED === 'true';
+  if (!smsDryRun && (!String(process.env.SMS_API_URL || '').trim() || !String(process.env.SMS_API_TOKEN || '').trim())) {
+    return res.status(503).json({success:false,message:'Phone verification is not configured'});
+  }
   const customer = await pool.query('SELECT id FROM shop_customers WHERE phone_normalized=$1 LIMIT 1',[phoneNormalized]);
   // Same response for known and unknown contacts prevents customer enumeration.
   if (!customer.rows[0]) return res.status(202).json({success:true,message:'Если номер связан с заказами, код будет отправлен.'});
@@ -357,7 +361,7 @@ p3Router.post('/api/shop/account/request-otp', async (req,res) => {
   } catch (error) {
     await pool.query('DELETE FROM shop_customer_otp_challenges WHERE id=$1',[challengeId]);
     console.error('[p3.otp.delivery_failed]',error.message);
-    return res.status(503).json({success:false,message:'Не удалось отправить код. Попробуйте позже.'});
+    return res.status(202).json({success:true,message:'Если номер связан с заказами, код будет отправлен.'});
   }
   const response = {success:true,message:'Если номер связан с заказами, код будет отправлен.'};
   if (process.env.INTEGRATION_ENVIRONMENT === 'isolated' && process.env.SMS_DRY_RUN === 'true' && process.env.INTEGRATION_DATABASE_ISOLATED === 'true') response.debugCode = code;
