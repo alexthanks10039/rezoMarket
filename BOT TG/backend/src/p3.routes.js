@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { randomBytes, createHash } from 'node:crypto';
 import { pool, quoteCheckout } from './shop/db.js';
 import { requireAdminKey } from './modules/shared/admin-auth.js';
-import { sendMessage } from './telegram.service.js';
+import { sendOwnerShopNotification } from './telegram.service.js';
 import { quoteVendureCheckout, createVendureDraftOrderFromShopOrder } from './modules/integrations/vendure/vendure.order.service.js';
 
 export const p3Router = Router();
@@ -50,8 +50,7 @@ const deliverNotification = async (outboxId) => {
 
   try {
     const payload = row.payload || {};
-    if (!process.env.OWNER_ID) throw new Error('OWNER_ID is not configured');
-    await sendMessage({ chatId: process.env.OWNER_ID, text: payload.text || 'Новое событие REZO MARKET' });
+    await sendOwnerShopNotification({ text: payload.text || 'Новое событие REZO MARKET' });
     await pool.query("UPDATE shop_notification_outbox SET status='sent',sent_at=now(),last_error=NULL,updated_at=now() WHERE id=$1", [outboxId]);
     return true;
   } catch (error) {
