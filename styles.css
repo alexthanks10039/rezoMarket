@@ -2206,3 +2206,118 @@ body{
 .rezo-about-info .kicker{font-size:.68rem;letter-spacing:.16em;color:#3972cf;font-weight:800}.rezo-about-info h2{margin:10px 0;font-size:1.55rem;letter-spacing:-.04em}.rezo-about-info p{color:#718198;line-height:1.65}
 .rezo-about-bottom{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:26px 30px;border-radius:22px;background:rgba(36,89,214,.08);border:1px solid rgba(36,89,214,.12)}.rezo-about-bottom h2{margin:8px 0 0;font-size:1.55rem;letter-spacing:-.04em}
 @media(max-width:820px){.rezo-home-banner{grid-template-columns:1fr;min-height:0;margin:16px 0;border-radius:25px}.rezo-banner-content{padding:30px 23px 20px}.rezo-banner-content h1{font-size:clamp(3rem,13vw,4.7rem);margin:24px 0 14px}.rezo-banner-content>p{font-size:.92rem}.rezo-banner-actions{gap:16px;margin-top:24px}.rezo-banner-foot{padding-top:32px;font-size:.55rem}.rezo-banner-art{min-height:260px}.ring-a{width:240px;height:240px}.ring-b{width:170px;height:170px}.orb-a{width:145px;height:145px}.orb-b{width:58px;height:58px}.rezo-art-glass{width:190px;height:112px;border-radius:17px}.rezo-art-glass strong{font-size:1.7rem}.rezo-art-tag{font-size:.48rem;padding:7px 10px}.rezo-about-info{grid-template-columns:1fr}.rezo-about-bottom{align-items:flex-start;flex-direction:column;padding:22px}}
+
+/* REZO MARKET 1.4.1 — refined motion and visual cleanup */
+.rezo-home-banner{
+  isolation:isolate;
+  contain:paint;
+  background-size:180% 180%;
+  animation:rezo-banner-drift 18s ease-in-out infinite alternate;
+}
+.rezo-home-banner::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:0;
+  pointer-events:none;
+  opacity:.32;
+  background:linear-gradient(112deg,transparent 25%,rgba(151,211,255,.12) 46%,transparent 63%);
+  background-size:220% 100%;
+  animation:rezo-light-sweep 12s ease-in-out infinite;
+}
+.rezo-banner-content{z-index:2}
+.rezo-banner-kicker{animation:rezo-rise-in .7s .08s both}
+.rezo-banner-content h1{animation:rezo-rise-in .85s .18s both}
+.rezo-banner-content>p{animation:rezo-rise-in .8s .3s both}
+.rezo-banner-actions{animation:rezo-rise-in .8s .42s both}
+.rezo-banner-foot{animation:rezo-rise-in .8s .55s both}
+.rezo-banner-art{z-index:1;perspective:900px}
+.rezo-art-ring.ring-a{animation:rezo-ring-breathe 9s ease-in-out infinite}
+.rezo-art-ring.ring-b{transform:translate(-50%,-50%);animation:rezo-spin 48s linear infinite}
+.rezo-art-orb.orb-a{animation:rezo-orb-float 8s ease-in-out infinite;will-change:transform}
+.rezo-art-orb.orb-b{animation:rezo-orb-float-small 7s ease-in-out infinite}
+.rezo-art-glass{
+  transform:translate(-50%,-50%) rotate(-9deg);
+  animation:rezo-glass-float 7s ease-in-out infinite;
+  will-change:transform;
+}
+.rezo-art-glass::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  pointer-events:none;
+  background:linear-gradient(115deg,transparent 20%,rgba(255,255,255,.24) 48%,transparent 70%);
+  background-size:220% 100%;
+  animation:rezo-glass-sheen 8s ease-in-out infinite;
+}
+.rezo-art-tag{animation:rezo-tag-float 6s ease-in-out infinite}
+.rezo-art-tag.tag-b{animation-delay:-3s}
+.rezo-banner-cta{transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s ease,filter .35s ease}
+.rezo-banner-cta:hover{transform:translateY(-4px);box-shadow:0 18px 42px rgba(55,124,230,.42);filter:saturate(1.08)}
+.rezo-banner-about{transition:color .25s ease,transform .25s ease}
+.rezo-banner-about:hover{color:#fff;transform:translateX(3px)}
+.rezo-home-products .section-heading{animation:rezo-rise-in .75s .12s both}
+.rezo-home-products [data-home-demo-grid]>.product-card{
+  animation:rezo-card-enter .7s both;
+  transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s ease,border-color .35s ease;
+}
+.rezo-home-products [data-home-demo-grid]>.product-card:nth-child(1){animation-delay:.08s}
+.rezo-home-products [data-home-demo-grid]>.product-card:nth-child(2){animation-delay:.16s}
+.rezo-home-products [data-home-demo-grid]>.product-card:nth-child(3){animation-delay:.24s}
+.rezo-home-products [data-home-demo-grid]>.product-card:nth-child(4){animation-delay:.32s}
+.rezo-home-products [data-home-demo-grid]>.product-card:hover{
+  transform:translateY(-7px);
+  border-color:rgba(87,145,226,.28);
+  box-shadow:0 28px 58px rgba(24,54,95,.14);
+}
+.rezo-home-products .product-card-image{transition:transform .55s cubic-bezier(.2,.8,.2,1),filter .55s ease}
+.rezo-home-products .product-card:hover .product-card-image{transform:scale(1.035);filter:saturate(1.06)}
+.rezo-home-products .section-footer .button{transition:transform .3s ease,box-shadow .3s ease}
+.rezo-home-products .section-footer .button:hover{transform:translateY(-3px);box-shadow:0 16px 34px rgba(36,89,214,.2)}
+@keyframes rezo-banner-drift{0%{background-position:0% 50%}100%{background-position:100% 50%}}
+@keyframes rezo-light-sweep{0%,20%{background-position:130% 0}70%,100%{background-position:-130% 0}}
+@keyframes rezo-rise-in{from{opacity:0;transform:translate3d(0,18px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes rezo-card-enter{from{opacity:0;transform:translate3d(0,22px,0) scale(.985)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+@keyframes rezo-ring-breathe{0%,100%{opacity:.48;scale:.96}50%{opacity:.9;scale:1.035}}
+@keyframes rezo-orb-float{0%,100%{transform:translate(-50%,-50%) translateY(0) scale(1)}50%{transform:translate(-50%,-54%) scale(1.045)}}
+@keyframes rezo-orb-float-small{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(-10px,13px,0)}}
+@keyframes rezo-glass-float{0%,100%{transform:translate(-50%,-50%) rotate(-9deg)}50%{transform:translate(-50%,calc(-50% - 10px)) rotate(-6deg)}}
+@keyframes rezo-glass-sheen{0%,35%{background-position:150% 0}75%,100%{background-position:-150% 0}}
+@keyframes rezo-tag-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@media(max-width:820px){
+  .rezo-home-banner{contain:layout paint}
+  .rezo-banner-content{min-width:0}
+  .rezo-banner-content h1{max-width:100%;font-size:clamp(2.8rem,12vw,4.4rem);letter-spacing:-.075em;overflow-wrap:normal}
+  .rezo-banner-foot{align-items:flex-start;flex-wrap:wrap;letter-spacing:.1em}
+  .rezo-banner-foot span:last-child{max-width:58%;text-align:right}
+  .rezo-banner-art{min-height:250px}
+  .rezo-art-tag.tag-a{left:5%;top:17%}
+  .rezo-art-tag.tag-b{right:5%;bottom:15%}
+  .rezo-home-products{overflow:hidden}
+  .rezo-home-products .grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:520px){
+  .rezo-home-banner{margin:14px 0;border-radius:22px}
+  .rezo-banner-content{padding:28px 20px 16px}
+  .rezo-banner-content h1{font-size:clamp(2.65rem,12.2vw,3.65rem);line-height:.96}
+  .rezo-banner-actions{align-items:flex-start;flex-direction:column;gap:15px}
+  .rezo-banner-cta{max-width:100%}
+  .rezo-banner-foot{padding-top:28px}
+  .rezo-banner-foot span:last-child{max-width:54%}
+  .rezo-banner-art{min-height:225px}
+  .ring-a{width:210px;height:210px}
+  .ring-b{width:150px;height:150px}
+  .orb-a{width:128px;height:128px}
+  .rezo-art-glass{width:170px;height:104px}
+  .rezo-art-glass strong{font-size:1.5rem}
+  .rezo-art-tag{font-size:.43rem;padding:6px 8px}
+  .rezo-home-products .grid-4{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){
+  .rezo-home-banner,.rezo-home-banner::after,.rezo-banner-content>*,
+  .rezo-art-ring,.rezo-art-orb,.rezo-art-glass,.rezo-art-tag,
+  .rezo-home-products .section-heading,.rezo-home-products [data-home-demo-grid]>.product-card{
+    animation:none!important;opacity:1!important;transform:none!important
+  }
+}
