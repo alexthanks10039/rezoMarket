@@ -54,9 +54,26 @@ jobs:
               if (document.querySelector('[data-preview-banner]')) return;
               const node = document.createElement('div');
               node.dataset.previewBanner = 'true';
+              node.setAttribute('role', 'status');
               node.textContent = 'REZO MARKET · PREVIEW · ДЕМО-ДАННЫЕ — API, отправка заявок и оформление заказов отключены';
-              node.style.cssText = 'position:fixed;z-index:9999;left:12px;right:12px;bottom:12px;padding:10px 14px;border-radius:14px;background:#10294a;color:#fff;text-align:center;font:600 12px/1.4 Inter,Arial,sans-serif;box-shadow:0 8px 28px #10294a33;pointer-events:none';
+              node.style.cssText = 'position:fixed;z-index:29;left:50%;right:auto;bottom:calc(var(--preview-nav-offset, 0px) + env(safe-area-inset-bottom, 0px) + 12px);width:min(920px,calc(100vw - 24px));box-sizing:border-box;padding:10px 14px;border-radius:14px;background:#10294a;color:#fff;text-align:center;font:600 12px/1.4 Inter,Arial,sans-serif;box-shadow:0 8px 28px #10294a33;pointer-events:none;transform:translateX(-50%);';
               document.body.appendChild(node);
+
+              // Keep the disclosure above the fixed mobile navigation on every viewport.
+              const nav = document.querySelector('[data-mobile-nav]');
+              const updatePosition = () => {
+                const isVisible = nav && window.getComputedStyle(nav).display !== 'none';
+                const navHeight = isVisible ? nav.getBoundingClientRect().height : 0;
+                node.style.setProperty('--preview-nav-offset', `${Math.ceil(navHeight)}px`);
+              };
+              updatePosition();
+              if (nav && 'ResizeObserver' in window) {
+                const observer = new ResizeObserver(updatePosition);
+                observer.observe(nav);
+              }
+              window.addEventListener('resize', updatePosition, { passive: true });
+              window.addEventListener('orientationchange', updatePosition, { passive: true });
+              window.visualViewport?.addEventListener('resize', updatePosition, { passive: true });
             };
             if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show, { once: true });
             else show();
