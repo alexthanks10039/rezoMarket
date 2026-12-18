@@ -377,7 +377,7 @@ p3Router.post('/api/shop/account/verify-otp', async (req,res) => {
     await client.query('UPDATE shop_customers SET phone_verified_at=now(),updated_at=now() WHERE id=$1',[challenge.rows[0].customer_id]);
     const accessToken = randomBytes(32).toString('hex');
     await client.query(
-      "INSERT INTO shop_customer_access_tokens(id,customer_id,order_id,token_hash,expires_at) VALUES($1,$2,NULL,$3,now()+interval '30 days')",
+      "INSERT INTO shop_customer_access_tokens(id,customer_id,order_id,token_hash,expires_at,scope) VALUES($1,$2,NULL,$3,now()+interval '30 days','customer')",
       [id('access'),challenge.rows[0].customer_id,hashToken(accessToken)]
     );
     await client.query('COMMIT');
@@ -394,9 +394,11 @@ p3Router.get('/api/shop/account/orders', async (req,res) => {
   const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i,'').trim();
   if (token.length < 32) return res.status(401).json({ success:false,message:'Account token required' });
   const tokenRecord = await pool.query(
-    `SELECT customer_id,order_id FROM shop_customer_access_tokens
-     WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at>now()
-     ORDER BY created_at DESC LIMIT 1`, [hashToken(token)]
+    `SELECT t.customer_id,t.order_id,t.scope FROM shop_customer_access_tokens t
+     LEFT JOIN shop_customers c ON c.id=t.customer_id
+     WHERE t.token_hash=$1 AND t.revoked_at IS NULL AND t.expires_at>now()
+       AND (t.order_id IS NOT NULL OR (t.scope='customer' AND c.phone_verified_at IS NOT NULL))
+     ORDER BY t.created_at DESC LIMIT 1`, [hashToken(token)]
   );
   if (!tokenRecord.rows[0]) return res.status(401).json({ success:false,message:'Account token is invalid or expired' });
   const orders = tokenRecord.rows[0].order_id
