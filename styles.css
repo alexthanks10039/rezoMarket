@@ -2446,3 +2446,27 @@ body{
 @media(max-width:640px){.notfound-page{min-height:calc(100svh - 70px);padding:20px 20px 16px}.notfound-topline{align-items:flex-start}.notfound-status{font-size:7px;letter-spacing:.1em;padding-top:10px}.notfound-brand{font-size:12px}.notfound-brand-mark{width:29px;height:29px}.notfound-content{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:0;margin:22px auto 16px}.notfound-copy{padding:10px 0 0}.notfound-copy h1{font-size:clamp(76px,21vw,112px);margin:19px 0 16px}.notfound-lead{font-size:19px}.notfound-sub{font-size:13px}.notfound-actions{margin-top:22px;gap:9px}.notfound-primary,.notfound-secondary{min-height:46px;padding:0 15px;font-size:12px;gap:10px}.notfound-hint{margin-top:22px;font-size:8px}.notfound-visual{min-height:300px;margin-top:-3px;overflow:visible}.notfound-core{width:142px}.notfound-core-number{font-size:48px}.orbit-one{width:245px;height:245px}.orbit-two{width:300px;height:175px}.orbit-three{width:205px;height:310px}.float-a{left:1%;top:22%}.float-b{right:0;bottom:18%}.notfound-coordinates{right:5%;top:8%;font-size:7px}.notfound-bottom{font-size:7px;letter-spacing:.1em}.notfound-live{font-size:7px}}
 @media(max-width:380px){.notfound-page{padding-inline:15px}.notfound-status{font-size:6px}.notfound-actions{flex-direction:column;align-items:stretch}.notfound-primary,.notfound-secondary{width:100%}.notfound-visual{min-height:265px}.notfound-hint{font-size:7px}}
 @media(prefers-reduced-motion:reduce){.notfound-page *, .notfound-page *:before,.notfound-page *:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition:none!important}}
+
+
+/* P2 admin workspace */
+.admin-p2{display:grid;gap:16px;margin-top:18px}
+.admin-p2-card{min-width:0}
+.admin-p2-order{align-items:center}
+.admin-p2-order>span{flex:1;min-width:0}
+.admin-p2-order small{display:block;line-height:1.5;overflow-wrap:anywhere}
+.admin-p2 .admin-inline{gap:10px}
+.admin-p2 .admin-inline>div{display:grid;gap:4px;min-width:110px;padding:12px;border:1px solid var(--line,rgba(255,255,255,.12));border-radius:12px;background:var(--surface,rgba(255,255,255,.04))}
+.admin-p2 .admin-inline>div strong{font-size:20px}
+.admin-p2 .admin-inline>div small{font-size:11px;color:var(--muted,#929bad)}
+.admin-p2 .admin-channel-row{display:grid;grid-template-columns:100px minmax(140px,1fr) auto auto;align-items:center;padding:10px 0;border-bottom:1px solid var(--line,rgba(255,255,255,.1))}
+.admin-p2 .admin-channel-row input[name="title"]{min-width:0;width:100%;padding:10px;border:1px solid var(--line,rgba(255,255,255,.14));border-radius:10px;background:var(--surface,rgba(255,255,255,.05));color:inherit}
+.admin-p2 select{max-width:100%;padding:9px 11px;border:1px solid var(--line,rgba(255,255,255,.14));border-radius:10px;background:var(--surface,rgba(255,255,255,.05));color:inherit}
+.admin-p2 .admin-check{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.admin-p2 .admin-check input{width:auto}
+@media(max-width:650px){
+ .admin-p2-order{align-items:flex-start;flex-direction:column}
+ .admin-p2 .admin-channel-row{grid-template-columns:1fr 1fr;gap:9px}
+ .admin-p2 .admin-channel-row strong{grid-column:1/-1}
+ .admin-p2 .admin-channel-row input[name="title"]{grid-column:1/-1}
+ .admin-p2 .admin-channel-row button{justify-self:start}
+}
