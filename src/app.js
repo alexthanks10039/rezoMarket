@@ -436,6 +436,7 @@ const renderProductCard = (product) => {
       ${marketplaceLinks.length ? renderMarketplaceActions(product, true) : ''}
       <div class="product-actions">
         ${product.isDemo ? '<span class="demo-order-note">Демонстрационная позиция</span>' : kaspiOnly ? '<span class="demo-order-note">Покупка через Kaspi</span>' : '<button class="button button-sm button-secondary" data-action="add-to-cart" data-product-id="' + product.id + '">В корзину</button>'}
+        ${product.isDemo ? '' : '<button class="button button-sm button-ghost" data-action="add-favorite" data-product-id="' + product.id + '" aria-label="Добавить в избранное">♡</button>'}
         <a class="product-details-link" data-link href="${getRouteHref(`/product/${product.slug}`)}">Подробнее</a>
       </div>
     </div>
@@ -444,6 +445,18 @@ const renderProductCard = (product) => {
     event.preventDefault();
     event.stopPropagation();
     await handleAddToCart(product.id);
+  });
+  card.querySelector('[data-action="add-favorite"]')?.addEventListener('click', async (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const token = localStorage.getItem('rezo_market_account_token');
+    if (!token) { navigate('/account'); showToast('Подтвердите телефон, чтобы сохранять избранное'); return; }
+    try {
+      await api.addAccountFavorite(product.id, token);
+      showToast('Товар добавлен в избранное');
+    } catch (error) {
+      showToast(error.message || 'Не удалось добавить товар. Подтвердите телефон.', 'error');
+    }
   });
   return card;
 };
