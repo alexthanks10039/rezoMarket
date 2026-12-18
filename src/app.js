@@ -81,40 +81,33 @@ const syncViewportWidth = () => {
 
 const getCurrentPath = () => {
   if (window.location.hash.startsWith('#/')) {
-    const hash = window.location.hash.slice(1);
-    return hash.split('?')[0] || '/';
+    return window.location.hash.slice(1).split('?')[0] || '/';
   }
   const pathname = window.location.pathname || '/';
-  if (pathname.endsWith('index.html')) {
-    return '/';
-  }
-  return pathname;
+  return pathname.endsWith('index.html') ? '/' : pathname;
 };
 
 const getQueryParams = () => {
-  const source = window.location.hash.startsWith('#/') ? window.location.hash.slice(1) : window.location.search;
-  const queryString = source.includes('?') ? source.split('?')[1] : '';
+  const source = window.location.hash.startsWith('#/')
+    ? window.location.hash.slice(1)
+    : window.location.search;
+  const queryString = source.includes('?') ? source.split('?')[1] : source.replace(/^\?/, '');
   const params = new URLSearchParams(queryString);
   const result = {};
-  params.forEach((value, key) => {
-    result[key] = value;
-  });
+  params.forEach((value, key) => { result[key] = value; });
   return result;
 };
 
 const buildUrl = (path, params = {}) => {
   const search = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {
-    if (value != null && String(value).trim() !== '') {
-      search.set(key, String(value));
-    }
+    if (value != null && String(value).trim() !== '') search.set(key, String(value));
   });
   const query = search.toString();
-  const route = path.startsWith('#') ? path : `#${path}`;
-  return `${route}${query ? `?${query}` : ''}`;
+  return `${path.startsWith('#/') ? path.slice(1) : path}${query ? `?${query}` : ''}`;
 };
 
-const getRouteHref = (path) => (path.startsWith('#') ? path : `#${path}`);
+const getRouteHref = (path) => (path.startsWith('#/') ? path.slice(1) : path);
 
 const getAdminBackdrop = () => document.querySelector('[data-admin-backdrop]');
 const setAdminModalOpen = (isOpen) => {
@@ -1084,13 +1077,11 @@ routeDefinitions = [
 ];
 
 const navigate = (path, options = {}) => {
-  const route = path.startsWith('#') ? path : `#${path}`;
-  if (window.location.hash !== route) {
-    if (options.replace) {
-      window.history.replaceState({}, '', route);
-    } else {
-      window.history.pushState({}, '', route);
-    }
+  const route = path.startsWith('#/') ? path.slice(1) : path;
+  const current = `${window.location.pathname}${window.location.search}`;
+  if (current !== route || window.location.hash.startsWith('#/')) {
+    if (options.replace) window.history.replaceState({}, '', route);
+    else window.history.pushState({}, '', route);
   }
   renderRoute();
 };
