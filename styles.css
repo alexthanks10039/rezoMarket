@@ -3060,3 +3060,19 @@ img, video, iframe, canvas, input, select, textarea, button {
 [data-address-form] input:invalid:not(:placeholder-shown) {
   border-color: rgba(190, 54, 54, .55);
 }
+
+
+/* Static sitemap */
+.sitemap-page { padding-bottom:36px; }
+.rezo-banner-actions { flex-wrap:wrap; }
+.sitemap-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; margin-top:28px; }
+.sitemap-card { padding:26px; border:1px solid var(--border); border-radius:22px; background:rgba(255,255,255,.78); box-shadow:0 16px 42px rgba(15,23,42,.05); }
+.sitemap-index { color:var(--accent); font-size:12px; font-weight:800; letter-spacing:.12em; }
+.sitemap-card h2 { margin:10px 0 18px; font-size:21px; }
+.sitemap-card ul { list-style:none; padding:0; margin:0; }
+.sitemap-card li + li { border-top:1px solid var(--border); }
+.sitemap-card li a { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 0; color:var(--text); font-size:14px; transition:color .18s ease,transform .18s ease; }
+.sitemap-card li a:hover { color:var(--accent); transform:translateX(3px); }
+.sitemap-card li a span:last-child { color:var(--muted); }
+.sitemap-note { margin-top:20px; color:var(--muted); font-size:13px; }
+@media (max-width:760px) { .sitemap-grid { grid-template-columns:1fr; gap:12px; } .sitemap-card { padding:21px; } }
