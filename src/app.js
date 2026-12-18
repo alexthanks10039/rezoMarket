@@ -1,5 +1,5 @@
-import * as api from './api.js?v=1.2.2';
-import * as cartStore from './cart-store.js?v=1.2.2';
+import * as api from './api.js?v=1.3.0';
+import * as cartStore from './cart-store.js?v=1.3.0';
 
 const appRoot = document.querySelector('#app');
 let routeDefinitions;
@@ -212,8 +212,9 @@ const renderHeader = () => {
     { href: '/catalog', label: 'Каталог', icon: '▦' },
     { href: '/selection', label: 'Помощь с выбором', icon: '⌕' },
     { href: '/contacts', label: 'О магазине', icon: '✦' },
+    { href: '/cart', label: 'Корзина', icon: '▣' },
   ];
-  header.innerHTML = `<div class="header-start"><a class="brand" data-link href="${getRouteHref('/')}"><span class="brand-mark"></span><span class="brand-title">REZO MARKET</span></a><div class="brand-subtitle">Товары для повседневных задач</div></div><div class="header-center"><nav class="desktop-menu">${navLinks.map(item => createNavItem(item.href, item.label, item.icon, item.href === '/' ? path === '/' : path.startsWith(item.href))).join('')}</nav></div><div class="header-actions"><a class="button button-primary" data-link href="${getRouteHref('/catalog')}">Открыть каталог</a><a class="button button-secondary" data-link href="${getRouteHref('/selection')}">Помочь с выбором</a></div>`;
+  header.innerHTML = `<div class="header-start"><a class="brand" data-link href="${getRouteHref('/')}"><span class="brand-mark"><i></i></span><span class="brand-title">REZO <b>MARKET</b></span></a><div class="brand-subtitle">Маркетплейс повседневных решений</div></div><div class="header-center"><nav class="desktop-menu">${navLinks.map(item => createNavItem(item.href, item.label, item.icon, item.href === '/' ? path === '/' : path.startsWith(item.href))).join('')}</nav></div><div class="header-actions"><a class="header-cart" data-link href="${getRouteHref('/cart')}" aria-label="Корзина">Корзина <span data-cart-count></span></a><a class="button button-primary" data-link href="${getRouteHref('/catalog')}">Каталог <span aria-hidden="true">↗</span></a></div>`;
 };
 
 const renderFooter = () => {
@@ -225,7 +226,7 @@ const renderFooter = () => {
 const renderMobileNav = () => {
   const nav = document.querySelector('[data-mobile-nav]');
   if (!nav) return;
-  nav.innerHTML = `<a class="mobile-nav-item" data-link href="${getRouteHref('/')}"><span>⌂</span><span>Главная</span></a><a class="mobile-nav-item" data-link href="${getRouteHref('/catalog')}"><span>▦</span><span>Каталог</span></a><a class="mobile-nav-item" data-link href="${getRouteHref('/selection')}"><span>⌕</span><span>Подбор</span></a><a class="mobile-nav-item" data-link href="${getRouteHref('/contacts')}"><span>✦</span><span>Контакты</span></a>`;
+  nav.innerHTML = `<a class="mobile-nav-item" data-link href="${getRouteHref('/')}"><span>⌂</span><span>Главная</span></a><a class="mobile-nav-item" data-link href="${getRouteHref('/catalog')}"><span>▦</span><span>Каталог</span></a><a class="mobile-nav-item" data-link href="${getRouteHref('/selection')}"><span>⌕</span><span>Подбор</span></a><a class="mobile-nav-item" data-link href="${getRouteHref('/cart')}"><span>▣</span><span>Корзина</span></a><a class="mobile-nav-item" data-link href="${getRouteHref('/contacts')}"><span>✦</span><span>Контакты</span></a>`;
 };
 
 const renderLoading = (message = 'Загрузка...') => {
@@ -353,28 +354,69 @@ const renderCategoryGrid = () => {
   return element;
 };
 
+const getMarketplaceLinks = (product) => {
+  const candidates = [
+    ...(Array.isArray(product?.marketplaces) ? product.marketplaces : []),
+    ...(Array.isArray(product?.externalLinks) ? product.externalLinks : []),
+    ...(Array.isArray(product?.sourceLinks) ? product.sourceLinks : []),
+    { name: 'Kaspi', url: product?.kaspiUrl },
+    { name: 'Магазин', url: product?.marketplaceUrl || product?.externalUrl || product?.sourceUrl },
+  ];
+  const seen = new Set();
+  return candidates.map((item) => {
+    const url = typeof item === 'string' ? item : item?.url || item?.href;
+    if (!url) return null;
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== 'https:') return null;
+      const key = parsed.href;
+      if (seen.has(key)) return null;
+      seen.add(key);
+      const host = parsed.hostname.toLowerCase();
+      const inferred = host.includes('kaspi') ? 'Kaspi' : host.includes('wildberries') ? 'Wildberries' : host.includes('ozon') ? 'Ozon' : host.replace(/^www\./, '');
+      return { name: String(item?.name || item?.title || inferred), url: parsed.href };
+    } catch { return null; }
+  }).filter(Boolean).slice(0, 3);
+};
+
+const renderMarketplaceActions = (product, compact = false) => {
+  const links = getMarketplaceLinks(product);
+  if (!links.length) return '';
+  return `<div class="marketplace-actions ${compact ? 'is-compact' : ''}">${links.map((item) => `<a class="marketplace-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" aria-label="Открыть товар на ${escapeHtml(item.name)}"><span>Купить на ${escapeHtml(item.name)}</span><span aria-hidden="true">↗</span></a>`).join('')}</div>`;
+};
+
 const renderProductCard = (product) => {
   const card = document.createElement('article');
+  const marketplaceLinks = getMarketplaceLinks(product);
   card.className = 'product-card';
   card.innerHTML = `
-    <a class="product-card-link" data-link href="${getRouteHref(`/product/${product.slug}`)}"></a>
-    <div class="product-card-image" style="background-image:url('${getImageUrl(product.images?.[0], 'Фото нет', 520, 360)}')"></div>
+    <a class="product-card-link" data-link href="${getRouteHref(`/product/${product.slug}`)}" aria-label="Подробнее: ${escapeHtml(product.title)}"></a>
+    <div class="product-card-visual">
+      <div class="product-card-image" style="background-image:url('${getImageUrl(product.images?.[0], 'Фото нет', 520, 420)}')"></div>
+      <span class="product-card-status ${product.inStock ? 'is-stock' : 'is-order'}"><i></i>${product.inStock ? 'В наличии' : 'Уточнить наличие'}</span>
+      ${product.brand ? `<span class="product-card-brand">${escapeHtml(product.brand)}</span>` : ''}
+    </div>
     <div class="product-card-body">
-      <span class="badge ${product.isDemo ? 'badge-warning' : product.inStock ? 'badge-success' : 'badge-soft'}">${product.isDemo ? 'Демо-позиция' : product.inStock ? 'В наличии' : 'Под заказ'}</span>
+      <div class="product-card-category">${escapeHtml(product.category?.title || product.categoryTitle || 'REZO MARKET')}</div>
       <h3>${escapeHtml(product.title)}</h3>
       <p class="product-meta">${escapeHtml(product.sku || 'Артикул уточняется')}</p>
-      ${product.brand ? `<p class="product-meta">Бренд: ${escapeHtml(product.brand)}</p>` : ''}
-      <div class="product-price">
-        <strong>${formatPrice(product.price)}</strong>
-        ${product.oldPrice ? `<span class="old-price">${formatPrice(product.oldPrice)}</span>` : ''}
+      <div class="product-card-bottom">
+        <div class="product-price">
+          <strong>${product.price != null ? formatPrice(product.price) : 'Цена уточняется'}</strong>
+          ${product.oldPrice ? `<span class="old-price">${formatPrice(product.oldPrice)}</span>` : ''}
+        </div>
+        <span class="product-card-arrow" aria-hidden="true">↗</span>
       </div>
+      ${marketplaceLinks.length ? renderMarketplaceActions(product, true) : ''}
       <div class="product-actions">
-        ${product.isDemo ? '<span class="demo-order-note">Тестовая карточка · заказ отключён</span>' : '<button class="button button-sm button-primary" data-action="add-to-cart" data-product-id="' + product.id + '">В корзину</button>'}
-        <a class="button button-sm button-secondary" href="https://wa.me/77001234567" target="_blank">Уточнить</a>
+        ${product.isDemo ? '<span class="demo-order-note">Демонстрационная позиция</span>' : '<button class="button button-sm button-secondary" data-action="add-to-cart" data-product-id="' + product.id + '">В корзину</button>'}
+        <a class="product-details-link" data-link href="${getRouteHref(`/product/${product.slug}')}">Подробнее</a>
       </div>
     </div>
   `;
-  card.querySelector('[data-action="add-to-cart"]')?.addEventListener('click', async () => {
+  card.querySelector('[data-action="add-to-cart"]')?.addEventListener('click', async (event) => {
+    event.preventDefault();
+    event.stopPropagation();
     await handleAddToCart(product.id);
   });
   return card;
@@ -565,6 +607,7 @@ const renderProduct = async ({ params }) => {
             <strong>${formatPrice(product.price)}</strong>
             ${product.oldPrice ? `<span class="old-price">${formatPrice(product.oldPrice)}</span>` : ''}
           </div>
+          ${renderMarketplaceActions(product)}
           <div class="product-actions product-actions-row">
             ${product.isDemo ? '<span class="demo-order-note">Демонстрационная карточка. Оформление заказа отключено.</span>' : '<button class="button button-primary" data-add-product="' + product.id + '">В корзину</button>'}
             <a class="button button-secondary" href="https://wa.me/77001234567" target="_blank">WhatsApp</a>
