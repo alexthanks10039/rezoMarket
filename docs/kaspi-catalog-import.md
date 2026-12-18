@@ -121,7 +121,7 @@ API contracts:
 ## Release state — 2026-12-18
 
 - Branch: `rezo-market`.
-- Latest source commit: `d1c50694202778391158ccf47fe3ef14489a9bbf`.
+- Latest storefront/backend code commit: `d1c50694202778391158ccf47fe3ef14489a9bbf` (the status document was committed afterward).
 - Frontend version: `1.6.0`.
 - Last READY Preview deployment: `rezo-market-get9ncoom-alexthanks10039.vercel.app`, commit `104b3873b092dfe28397f71c15f7e0f4e773b727`.
 - The READY deployment includes the P1 buyer pages, category filters, current asset version and removal of the placeholder phone. The latest category SEO refinement and final importer validation commit are newer than that deployment.
