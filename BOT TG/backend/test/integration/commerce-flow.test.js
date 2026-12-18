@@ -45,6 +45,8 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
   let createdOrder;
   let idempotencyKey;
   let customerAccessToken;
+  let secondOrder;
+  let secondCustomerAccessToken;
 
   await t.test('isolated Vendure catalog is seeded from the backend fixture', async () => {
     const { response, body } = await request('/api/admin/integrations/vendure/import-seed', {
@@ -133,6 +135,28 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
     createdOrder = body.order;
   });
 
+  await t.test('second checkout with the same phone creates a separate order', async () => {
+    secondCustomerAccessToken = randomBytes(32).toString('hex');
+    const { body } = await request('/api/shop/orders', {
+      method: 'POST',
+      headers: { 'idempotency-key': `integration-second:${randomBytes(12).toString('hex')}` },
+      body: JSON.stringify({
+        customerAccessToken: secondCustomerAccessToken,
+        customerName: 'Commerce Integration Test',
+        phone: createdOrder.phone,
+        city: 'Almaty',
+        contactMethod: 'phone',
+        deliveryMethod: 'pickup',
+        source: 'integration-test',
+        items: [{ productId: selectedProduct.slug, quantity: 1 }],
+      }),
+    });
+
+    assert.equal(body.success, true);
+    assert.notEqual(body.order.id, createdOrder.id);
+    secondOrder = body.order;
+  });
+
   await t.test('customer cabinet token exposes only its own order', async () => {
     const { body } = await request('/api/shop/account/orders', {
       headers: { Authorization: `Bearer ${customerAccessToken}` },
@@ -141,6 +165,11 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
     assert.equal(body.success, true);
     assert.equal(body.orders.length, 1);
     assert.equal(body.orders[0].id, createdOrder.id);
+    const secondAccount = await request('/api/shop/account/orders', {
+      headers: { Authorization: `Bearer ${secondCustomerAccessToken}` },
+    });
+    assert.equal(secondAccount.body.orders.length, 1);
+    assert.equal(secondAccount.body.orders[0].id, secondOrder.id);
     assert.equal(body.customer.phone, createdOrder.phone);
 
     assertSafeIntegrationTarget();
