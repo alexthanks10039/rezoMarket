@@ -85,14 +85,29 @@ API contracts:
 
 - [x] Import CSV/JSON payload from the admin UI.
 - [x] Dry-run preview with counts and row-level errors.
-- [x] Category mapping with persistent mappings.
+- [x] Persistent Kaspi-to-store category mapping.
 - [x] Duplicate detection by Kaspi external ID or canonical product URL.
-- [x] Product data preview before publication.
+- [x] Product preview before publication.
 - [x] Explicit approve-and-publish action.
-- [x] Import history with timestamp, source, operator and counts.
-- [x] Source-channel listing and price/availability observation history.
+- [x] Import history and price/availability observations.
+- [x] Public catalog queries exclude demo/legacy records.
+- [x] Unknown stock remains distinct from confirmed out-of-stock.
+- [x] Import rejects non-KZT prices and non-HTTPS image URLs.
 - [ ] Import the real Kaspi assortment after an accessible export/source is provided.
-- [ ] Redeploy Preview after Vercel daily deployment quota resets so the latest admin UI and Preview `ADMIN_KEY` are active.
+- [ ] Authenticated end-to-end import and publication test with a real Kaspi export.
+
+## P1 storefront status
+
+- [x] Homepage banner and product showcase.
+- [x] Catalog search, brand/stock/price filters, sorting and pagination.
+- [x] Category pages with brand/price filters, sorting and pagination.
+- [x] Product details with external marketplace purchase links.
+- [x] Cart/order request flow for site-channel products.
+- [x] About, how-to-order, delivery, payment, returns and exchange pages.
+- [x] Dynamic title/description, canonical URL and robots metadata.
+- [x] Responsive styles for category filters and buyer information pages.
+- [x] Removed the unverified placeholder WhatsApp phone number; contact actions now lead to the request form.
+- [ ] Visual QA on desktop and mobile in a real browser.
 
 ## Acceptance criteria
 
@@ -103,9 +118,21 @@ API contracts:
 - Import is isolated from Production until preview validation and approval.
 - Legacy demo products remain hidden and are not accidentally re-published.
 
-## Remaining blockers before the first real import
+## Release state — 2026-12-18
 
-1. The source catalog must be accessible in a connected browser session or supplied as an authorized CSV/JSON export. The provided short URL could not be opened by the available browser/web session.
-2. The actual catalog must be inventoried: category count, product count, pagination and card fields. No real assortment size or price is assumed.
-3. Confirm whether Kaspi product images/descriptions may be reused on the REZO MARKET website under the applicable terms and seller permissions.
-4. Vercel's API deployment quota is exhausted for the current 24-hour window, so the latest frontend admin interface cannot yet be redeployed. The backend preview build is READY, but it predates the newly added admin UI and `ADMIN_KEY` environment variable.
+- Branch: `rezo-market`.
+- Latest source commit: `d1c50694202778391158ccf47fe3ef14489a9bbf`.
+- Frontend version: `1.6.0`.
+- Last READY Preview deployment: `rezo-market-get9ncoom-alexthanks10039.vercel.app`, commit `104b3873b092dfe28397f71c15f7e0f4e773b727`.
+- The READY deployment includes the P1 buyer pages, category filters, current asset version and removal of the placeholder phone. The latest category SEO refinement and final importer validation commit are newer than that deployment.
+- A new Vercel deployment was rejected with `api-deployments-free-per-day` (HTTP 402, retry after 24 hours). Production was not deployed or modified.
+- Preview DB branch `br-quiet-hall-bh0wetue`: 0 real published products, 14 legacy demo products, 0 import batches, 0 source observations. Public catalog API returns an empty product list rather than exposing those demo records.
+- Unauthenticated import-history request returns HTTP 403 `Admin key required`.
+
+## Remaining blockers before P0 can be closed
+
+1. The supplied Kaspi short URL is not accessible through the connected browser or web fetch. Provide an authorized CSV/JSON export or an accessible catalog page.
+2. Inventory the real assortment and verify its categories, products, prices, photos and source links. No assortment size or price is assumed.
+3. Confirm permission to reuse Kaspi product images/descriptions on REZO MARKET.
+4. After the Vercel deployment quota resets, deploy latest branch commit `d1c5069`, then run authenticated import preview, approval and post-import storefront checks.
+5. Perform visual QA on mobile and desktop; current checks are source syntax and HTTP/API smoke tests, not a full interactive browser test.
