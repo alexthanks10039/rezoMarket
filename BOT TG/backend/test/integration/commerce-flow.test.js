@@ -46,6 +46,21 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
   let idempotencyKey;
   let customerAccessToken;
 
+  await t.test('isolated Vendure catalog is seeded from the backend fixture', async () => {
+    const { response, body } = await request('/api/admin/integrations/vendure/import-seed', {
+      method: 'POST',
+      timeoutMs: 120_000,
+      headers: { 'x-admin-key': adminKey },
+    });
+
+    assert.equal(response.status, 202);
+    assert.equal(body.success, true);
+    assert.equal(body.source, 'vendure');
+    assert.ok(body.categories > 0, 'Expected seed categories');
+    assert.ok(body.products > 0, 'Expected seed products');
+    assert.ok(body.indexed > 0, 'Expected products indexed into isolated OpenSearch');
+  });
+
   await t.test('catalog returns indexed products', async () => {
     const { body } = await request('/api/shop/products?limit=5');
     assert.equal(body.provider, 'opensearch');
