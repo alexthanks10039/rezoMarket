@@ -43,9 +43,23 @@ export const fetchCartSession = (sessionId) => request(`/api/shop/cart/${encodeU
 export const addCartItem = (sessionId, productId, quantity = 1) => request('/api/shop/cart/items', { method: 'POST', body: JSON.stringify({ sessionId, productId, quantity }) });
 export const updateCartItem = (sessionId, itemId, quantity) => request(`/api/shop/cart/items/${encodeURIComponent(itemId)}`, { method: 'PATCH', body: JSON.stringify({ sessionId, quantity }) });
 export const deleteCartItem = (sessionId, itemId) => request(`/api/shop/cart/items/${encodeURIComponent(itemId)}`, { method: 'DELETE', body: JSON.stringify({ sessionId }) });
-export const submitOrder = (payload) => {
-  const idempotencyKey = payload.idempotencyKey || `checkout:${payload.sessionId || 'guest'}:${(payload.items || []).map(item => `${item.productId || item.slug || item.sku}x${item.quantity}`).sort().join('|')}`;
-  return request('/api/shop/orders', { method: 'POST', headers: { 'Idempotency-Key': idempotencyKey }, body: JSON.stringify({ ...payload, idempotencyKey }) });
+export const submitOrder = async (payload) => {
+  const basketKey = (payload.items || []).map(item => `${item.productId || item.slug || item.sku}x${item.quantity}`).sort().join('|');
+  let pending = null;
+  try { pending = JSON.parse(sessionStorage.getItem('rezo_market_checkout_pending') || 'null'); } catch {}
+  if (!pending || pending.basketKey !== basketKey) {
+    const random = () => (globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    pending = { basketKey, idempotencyKey: `checkout:${payload.sessionId || 'guest'}:${random()}`, accessToken: random() + random() };
+    sessionStorage.setItem('rezo_market_checkout_pending', JSON.stringify(pending));
+  }
+  const result = await request('/api/shop/orders', {
+    method: 'POST',
+    headers: { 'Idempotency-Key': pending.idempotencyKey },
+    body: JSON.stringify({ ...payload, idempotencyKey: pending.idempotencyKey, customerAccessToken: pending.accessToken }),
+  });
+  localStorage.setItem('rezo_market_account_token', result.customerAccessToken || pending.accessToken);
+  sessionStorage.removeItem('rezo_market_checkout_pending');
+  return result;
 };
 export const fetchAccountOrders = (token) => request('/api/shop/account/orders', { headers: { Authorization: `Bearer ${token}` } });
 export const fetchOrderTracking = (orderId, token) => request(`/api/shop/orders/${encodeURIComponent(orderId)}/track?token=${encodeURIComponent(token)}`);
