@@ -72,6 +72,12 @@ export const editMessage = async ({ chatId, messageId, text, replyMarkup }) => {
   });
 };
 
+
+export const sendOwnerShopNotification = async ({ text, replyMarkup }) => {
+  const { ownerId } = getConfig();
+  return sendMessage({ chatId: ownerId, text, replyMarkup });
+};
+
 export const sendOwnerLeadNotification = async (lead) => {
   const { ownerId } = getConfig();
 
