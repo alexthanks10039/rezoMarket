@@ -65,3 +65,11 @@ Creates `shop_customers`, `shop_customer_notes`, `shop_customer_access_tokens`, 
 6. Verify CRM, order status and notification retry flows in the live Preview UI.
 
 Production remains unchanged.
+
+## Telegram module audit (2026-12-19)
+- The adjacent repository `alexthanks10039/Telegram-bot-svet-` is not a ready-to-reuse order bot backend. Its README describes a Flutter/Dart Telegram Mini App prototype for field staff; its tree contains only README, a static `preview/` and a RAG project-context file. The preview uses mock objects and explicitly defers backend API and Telegram WebApp initData integration.
+- REZO MARKET already contains the reusable Telegram Bot API transport and webhook bot: `src/telegram.service.js`, `src/bot.routes.js`, `src/bot-ui.service.js`, `src/owner-access.js`. It already supports `TG_KEY`, `OWNER_ID`, sendMessage/editMessage, getMe/webhook info, owner checks, inline keyboards and owner lead notifications.
+- The previous P3 implementation had duplicated a small part of the Telegram notification path by reading `OWNER_ID` and calling `sendMessage` directly. This has now been refactored: P3 outbox delivery calls `sendOwnerShopNotification()` in the existing `telegram.service.js`, which reuses the shared Telegram transport and configuration.
+- Removed the remaining visible legacy `Мир Сальников` labels from the active bot menu, default lead service and backend package/README descriptions.
+- Syntax checks passed for `telegram.service.js`, `p3.routes.js`, `bot-ui.service.js` and `leads.routes.js`.
+- No Telegram token was read, no real Telegram API message was sent, and no webhook/deployment settings were changed.
