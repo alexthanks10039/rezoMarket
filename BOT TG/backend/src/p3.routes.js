@@ -229,10 +229,21 @@ p3Router.post('/api/shop/orders', async (req, res) => {
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[idempotencyKey]);
     const duplicate = await client.query('SELECT * FROM shop_orders WHERE idempotency_key=$1 LIMIT 1', [idempotencyKey]);
     if (duplicate.rows[0]) {
+      const storedHash = String(duplicate.rows[0].tracking_token_hash || '');
+      const suppliedHash = suppliedAccessToken.length >= 32 ? hashToken(suppliedAccessToken) : '';
+      const tokenMatches = /^[a-f0-9]{64}$/i.test(storedHash)
+        && /^[a-f0-9]{64}$/i.test(suppliedHash)
+        && timingSafeEqual(Buffer.from(storedHash, 'hex'), Buffer.from(suppliedHash, 'hex'));
+      if (!tokenMatches) {
+        await client.query('COMMIT');
+        return res.status(409).json({
+          success:false,
+          message:'Ключ идемпотентности уже использован. Для просмотра заказа используйте выданную ссылку или токен доступа.',
+        });
+      }
       order = await loadOrder(client, duplicate.rows[0].id);
-      const reusableToken = suppliedAccessToken.length >= 32 && hashToken(suppliedAccessToken) === duplicate.rows[0].tracking_token_hash ? suppliedAccessToken : null;
       await client.query('COMMIT');
-      return res.status(200).json({ success:true, order, duplicate:true, customerAccessToken:reusableToken });
+      return res.status(200).json({ success:true, order, duplicate:true, customerAccessToken:suppliedAccessToken });
     }
     const customer = await client.query(
       `INSERT INTO shop_customers(id,full_name,phone,phone_normalized,email,city,preferred_contact,total_orders,total_spent,last_order_at)
