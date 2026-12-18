@@ -39,6 +39,20 @@ export const persistentNavigationKeyboard = () => ({
   one_time_keyboard: false,
 });
 
+export const shopOrderKeyboard = (orderId) => ({
+  inline_keyboard: [
+    [{ text: '📦 Открыть заказ', callback_data: `shoporder:open:${orderId}` }],
+    [
+      { text: '✅ Подтвердить', callback_data: `shoporder:confirmed:${orderId}` },
+      { text: '⚙️ В обработку', callback_data: `shoporder:processing:${orderId}` },
+    ],
+    [
+      { text: '🚚 Отправлен', callback_data: `shoporder:shipped:${orderId}` },
+      { text: '❌ Отменить', callback_data: `shoporder:cancelled:${orderId}` },
+    ],
+  ],
+});
+
 export const leadActionKeyboard = (lead) => {
   const phone = normalizePhoneForLink(lead.phone);
   const whatsappPhone = phone.replace(/^\+/, '');
