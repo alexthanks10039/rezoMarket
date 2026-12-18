@@ -938,11 +938,66 @@ const renderAccount = async () => {
   const token = localStorage.getItem('rezo_market_account_token');
   const section = document.createElement('section');
   section.className = 'section';
-  section.innerHTML = '<div class="section-heading"><span class="kicker">Личный кабинет</span><h1>Мои заказы</h1><p>История заказов и текущие статусы.</p></div><div data-account-content class="page-panel">Загружаем заказы...</div>';
+  section.innerHTML = `
+    <div class="section-heading"><span class="kicker">Личный кабинет</span><h1>Мои заказы</h1><p>История заказов, статусы и повторные покупки.</p></div>
+    <div class="page-panel" style="padding:20px;margin-bottom:18px">
+      <h2>Подтвердить номер телефона</h2>
+      <p>Подтвердите номер, указанный при заказе, чтобы объединить все ваши заказы в личном кабинете. Код действует 5 минут.</p>
+      <form data-otp-request style="display:flex;gap:10px;flex-wrap:wrap">
+        <input name="phone" type="tel" autocomplete="tel" placeholder="+7 700 000 00 00" required style="flex:1;min-width:200px" />
+        <button class="button button-secondary" type="submit">Получить код</button>
+      </form>
+      <form data-otp-verify hidden style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+        <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6-значный код" required style="flex:1;min-width:160px" />
+        <button class="button button-primary" type="submit">Подтвердить</button>
+      </form>
+      <p data-otp-message role="status" aria-live="polite"></p>
+    </div>
+    <div data-account-content class="page-panel">Загружаем заказы...</div>
+  `;
   setAppContent(section);
   const target = section.querySelector('[data-account-content]');
+  const requestForm = section.querySelector('[data-otp-request]');
+  const verifyForm = section.querySelector('[data-otp-verify]');
+  const otpMessage = section.querySelector('[data-otp-message]');
+  let pendingPhone = '';
+
+  requestForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = requestForm.querySelector('button[type="submit"]');
+    pendingPhone = requestForm.phone.value.trim();
+    button.disabled = true;
+    otpMessage.textContent = 'Отправляем код...';
+    try {
+      const result = await api.requestAccountOtp(pendingPhone);
+      verifyForm.hidden = false;
+      otpMessage.textContent = result.message || 'Если номер связан с заказами, код будет отправлен.';
+      verifyForm.code.focus();
+    } catch (error) {
+      otpMessage.textContent = error.message || 'Не удалось отправить код.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  verifyForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = verifyForm.querySelector('button[type="submit"]');
+    button.disabled = true;
+    otpMessage.textContent = 'Проверяем код...';
+    try {
+      const result = await api.verifyAccountOtp(pendingPhone, verifyForm.code.value.trim());
+      localStorage.setItem('rezo_market_account_token', result.customerAccessToken);
+      renderAccount();
+    } catch (error) {
+      otpMessage.textContent = error.message || 'Код неверный или истёк.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+
   if (!token) {
-    target.innerHTML = '<h2>Пока нет доступа к истории заказов</h2><p>После оформления заказа на этом устройстве появится ссылка на вашу историю. Если вы очистили данные браузера, обратитесь к менеджеру для восстановления доступа.</p><a class="button button-primary" data-link href="/catalog">Открыть каталог</a>';
+    target.innerHTML = '<h2>Войдите в личный кабинет</h2><p>Укажите номер телефона, который вы использовали при оформлении заказа.</p><a class="button button-ghost" data-link href="/catalog">Открыть каталог</a>';
     return;
   }
   try {
@@ -971,9 +1026,7 @@ const renderAccount = async () => {
         }
       }
       if (added.length) {
-        showToast(skipped.length
-          ? `Добавлено: ${added.length}. Недоступно: ${skipped.length}.`
-          : 'Товары добавлены в корзину');
+        showToast(skipped.length ? `Добавлено: ${added.length}. Недоступно: ${skipped.length}.` : 'Товары добавлены в корзину');
         navigate('/cart');
       } else {
         showToast('Товары из заказа больше недоступны. Обратитесь к менеджеру.', 'error');
@@ -981,7 +1034,7 @@ const renderAccount = async () => {
     }));
     target.querySelector('[data-account-logout]')?.addEventListener('click', () => { localStorage.removeItem('rezo_market_account_token'); renderAccount(); });
   } catch (error) {
-    target.innerHTML = `<h2>Не удалось загрузить историю</h2><p>${escapeHtml(error.message)}</p><p>Доступ можно восстановить через менеджера.</p>`;
+    target.innerHTML = `<h2>Не удалось загрузить историю</h2><p>${escapeHtml(error.message)}</p><p>Восстановите доступ через подтверждение номера телефона выше.</p>`;
   }
 };
 
