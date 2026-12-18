@@ -9,8 +9,6 @@ ALTER TABLE product_channel_listings
   ADD COLUMN IF NOT EXISTS last_source_snapshot jsonb NOT NULL DEFAULT '{}'::jsonb;
 
 ALTER TABLE shop_products
-  DROP CONSTRAINT IF EXISTS shop_products_publication_status_check;
-ALTER TABLE shop_products
   ADD CONSTRAINT shop_products_publication_status_check
   CHECK (publication_status IN ('draft','published','archived'));
 
