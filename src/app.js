@@ -251,7 +251,19 @@ const renderFooter = () => {
 const renderMobileNav = () => {
   const nav = document.querySelector('[data-mobile-nav]');
   if (!nav) return;
-  nav.innerHTML = `<a class="mobile-nav-item" data-link href="${getRouteHref('/')}"><span>⌂</span><span>Главная</span></a><a class="mobile-nav-item" data-link href="${getRouteHref('/catalog')}"><span>▦</span><span>Каталог</span></a><a class="mobile-nav-item" data-link href="${getRouteHref('/selection')}"><span>⌕</span><span>Подбор</span></a><a class="mobile-nav-item" data-link href="${getRouteHref('/cart')}"><span>▣</span><span>Корзина</span></a><a class="mobile-nav-item" data-link href="${getRouteHref('/contacts')}"><span>✦</span><span>О нас</span></a>`;
+  const path = getCurrentPath();
+  const items = [
+    { href: '/', label: 'Главная', icon: '⌂' },
+    { href: '/catalog', label: 'Каталог', icon: '▦' },
+    { href: '/selection', label: 'Подбор', icon: '⌕' },
+    { href: '/cart', label: 'Корзина', icon: '▣' },
+    { href: '/contacts', label: 'О нас', icon: '✦' },
+  ];
+  nav.innerHTML = items.map(({ href, label, icon }) => {
+    const active = href === '/' ? path === '/' : path === href || path.startsWith(href + '/');
+    const badge = href === '/cart' ? '<span class="cart-count-badge" data-cart-count></span>' : '';
+    return `<a class="mobile-nav-item ${active ? 'active' : ''}" data-link href="${getRouteHref(href)}" ${active ? 'aria-current="page"' : ''}><span class="mobile-cart-icon">${icon}${badge}</span><span>${label}</span></a>`;
+  }).join('');
 };
 
 const renderLoading = (message = 'Загрузка...') => {
@@ -2051,6 +2063,7 @@ const renderRoute = () => {
     notFoundResizeObserver?.disconnect();
   }
   renderHeader();
+  renderMobileNav();
   setAdminModalOpen(path === '/admin');
   if (!match) {
     renderNotFound();
