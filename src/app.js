@@ -4,10 +4,7 @@ import * as cartStore from './cart-store.js?v=1.2.1';
 const appRoot = document.querySelector('#app');
 let routeDefinitions;
 
-const LEGACY_CATEGORY_SLUGS = new Set(['salniki', 'podshipniki', 'remni', 'manzhety', 'prokladki']);
-
-const isLegacyCategory = (category) => LEGACY_CATEGORY_SLUGS.has(String(category?.slug || '').toLowerCase());
-const isLegacyProduct = (product) => product?.isDemo === true || isLegacyCategory(product?.category);
+const isDemoProduct = (product) => product?.isDemo === true;
 
 const state = {
   categories: [],
@@ -257,7 +254,7 @@ const renderEmptyState = (title, description, actionLabel, actionHref) => {
 };
 
 const renderHero = () => {
-  const categoriesHtml = state.categories.filter((category) => !isLegacyCategory(category)).slice(0, 5).map((category) => `<a class="chip" data-link href="${getRouteHref(`/catalog/${category.slug}`)}">${category.title}</a>`).join('');
+  const categoriesHtml = state.categories.filter((category) => true).slice(0, 5).map((category) => `<a class="chip" data-link href="${getRouteHref(`/catalog/${category.slug}`)}">${category.title}</a>`).join('');
 
   const hero = document.createElement('section');
   hero.className = 'hero-section';
@@ -438,8 +435,8 @@ const renderHome = async () => {
   const grid = featured.querySelector('[data-featured-grid]');
   try {
     const response = await api.fetchProducts({ page: 1, limit: 8, sort: 'in_stock' });
-    (response.items || []).filter(product => !isLegacyProduct(product)).forEach(product => grid.appendChild(renderProductCard(product)));
-    if (!(response.items || []).some(product => !isLegacyProduct(product))) grid.appendChild(renderEmptyState('Каталог REZO MARKET наполняется', 'Новый ассортимент появится здесь после загрузки актуальных товаров.', 'Связаться с нами', '/contacts'));
+    (response.items || []).filter(product => !isDemoProduct(product)).forEach(product => grid.appendChild(renderProductCard(product)));
+    if (!(response.items || []).some(product => !isDemoProduct(product))) grid.appendChild(renderEmptyState('Каталог REZO MARKET наполняется', 'Новый ассортимент появится здесь после загрузки актуальных товаров.', 'Связаться с нами', '/contacts'));
   } catch (error) {
     grid.appendChild(renderEmptyState('Не удалось загрузить товары', 'Попробуйте открыть каталог позже или отправьте запрос менеджеру.', 'Открыть каталог', '/catalog'));
   }
@@ -480,7 +477,7 @@ const renderCatalog = async () => {
     section.innerHTML = `<div class="catalog-breadcrumb"><a data-link href="${getRouteHref('/')}">Главная</a><span>/</span><span>Каталог</span></div><div class="section-heading"><span class="kicker">Каталог товаров</span><h1>Товары и комплектующие</h1><p>Выберите категорию или используйте фильтры по бренду, цене и наличию.</p></div><div class="catalog-layout"><aside class="catalog-sidebar"><div class="catalog-side-block"><h3>Категории</h3><a class="catalog-side-link ${!params.category ? 'active' : ''}" data-link href="${getRouteHref('/catalog')}">Все категории</a>${state.categories.map(category => `<a class="catalog-side-link ${params.category === category.slug ? 'active' : ''}" data-link href="${getRouteHref('/catalog/' + category.slug)}">${escapeHtml(category.title)}<small>${Number(category.productsCount || 0)}</small></a>`).join('')}</div><div class="catalog-side-block"><h3>Нужна помощь?</h3><p>Не нашли нужный товар? Расскажите, что ищете, и мы поможем.</p><a class="button button-secondary button-sm" data-link href="${getRouteHref('/selection')}">Помощь с выбором</a></div></aside><div class="catalog-main"><form class="catalog-filter-panel glass-card" data-catalog-filters><div class="catalog-search-line"><input name="q" type="search" value="${escapeHtml(filters.q)}" placeholder="Название товара, бренд или ключевое слово"><button class="button button-primary" type="submit">Найти</button></div><div class="catalog-filter-grid"><label>Бренд<select name="brand"><option value="">Все бренды</option>${(options.brands || []).map(v => `<option value="${escapeHtml(v)}" ${filters.brand === v ? 'selected' : ''}>${escapeHtml(v)}</option>`).join('')}</select></label><label>Наличие<select name="inStock"><option value="">Любое</option><option value="true" ${filters.inStock === 'true' ? 'selected' : ''}>В наличии</option><option value="false" ${filters.inStock === 'false' ? 'selected' : ''}>Под заказ</option></select></label><label>Сортировка<select name="sort"><option value="newest" ${filters.sort === 'newest' ? 'selected' : ''}>Сначала новые</option><option value="price_asc" ${filters.sort === 'price_asc' ? 'selected' : ''}>Сначала дешевле</option><option value="price_desc" ${filters.sort === 'price_desc' ? 'selected' : ''}>Сначала дороже</option><option value="in_stock" ${filters.sort === 'in_stock' ? 'selected' : ''}>Сначала в наличии</option><option value="discount" ${filters.sort === 'discount' ? 'selected' : ''}>По скидке</option></select></label></div><div class="catalog-filter-actions"><button class="button button-primary" type="submit">Применить фильтры</button><a class="button button-ghost" data-link href="${getRouteHref('/catalog')}">Сбросить</a></div></form><div class="catalog-results-head"><strong>${total} ${formatItemsCount(total)}</strong><span>Страница ${filters.page} из ${totalPages}</span></div><div class="grid grid-3 catalog-product-grid" data-catalog-products></div><div class="catalog-pagination" data-catalog-pagination></div></div></div>`;
     const grid = section.querySelector('[data-catalog-products]');
     if (visibleItems.length) visibleItems.forEach(product => grid.appendChild(renderProductCard(product)));
-    else grid.appendChild(renderEmptyState('Каталог обновляется', 'Демонстрационные позиции прежнего проекта скрыты. Новые товары REZO MARKET появятся после загрузки ассортимента.', 'О магазине', '/contacts'));
+    else grid.appendChild(renderEmptyState('Каталог обновляется', 'Демо-товары скрыты. Новые позиции REZO MARKET появятся после загрузки актуального ассортимента.', 'О магазине', '/contacts'));
     const form = section.querySelector('[data-catalog-filters]');
     form.addEventListener('submit', event => {
       event.preventDefault();
@@ -508,8 +505,8 @@ const renderCategory = async ({ params }) => {
   setAppContent(page);
 
   try {
-    if (LEGACY_CATEGORY_SLUGS.has(String(slug).toLowerCase())) {
-      setAppContent(renderEmptyState('Раздел обновляется', 'Этот раздел относился к предыдущей версии магазина и больше не отображается.', 'В каталог REZO MARKET', '/catalog'));
+    if (!state.categories.some(category => category.slug === slug)) {
+      setAppContent(renderEmptyState('Категория не найдена', 'Этот раздел пока не входит в актуальный каталог REZO MARKET.', 'Открыть каталог', '/catalog'));
       return;
     }
     const response = await api.fetchCategory(slug);
@@ -551,7 +548,7 @@ const renderProduct = async ({ params }) => {
   try {
     const response = await api.fetchProduct(slug);
     const product = response.product || response;
-    if (!product || isLegacyProduct(product)) {
+    if (!product || isDemoProduct(product)) {
       setAppContent(renderEmptyState('Товар недоступен', 'Эта демонстрационная позиция не входит в актуальный каталог REZO MARKET.', 'Открыть каталог', '/catalog'));
       return;
     }
