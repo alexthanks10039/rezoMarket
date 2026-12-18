@@ -264,3 +264,15 @@ The integration test guard now also requires `SMS_DRY_RUN=true` and a dedicated 
 
 
 Favorites accept either the local REZO product ID or the external Vendure product ID/slug/SKU and resolve it through the channel listing projection before writing the customer-owned favorite row. This keeps the public search ID space separate from the relational product foreign key.
+
+
+### P3.5 — consent-aware sales automation
+
+Migration `012_p3_marketing_consent_recovery.sql` adds marketing consent lifecycle fields, cart recovery linkage, and an audited manager task queue. Consent from checkout is stored as pending until phone ownership is verified by OTP; a verified customer can also explicitly opt in when saving a cart for a reminder. Unsubscribe is available in the customer cabinet and suppresses further opt-in activation until the customer explicitly opts in again.
+
+The daily `/api/internal/cron/shop-automation` job:
+- Creates an idempotent manager task for an opted-in, verified customer's saved cart after 24 hours of inactivity.
+- Creates an idempotent repeat-purchase task 30 days after a completed order when the customer has no newer order.
+- Does not send marketing SMS or Telegram messages automatically. The current implementation creates manager follow-up tasks only; direct campaigns require a selected SMS provider, compliance review and delivery/opt-out handling.
+
+Admin API and UI expose customer segments (new, repeat, VIP by lifetime spend, dormant 90+ days), task queues and task status updates. The isolated E2E journey covers explicit consent, OTP verification, cart recovery and task creation. Migration 012 is committed only and has not been applied to Preview or Production.
