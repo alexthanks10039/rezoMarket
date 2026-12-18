@@ -3,7 +3,7 @@ name: REZO MARKET preview
 on:
   push:
     branches:
-      - qa/p2-p3-virtual-journey
+      - main
   workflow_dispatch:
 
 permissions:
@@ -22,7 +22,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Checkout QA branch
+      - name: Checkout main
         uses: actions/checkout@v4
 
       - name: Configure GitHub Pages
@@ -43,8 +43,8 @@ jobs:
           index = (root / "index.html").read_text()
           index = index.replace(
               "</head>",
-              '  <base href="/rezoMarket/">\n'
-              '  <meta name="robots" content="noindex,nofollow">\n'
+              '  <base href="/rezoMarket/">\\n'
+              '  <meta name="robots" content="noindex,nofollow">\\n'
               "</head>"
           )
           banner = """
@@ -63,10 +63,10 @@ jobs:
           })();
           </script>
           """
-          index = index.replace("</body>", banner + "\n</body>")
+          index = index.replace("</body>", banner + "\\n</body>")
           (root / "index.html").write_text(index)
           (root / "404.html").write_text(index)
-          (root / "robots.txt").write_text("User-agent: *\nDisallow: /\n")
+          (root / "robots.txt").write_text("User-agent: *\\nDisallow: /\\n")
           PY
 
       - name: Upload static preview
