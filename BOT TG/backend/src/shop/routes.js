@@ -11,6 +11,7 @@ import {
 import { searchCatalog } from '../modules/search/opensearch.service.js';
 import { sendOwnerLeadNotification } from '../telegram.service.js';
 import * as shopStore from './store.js';
+import * as shopDb from './db.js';
 
 export const shopRouter = Router();
 
@@ -36,12 +37,24 @@ const requireAdminKey = (req, res, next) => {
   return next();
 };
 
-shopRouter.get('/api/shop/categories', (_req, res) => {
-  res.json({ items: shopStore.listCategories() });
+shopRouter.get('/api/shop/categories', async (_req, res) => {
+  try {
+    const categories = await shopDb.listCategories();
+    return res.json({ items: categories || shopStore.listCategories() });
+  } catch (error) {
+    console.error('[shop.categories.db_error]', error);
+    return res.status(503).json({ success: false, message: 'Catalog database unavailable' });
+  }
 });
 
-shopRouter.get('/api/shop/filters', (_req, res) => {
-  res.json(shopStore.getCatalogFilters());
+shopRouter.get('/api/shop/filters', async (_req, res) => {
+  try {
+    const filters = await shopDb.getCatalogFilters();
+    return res.json(filters || shopStore.getCatalogFilters());
+  } catch (error) {
+    console.error('[shop.filters.db_error]', error);
+    return res.status(503).json({ success: false, message: 'Catalog database unavailable' });
+  }
 });
 
 shopRouter.get('/api/shop/commerce/methods', async (_req, res) => {
@@ -65,47 +78,56 @@ shopRouter.post('/api/shop/checkout/quote', async (req, res) => {
 });
 
 shopRouter.get('/api/shop/categories/:slug', async (req, res) => {
-  const category = shopStore.getCategoryBySlug(req.params.slug);
-  if (!category) {
-    return res.status(404).json({ success: false, message: 'Category not found' });
+  try {
+    const dbCategory = await shopDb.getCategoryBySlug(req.params.slug);
+    if (dbCategory) {
+      const result = await shopDb.searchCatalog({ category: dbCategory.slug, page: 1, limit: 100 });
+      return res.json({ category: dbCategory, products: result?.items || [] });
+    }
+    const category = shopStore.getCategoryBySlug(req.params.slug);
+    if (!category) return res.status(404).json({ success: false, message: 'Category not found' });
+    const products = (await searchCatalog({ category: category.slug, page: 1, limit: 100 })).items;
+    return res.json({ category, products });
+  } catch (error) {
+    console.error('[shop.category.db_error]', error);
+    return res.status(503).json({ success: false, message: 'Catalog database unavailable' });
   }
-  const products = (await searchCatalog({ category: category.slug, page: 1, limit: 100 })).items;
-  return res.json({ category, products });
 });
 
 shopRouter.get('/api/shop/products', async (req, res) => {
   const query = req.query || {};
-  const response = await searchCatalog({
-    q: query.search,
-    category: query.category,
-    brand: query.brand,
-    size: query.size,
-    applianceType: query.applianceType,
-    material: query.material,
-    compatibility: query.compatibility,
-    minPrice: parseNumber(query.minPrice),
-    maxPrice: parseNumber(query.maxPrice),
-    inStock: query.inStock,
-    hasDiscount: parseBoolean(query.hasDiscount),
-    sort: query.sort,
-    page: parseNumber(query.page) || 1,
-    limit: parseNumber(query.limit) || 12,
-  });
-  res.json(response);
+  const filters = {
+    q: query.search, category: query.category, brand: query.brand, size: query.size,
+    applianceType: query.applianceType, material: query.material, compatibility: query.compatibility,
+    minPrice: parseNumber(query.minPrice), maxPrice: parseNumber(query.maxPrice),
+    inStock: query.inStock, hasDiscount: parseBoolean(query.hasDiscount), sort: query.sort,
+    page: parseNumber(query.page) || 1, limit: parseNumber(query.limit) || 12,
+  };
+  try {
+    const databaseResult = await shopDb.searchCatalog(filters);
+    if (databaseResult) return res.json(databaseResult);
+    const response = await searchCatalog(filters);
+    return res.json(response);
+  } catch (error) {
+    console.error('[shop.products.db_error]', error);
+    return res.status(503).json({ success: false, message: 'Catalog database unavailable' });
+  }
 });
 
 shopRouter.get('/api/shop/products/:slug', async (req, res) => {
-  const indexed = await searchCatalog({ slug: req.params.slug, page: 1, limit: 1 });
-  if (indexed.items?.[0]) {
-    return res.json({ product: { ...indexed.items[0], images: indexed.items[0].images || [], analogs: [] } });
+  try {
+    const databaseProduct = await shopDb.getProductBySlug(req.params.slug);
+    if (databaseProduct) return res.json({ product: databaseProduct });
+    const indexed = await searchCatalog({ slug: req.params.slug, page: 1, limit: 1 });
+    if (indexed.items?.[0]) return res.json({ product: { ...indexed.items[0], images: indexed.items[0].images || [], analogs: [] } });
+    const product = shopStore.getProductBySlug(req.params.slug);
+    if (!product) return res.status(404).json({ success: false, message: 'Product not found' });
+    const analogs = shopStore.findProductsBySlugs(product.analogs || []);
+    return res.json({ product: { ...product, analogs } });
+  } catch (error) {
+    console.error('[shop.product.db_error]', error);
+    return res.status(503).json({ success: false, message: 'Catalog database unavailable' });
   }
-
-  const product = shopStore.getProductBySlug(req.params.slug);
-  if (!product) {
-    return res.status(404).json({ success: false, message: 'Product not found' });
-  }
-  const analogs = shopStore.findProductsBySlugs(product.analogs || []);
-  return res.json({ product: { ...product, analogs } });
 });
 
 shopRouter.post('/api/shop/cart', (req, res) => {
