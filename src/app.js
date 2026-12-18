@@ -396,6 +396,7 @@ const renderMarketplaceActions = (product, compact = false) => {
 const renderProductCard = (product) => {
   const card = document.createElement('article');
   const marketplaceLinks = getMarketplaceLinks(product);
+  const kaspiOnly = product.purchaseChannel === 'kaspi';
   card.className = 'product-card';
   card.innerHTML = `
     <a class="product-card-link" data-link href="${getRouteHref(`/product/${product.slug}`)}" aria-label="Подробнее: ${escapeHtml(product.title)}"></a>
@@ -417,7 +418,7 @@ const renderProductCard = (product) => {
       </div>
       ${marketplaceLinks.length ? renderMarketplaceActions(product, true) : ''}
       <div class="product-actions">
-        ${product.isDemo ? '<span class="demo-order-note">Демонстрационная позиция</span>' : '<button class="button button-sm button-secondary" data-action="add-to-cart" data-product-id="' + product.id + '">В корзину</button>'}
+        ${product.isDemo ? '<span class="demo-order-note">Демонстрационная позиция</span>' : kaspiOnly ? '<span class="demo-order-note">Покупка через Kaspi</span>' : '<button class="button button-sm button-secondary" data-action="add-to-cart" data-product-id="' + product.id + '">В корзину</button>'}
         <a class="product-details-link" data-link href="${getRouteHref(`/product/${product.slug}`)}">Подробнее</a>
       </div>
     </div>
@@ -474,6 +475,18 @@ const renderHome = async () => {
   const grid = page.querySelector('[data-home-demo-grid]');
   DEMO_PRODUCTS.forEach(product => grid.appendChild(renderProductCard(product)));
   setAppContent(page);
+  try {
+    const response = await api.fetchProducts({ page: 1, limit: 4, sort: 'newest' });
+    const realProducts = (response.items || []).filter(product => !isDemoProduct(product));
+    if (realProducts.length) {
+      grid.innerHTML = '';
+      realProducts.slice(0, 4).forEach(product => grid.appendChild(renderProductCard(product)));
+      const intro = page.querySelector('.rezo-home-products .section-heading p');
+      if (intro) intro.textContent = 'Подборка товаров из актуального каталога REZO MARKET.';
+    }
+  } catch (error) {
+    console.warn('[home.catalog_preview]', error.message);
+  }
 };
 const renderCatalog = async () => {
   const params = getQueryParams();
@@ -596,12 +609,12 @@ const renderProduct = async ({ params }) => {
           <h1>${escapeHtml(product.title)}</h1>
           <p class="product-subtitle">${product.sku ? `Артикул: ${escapeHtml(product.sku)}` : 'Характеристики товара'}</p>
           <div class="product-price-large">
-            <strong>${formatPrice(product.price)}</strong>
+            <strong>${product.price != null ? formatPrice(product.price) : 'Цена уточняется'}</strong>
             ${product.oldPrice ? `<span class="old-price">${formatPrice(product.oldPrice)}</span>` : ''}
           </div>
           ${renderMarketplaceActions(product)}
           <div class="product-actions product-actions-row">
-            ${product.isDemo ? '<span class="demo-order-note">Демонстрационная карточка. Оформление заказа отключено.</span>' : '<button class="button button-primary" data-add-product="' + product.id + '">В корзину</button>'}
+            ${product.isDemo ? '<span class="demo-order-note">Демонстрационная карточка. Оформление заказа отключено.</span>' : product.purchaseChannel === 'kaspi' ? '<span class="demo-order-note">Покупка и оплата доступны на Kaspi.</span>' : '<button class="button button-primary" data-add-product="' + product.id + '">В корзину</button>'}
             <a class="button button-secondary" href="https://wa.me/77001234567" target="_blank">WhatsApp</a>
           </div>
           <div class="product-actions product-actions-row">
