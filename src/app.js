@@ -219,7 +219,10 @@ const renderShell = () => {
       <div class="admin-modal" role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
         <div class="admin-modal-header">
           <h2 id="admin-modal-title">Админ-панель</h2>
-          <button class="admin-close" type="button" aria-label="Закрыть админ-панель">×</button>
+          <div class="admin-header-actions">
+            <button class="admin-expand" type="button" data-admin-expand>Открыть полную админку ↗</button>
+            <button class="admin-close" type="button" aria-label="Закрыть админ-панель">×</button>
+          </div>
         </div>
         <div class="admin-modal-body" data-admin-modal-body></div>
       </div>
@@ -247,6 +250,9 @@ const renderShell = () => {
       }
     });
   }
+
+  const expandButton = document.querySelector('[data-admin-expand]');
+  expandButton?.addEventListener('click', () => navigate('/admin/full'));
 
   const closeButton = document.querySelector('.admin-close');
   if (closeButton) {
@@ -2144,6 +2150,11 @@ const renderAdmin = () => {
   renderAdminModal();
 };
 
+const renderAdminFull = () => {
+  setPageTitle('Админ-панель — полный режим');
+  renderAdminModal();
+};
+
 routeDefinitions = [
   { pattern: /^\/$/, title: 'REZO MARKET — онлайн-магазин товаров', action: renderHome },
   { pattern: /^\/sitemap\/?$/, title: 'Карта сайта — REZO MARKET', action: renderSitemap },
@@ -2162,6 +2173,7 @@ routeDefinitions = [
   { pattern: /^\/returns\/?$/, title: 'Возврат и обмен', action: renderReturns },
   { pattern: /^\/offer\/?$/, title: 'Условия покупки', action: renderOffer },
   { pattern: /^\/page\/([^/]+)\/?$/, title: 'Страница — REZO MARKET', action: renderContentPage },
+  { pattern: /^\/admin\/full\/?$/, title: 'Админ-панель — полный режим', action: renderAdminFull },
   { pattern: /^\/admin\/?$/, title: 'Админ-панель', action: renderAdmin },
 ];
 
@@ -2206,7 +2218,9 @@ const renderRoute = () => {
   }
   renderHeader();
   renderMobileNav();
-  setAdminModalOpen(path === '/admin');
+  const isAdminRoute = path === '/admin' || path === '/admin/full';
+  getAdminBackdrop()?.classList.toggle('full-admin', path === '/admin/full');
+  setAdminModalOpen(isAdminRoute);
   if (!match) {
     renderNotFound();
     return;
