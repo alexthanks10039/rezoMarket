@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS shop_customers (
 );
 CREATE INDEX IF NOT EXISTS idx_shop_customers_name ON shop_customers USING gin (to_tsvector('simple', full_name));
 CREATE INDEX IF NOT EXISTS idx_shop_customers_phone ON shop_customers(phone_normalized);
+ALTER TABLE shop_customers ADD COLUMN IF NOT EXISTS manager_id text;
 
 CREATE TABLE IF NOT EXISTS shop_customer_notes (
   id text PRIMARY KEY,
