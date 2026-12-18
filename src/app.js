@@ -763,8 +763,10 @@ const renderCart = async () => {
         <h3>Контакты для заказа</h3>
         <form class="checkout-form" data-order-form>
           <label>Имя<input name="customerName" type="text" placeholder="Ваше имя" required /></label>
-          <label>Телефон<input name="phone" type="tel" placeholder="+7 700 123 45 67" required /></label>
-          <label>Город<input name="city" type="text" placeholder="Алматы" /></label>
+          <label>Телефон<input name="phone" type="tel" placeholder="+7 700 123 45 67" autocomplete="tel" required /></label>
+          <label>Email<input name="email" type="email" placeholder="name@example.com" autocomplete="email" /></label>
+          <label>Город<input name="city" type="text" placeholder="Алматы" autocomplete="address-level2" /></label>
+          <label>Адрес доставки<input name="address" type="text" placeholder="Улица, дом, квартира" autocomplete="street-address" /></label>
           <label>Способ связи
             <select name="contactMethod">
               <option value="phone">Звонок</option>
@@ -878,7 +880,9 @@ const renderCart = async () => {
       sessionId: cartStore.getSessionId(),
       customerName: formData.get('customerName'),
       phone: formData.get('phone'),
+      email: formData.get('email'),
       city: formData.get('city'),
+      address: formData.get('address'),
       contactMethod: formData.get('contactMethod'),
       deliveryMethod: formData.get('deliveryMethod'),
       comment: formData.get('comment'),
@@ -896,6 +900,7 @@ const renderCart = async () => {
 
     try {
       const response = await api.submitOrder(payload);
+      if (response.customerAccessToken) localStorage.setItem('rezo_market_account_token', response.customerAccessToken);
       addAnalytics({ eventType: 'order_created', orderId: response.order.id, source: 'frontend' });
       cartStore.setCart({ items: [], totalAmount: 0, itemCount: 0 });
       state.currentCart = cartStore.getCart();
@@ -919,11 +924,40 @@ const renderOrderSuccess = (order) => {
       <p>Мы получили заказ №${order.id}.${commerceCode} Ожидайте звонка или сообщение в выбранный канал.</p>
     </div>
     <div class="success-actions">
-      <a class="button button-primary" href="/selection" data-link>Связаться с менеджером</a>
-      <a class="button button-secondary" data-link href="${getRouteHref('/catalog')}">Продолжить покупки</a>
+      <a class="button button-primary" href="/account" data-link>Мои заказы</a>
+      <a class="button button-secondary" href="/selection" data-link>Связаться с менеджером</a>
+      <a class="button button-ghost" data-link href="${getRouteHref('/catalog')}">Продолжить покупки</a>
     </div>
   `;
   return section;
+};
+
+
+const renderAccount = async () => {
+  setPageTitle('Мои заказы — REZO MARKET');
+  const token = localStorage.getItem('rezo_market_account_token');
+  const section = document.createElement('section');
+  section.className = 'section';
+  section.innerHTML = '<div class="section-heading"><span class="kicker">Личный кабинет</span><h1>Мои заказы</h1><p>История заказов и текущие статусы.</p></div><div data-account-content class="page-panel">Загружаем заказы...</div>';
+  setAppContent(section);
+  const target = section.querySelector('[data-account-content]');
+  if (!token) {
+    target.innerHTML = '<h2>Пока нет доступа к истории заказов</h2><p>После оформления заказа на этом устройстве появится ссылка на вашу историю. Если вы очистили данные браузера, обратитесь к менеджеру для восстановления доступа.</p><a class="button button-primary" data-link href="/catalog">Открыть каталог</a>';
+    return;
+  }
+  try {
+    const response = await api.fetchAccountOrders(token);
+    const rows = (response.orders || []).map(order => `
+      <article class="glass-card" style="padding:20px;margin:12px 0">
+        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><strong>Заказ №${escapeHtml(order.id)}</strong><span>${escapeHtml(order.status)}</span></div>
+        <p>${new Date(order.createdAt).toLocaleString('ru-RU')} · ${formatPrice(order.totalAmount)}</p>
+        <ul>${order.items.map(item => `<li>${escapeHtml(item.title)} × ${item.quantity}</li>`).join('')}</ul>
+      </article>`).join('');
+    target.innerHTML = `<p>Здравствуйте, ${escapeHtml(response.customer?.name || '')}.</p>${rows || '<p>Заказов пока нет.</p>'}<button class="button button-ghost" type="button" data-account-logout>Выйти из кабинета на этом устройстве</button>`;
+    target.querySelector('[data-account-logout]')?.addEventListener('click', () => { localStorage.removeItem('rezo_market_account_token'); renderAccount(); });
+  } catch (error) {
+    target.innerHTML = `<h2>Не удалось загрузить историю</h2><p>${escapeHtml(error.message)}</p><p>Доступ можно восстановить через менеджера.</p>`;
+  }
 };
 
 const renderSearch = async () => {
