@@ -1,2 +1,2 @@
-source_platform,source_url,source_external_id,title,description,brand,sku,category,price,currency,image_urls,attributes_json,status
-kaspi,https://kaspi.kz/shop/p/,,"Название товара","Описание",,"Артикул","Категория",,"KZT","https://example.com/image.jpg","{}",draft
+source_external_id,source_url,title,description,brand,sku,category,category_slug,price,currency,stock_quantity,image_urls,attributes_json,no_image_approved
+123456789,https://kaspi.kz/shop/p/example-123456789/,"Название товара","Описание",Brand,SKU-001,"Категория Kaspi",slug-kategorii,1000,KZT,5,"https://example.com/image.jpg","{\"Цвет\":\"Чёрный\"}",false
