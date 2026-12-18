@@ -3,6 +3,16 @@ const API_BASE = metaApiBase || (window.location.protocol.startsWith('http') ? w
 
 const defaultHeaders = { 'Content-Type': 'application/json' };
 
+const secureRandomHex = (byteLength = 32) => {
+  const cryptoApi = globalThis.crypto;
+  if (!cryptoApi?.getRandomValues) {
+    throw new Error('Безопасная генерация токена недоступна в этом браузере. Откройте сайт по HTTPS и повторите попытку.');
+  }
+  const bytes = new Uint8Array(byteLength);
+  cryptoApi.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+};
+
 const request = async (path, options = {}) => {
   const url = `${API_BASE}${path}`;
   const response = await fetch(url, {
@@ -48,8 +58,12 @@ export const submitOrder = async (payload) => {
   let pending = null;
   try { pending = JSON.parse(sessionStorage.getItem('rezo_market_checkout_pending') || 'null'); } catch {}
   if (!pending || pending.basketKey !== basketKey) {
-    const random = () => (globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`);
-    pending = { basketKey, idempotencyKey: `checkout:${payload.sessionId || 'guest'}:${random()}`, accessToken: random() + random() };
+    const idempotencyNonce = secureRandomHex(16);
+    pending = {
+      basketKey,
+      idempotencyKey: `checkout:${payload.sessionId || 'guest'}:${idempotencyNonce}`,
+      accessToken: secureRandomHex(32),
+    };
     sessionStorage.setItem('rezo_market_checkout_pending', JSON.stringify(pending));
   }
   const result = await request('/api/shop/orders', {
