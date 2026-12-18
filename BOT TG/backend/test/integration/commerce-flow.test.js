@@ -1,10 +1,24 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-const backendUrl = (process.env.INTEGRATION_BACKEND_URL || 'http://127.0.0.1:3000').replace(/\/$/, '');
-const adminKey = process.env.INTEGRATION_ADMIN_KEY || process.env.ADMIN_KEY || 'change_me_admin_key';
+const backendUrl = (process.env.INTEGRATION_BACKEND_URL || 'http://127.0.0.1:3000').replace(/\\/$/, '');
+const adminKey = process.env.INTEGRATION_ADMIN_KEY || process.env.ADMIN_KEY || '';
+
+const assertSafeIntegrationTarget = () => {
+  const required = {
+    INTEGRATION_ENVIRONMENT: process.env.INTEGRATION_ENVIRONMENT === 'isolated',
+    INTEGRATION_DATABASE_ISOLATED: process.env.INTEGRATION_DATABASE_ISOLATED === 'true',
+    INTEGRATION_ALLOW_SIDE_EFFECTS: process.env.INTEGRATION_ALLOW_SIDE_EFFECTS === 'true',
+    INTEGRATION_ADMIN_KEY: Boolean(adminKey),
+  };
+  const missing = Object.entries(required).filter(([, ok]) => !ok).map(([key]) => key);
+  if (missing.length) {
+    throw new Error(`Integration test blocked. Use a disposable isolated stack and explicitly set: ${missing.join(', ')}. This suite creates real orders, sends Telegram notifications and triggers catalog sync.`);
+  }
+};
 
 const request = async (path, requestOptions = {}) => {
+  assertSafeIntegrationTarget();
   const { timeoutMs = 30_000, ...options } = requestOptions;
   const response = await fetch(`${backendUrl}${path}`, {
     ...options,
