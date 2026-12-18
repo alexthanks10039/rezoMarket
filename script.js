@@ -1,4 +1,4 @@
-import { initApp } from './src/app.js?v=20261218-rezo';
+import { initApp } from './src/app.js?v=20261218-multipage';
 
 initApp().catch((error) => {
   console.error('[app.init_error]', error);
