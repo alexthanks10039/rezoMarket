@@ -284,35 +284,36 @@ p3Router.get('/api/shop/account/orders', async (req,res) => {
   if (!pool) return res.status(503).json({ success:false,message:'Account storage unavailable' });
   const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i,'').trim();
   if (token.length < 32) return res.status(401).json({ success:false,message:'Account token required' });
-  const customer = await pool.query(
-    `SELECT c.id,c.full_name,c.phone,c.email,c.city,t.order_id
-     FROM shop_customer_access_tokens t
-     JOIN shop_customers c ON c.id=t.customer_id
-     WHERE t.token_hash=$1 AND t.order_id IS NOT NULL
-       AND t.revoked_at IS NULL AND t.expires_at>now()
-     ORDER BY t.created_at DESC LIMIT 1`, [hashToken(token)]
+  const tokenRecord = await pool.query(
+    `SELECT customer_id,order_id FROM shop_customer_access_tokens
+     WHERE token_hash=$1 AND order_id IS NOT NULL
+       AND revoked_at IS NULL AND expires_at>now()
+     ORDER BY created_at DESC LIMIT 1`, [hashToken(token)]
   );
-  if (!customer.rows[0]) return res.status(401).json({ success:false,message:'Account token is invalid or expired' });
+  if (!tokenRecord.rows[0]) return res.status(401).json({ success:false,message:'Account token is invalid or expired' });
   // Until phone/email OTP verification exists, a bearer token is scoped to the
-  // single order created with it. Do not expose other orders grouped by phone.
+  // single order created with it. Read profile fields from that order, not the
+  // shared CRM contact that may contain unverified data from other checkouts.
   const orders = await pool.query(
     'SELECT * FROM shop_orders WHERE id=$1 AND customer_id=$2 LIMIT 1',
-    [customer.rows[0].order_id, customer.rows[0].id]
+    [tokenRecord.rows[0].order_id, tokenRecord.rows[0].customer_id]
   );
+  if (!orders.rows[0]) return res.status(401).json({ success:false,message:'Account token is invalid or expired' });
   const items = await pool.query(
     `SELECT i.order_id,i.product_id,i.title,i.sku,i.unit_price,i.quantity,i.metadata,p.slug AS product_slug
      FROM shop_order_items i
-     JOIN shop_orders o ON o.id=i.order_id
+     JOIN shop_products p0 ON p0.id=i.product_id
      LEFT JOIN shop_products p ON p.id=i.product_id
-     WHERE o.id=$1 AND o.customer_id=$2 ORDER BY i.id`,
-    [customer.rows[0].order_id, customer.rows[0].id]
+     WHERE i.order_id=$1 ORDER BY i.id`,
+    [tokenRecord.rows[0].order_id]
   );
   const byOrder = new Map();
   for (const item of items.rows) {
     if (!byOrder.has(item.order_id)) byOrder.set(item.order_id, []);
     byOrder.get(item.order_id).push({ productId:item.product_id,slug:item.product_slug || item.metadata?.slug || null,title:item.title,sku:item.sku,unitPrice:Number(item.unit_price),quantity:item.quantity });
   }
-  res.json({ success:true, customer:{ name:customer.rows[0].full_name,phone:customer.rows[0].phone,email:customer.rows[0].email,city:customer.rows[0].city }, orders:orders.rows.map(row=>mapOrder(row,byOrder.get(row.id)||[])) });
+  const order = orders.rows[0];
+  res.json({ success:true, customer:{ name:order.customer_name,phone:order.phone,email:order.email,city:order.city }, orders:orders.rows.map(row=>mapOrder(row,byOrder.get(row.id)||[])) });
 });
 
 p3Router.get('/api/shop/orders/:id/track', async (req,res) => {
