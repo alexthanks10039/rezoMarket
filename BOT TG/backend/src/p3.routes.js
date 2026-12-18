@@ -109,16 +109,17 @@ const deliverNotification = async (outboxId) => {
 p3Router.post('/api/shop/cart/recovery-contact', async (req,res) => {
   if (!pool) return res.status(503).json({success:false,message:'Cart recovery unavailable'});
   const sessionId=clean(req.body?.sessionId,160);
-  const phoneNormalized=normalizePhone(req.body?.phone);
-  if (!sessionId || phoneNormalized.length<7 || phoneNormalized.length>15) return res.status(400).json({success:false,message:'Укажите корзину и корректный телефон'});
+  const customerId=await getVerifiedCustomerId(req);
+  if (!sessionId || !customerId) return res.status(401).json({success:false,message:'Войдите в подтверждённый личный кабинет'});
+  if (req.body?.consent !== true) return res.status(400).json({success:false,message:'Для напоминания необходимо явное согласие'});
   try {
     const customer=await pool.query(
-      `SELECT id,phone FROM shop_customers
-       WHERE phone_normalized=$1 AND phone_verified_at IS NOT NULL
-         AND marketing_consent=true AND marketing_unsubscribed_at IS NULL LIMIT 1`,
-      [phoneNormalized]
+      `UPDATE shop_customers SET marketing_consent=true,marketing_consent_at=now(),
+         marketing_consent_source='cart_recovery',marketing_unsubscribed_at=NULL,updated_at=now()
+       WHERE id=$1 AND phone_verified_at IS NOT NULL RETURNING id,phone`,
+      [customerId]
     );
-    if (!customer.rows[0]) return res.status(403).json({success:false,message:'Сначала подтвердите телефон и согласие на напоминания в личном кабинете'});
+    if (!customer.rows[0]) return res.status(403).json({success:false,message:'Подтвердите телефон в личном кабинете'});
     const cart=await pool.query(
       `UPDATE shop_carts SET customer_id=$2,recovery_contact_phone=$3,recovery_state='eligible',
          recovery_task_created_at=NULL,updated_at=now()
