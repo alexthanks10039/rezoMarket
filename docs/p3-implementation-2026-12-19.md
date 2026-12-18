@@ -97,3 +97,21 @@ A focused source audit found and fixed several gaps in the initial Telegram impl
 - New-order Telegram messages now include inline manager actions: open order, confirm, move to processing, mark shipped, or cancel.
 - The owner-only webhook handles these actions against PostgreSQL, displays current order details, and applies an explicit allowed status-transition map with optimistic status checking. It does not trust callback data as authorization; the existing owner Telegram identity check remains mandatory.
 - Added status-change deduplication and queue visibility endpoints; these were syntax-checked together with the bot handlers.
+
+
+## P3 full source pass — additional fixes
+
+- Migration 008 now explicitly adds `shop_customers.manager_id`. The CRM manager-assignment endpoint and customer list/detail queries depend on this column; without it the CRM assignment operation would fail after migration.
+- Telegram owner-bot status changes now call the same `notifyOrderStatusChange()` outbox path used by the admin panel, so changing status from an inline button also produces a durable notification.
+- Fixed the Telegram order-detail message separator so each field is displayed on its own line.
+- Confirmed the webhook checks the Telegram sender with `isOwnerTelegramUser()` before dispatching any callback. Callback data alone cannot authorize an order update.
+- Re-ran parser checks on the changed P3, admin, Telegram, Vendure and storefront JavaScript modules. All passed; the backend entrypoint also passed after stripping ESM import/export syntax for parser-only validation.
+- GitHub Actions has no push workflow run associated with the current branch HEAD. No CI/integration result is available.
+
+### Full-run blockers / not claimed complete
+
+- Migration 008 remains unapplied because Preview is frozen by the user instruction.
+- No live PostgreSQL, Vendure or Telegram API tests were run. In particular, Vendure price minor-unit handling and live stock/variant mapping still require confirmation against the configured channel and catalog.
+- No always-on notification worker/cron has been provisioned. The authenticated retry endpoint remains the manual recovery mechanism; scheduling requires a supported runtime and configured secret.
+- Manager Telegram routing is not provisioned; current delivery target is the owner chat. Customer Telegram notifications are intentionally absent until Telegram identity linking and consent are implemented.
+- P3.5 abandoned-cart/repeat-sales automation remains unimplemented.
