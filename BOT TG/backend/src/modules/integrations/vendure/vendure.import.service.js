@@ -9,6 +9,9 @@ import {
 import { logVendureSync, syncProductsFromVendure, upsertProductKnowledgeSnapshot } from './vendure.sync.service.js';
 
 const LANGUAGE_CODE = 'ru';
+
+// Vendure's default MoneyStrategy stores values with two decimal places.
+const toVendureMinorUnits = (amount) => Math.round((Number(amount) || 0) * 100);
 const CATEGORY_FACET_CODE = 'shop-category';
 const BRAND_FACET_CODE = 'brand';
 const MATERIAL_FACET_CODE = 'material';
@@ -406,7 +409,7 @@ const ensureProduct = async ({ product, facetValueIds, existingBySlug, existingV
     translations: [{ languageCode: LANGUAGE_CODE, name: product.title }],
     facetValueIds,
     sku: product.sku,
-    price: Number(product.price) || 0,
+    price: toVendureMinorUnits(product.price),
     stockOnHand: Number(product.stockQty) || 0,
     trackInventory: 'TRUE',
     customFields: variantCustomFields,
