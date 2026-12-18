@@ -125,7 +125,7 @@ p3Router.post('/api/shop/cart/recovery-contact', async (req,res) => {
     }
     const cart=await client.query(
       `UPDATE shop_carts SET customer_id=$2,recovery_contact_phone=$3,recovery_state='eligible',
-         recovery_task_created_at=NULL,updated_at=now()
+         recovery_consent_at=now(),recovery_task_created_at=NULL,updated_at=now()
        WHERE session_id=$1 AND EXISTS (SELECT 1 FROM shop_cart_items WHERE session_id=$1)
        RETURNING session_id`,
       [sessionId,customer.rows[0].id,customer.rows[0].phone]
@@ -134,12 +134,6 @@ p3Router.post('/api/shop/cart/recovery-contact', async (req,res) => {
       await client.query('ROLLBACK');
       return res.status(404).json({success:false,message:'Корзина не найдена или пуста'});
     }
-    await client.query(
-      `UPDATE shop_customers SET marketing_consent=true,marketing_consent_at=COALESCE(marketing_consent_at,now()),
-         marketing_consent_source='cart_recovery',marketing_unsubscribed_at=NULL,updated_at=now()
-       WHERE id=$1`,
-      [customerId]
-    );
     await client.query('COMMIT');
     return res.json({success:true,message:'Корзина сохранена. Если вы не завершите заказ, менеджер получит задачу связаться с вами.'});
   } catch(error) {
