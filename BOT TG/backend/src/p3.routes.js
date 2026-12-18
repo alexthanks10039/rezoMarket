@@ -394,8 +394,8 @@ p3Router.get('/api/shop/account/orders', async (req,res) => {
     `SELECT i.order_id,i.product_id,i.title,i.sku,i.unit_price,i.quantity,i.metadata,p.slug AS product_slug
      FROM shop_order_items i
      LEFT JOIN shop_products p ON p.id=i.product_id
-     WHERE i.order_id=$1 ORDER BY i.id`,
-    [tokenRecord.rows[0].order_id]
+     WHERE i.order_id = ANY($1::text[]) ORDER BY i.id`,
+    [orders.rows.map((row) => row.id)]
   );
   const byOrder = new Map();
   for (const item of items.rows) {
