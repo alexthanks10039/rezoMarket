@@ -74,6 +74,11 @@ export const editMessage = async ({ chatId, messageId, text, replyMarkup }) => {
 
 
 export const sendOwnerShopNotification = async ({ text, replyMarkup }) => {
+  // Integration-only safety switch: acknowledge delivery without contacting Telegram.
+  // Never enable this in production; the integration suite requires an explicit flag.
+  if (process.env.TELEGRAM_DRY_RUN === 'true' && process.env.INTEGRATION_ENVIRONMENT === 'isolated') {
+    return { ok: true, dryRun: true };
+  }
   const { ownerId } = getConfig();
   return sendMessage({ chatId: ownerId, text, replyMarkup });
 };
