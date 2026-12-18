@@ -31,23 +31,22 @@ jobs:
       - name: Install backend dependencies
         working-directory: BOT TG/backend
         run: npm ci
-      - name: Run backend unit tests
+      - name: Run backend unit tests three times
         working-directory: BOT TG/backend
-        run: npm run test:unit
-      - name: Check changed JavaScript modules
         run: |
-          node --check "BOT TG/backend/src/p3.routes.js"
-          node --check "BOT TG/backend/src/modules/shared/admin-auth.js"
-          node --check "BOT TG/backend/test/unit/admin-auth.test.js"
-          node --check "BOT TG/backend/src/telegram.service.js"
-          node --check "BOT TG/backend/src/modules/integrations/vendure/vendure.import.service.js"
-          node --check "BOT TG/backend/src/modules/integrations/vendure/vendure.order.service.js"
-          node --check "BOT TG/backend/src/modules/integrations/vendure/vendure.sync.service.js"
-          node --check "BOT TG/backend/src/modules/search/opensearch.service.js"
-          node --check "BOT TG/backend/test/integration/commerce-flow.test.js"
-          node --check src/app.js
-          node --check src/api.js
-          node --check src/admin-p2.js
+          for iteration in 1 2 3; do
+            echo "Unit regression pass ${iteration}/3"
+            npm run test:unit
+          done
+      - name: Syntax-check every tracked JavaScript module
+        shell: bash
+        run: |
+          while IFS= read -r -d '' file; do
+            echo "Checking ${file}"
+            node --check "${file}"
+          done < <(git ls-files -z '*.js' '*.mjs')
+      - name: Compile-check Python source
+        run: python3 -m compileall -q rag
       - name: Validate isolated Compose configuration
         run: |
           while IFS= read -r line; do
