@@ -252,3 +252,6 @@ The storefront `/account` page now offers phone-based account recovery: request 
 ### Customer addresses and favorites (P3.4)
 
 Migration `011_p3_customer_addresses_favorites.sql` adds per-customer saved delivery addresses and favorites. The verified-only account API exposes profile data, creates/deletes addresses (including a serialized single-default-address update), and adds/removes active published catalog products from favorites. The storefront account page now displays addresses and favorites, supports adding/removing addresses and removing favorites; product cards expose a favorites action. Order-scoped checkout tokens cannot use these customer-wide APIs until OTP verification.
+
+
+The integration Compose overlay uses the Compose `!override` tag for every published port list. This replaces, rather than merges with, the development stack's default host ports, ensuring the isolated stack publishes only its dedicated loopback addresses.
