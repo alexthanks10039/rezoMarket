@@ -3,6 +3,7 @@ import { randomBytes, createHash } from 'node:crypto';
 import { pool, quoteCheckout } from './shop/db.js';
 import { requireAdminKey } from './modules/shared/admin-auth.js';
 import { sendOwnerShopNotification } from './telegram.service.js';
+import { shopOrderKeyboard } from './bot-ui.service.js';
 import { quoteVendureCheckout, createVendureDraftOrderFromShopOrder } from './modules/integrations/vendure/vendure.order.service.js';
 
 export const p3Router = Router();
@@ -50,7 +51,7 @@ const deliverNotification = async (outboxId) => {
 
   try {
     const payload = row.payload || {};
-    await sendOwnerShopNotification({ text: payload.text || 'Новое событие REZO MARKET' });
+    await sendOwnerShopNotification({ text: payload.text || 'Новое событие REZO MARKET', replyMarkup:payload.replyMarkup });
     await pool.query("UPDATE shop_notification_outbox SET status='sent',sent_at=now(),last_error=NULL,updated_at=now() WHERE id=$1", [outboxId]);
     return true;
   } catch (error) {
@@ -146,7 +147,7 @@ p3Router.post('/api/shop/orders', async (req, res) => {
       `Итого: ${total.toLocaleString('ru-RU')} ${quote.currencyCode || 'KZT'}`,
       clean(body.comment,1000) ? `Комментарий: ${clean(body.comment,1000)}` : '',
     ].filter(Boolean).join('\n');
-    await enqueue(client, 'order.created', orderId, { text:notificationText });
+    await enqueue(client, 'order.created', orderId, { text:notificationText, replyMarkup:shopOrderKeyboard(orderId) });
     order = await loadOrder(client, orderId);
     await client.query('COMMIT');
   } catch (error) {
