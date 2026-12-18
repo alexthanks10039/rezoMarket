@@ -1,7 +1,7 @@
 {
   "name": "bot-tg-backend",
   "version": "0.1.0",
-  "description": "Мир Сальников Telegram lead notification backend",
+  "description": "REZO MARKET Telegram and commerce backend",
   "main": "src/index.js",
   "type": "module",
   "scripts": {
