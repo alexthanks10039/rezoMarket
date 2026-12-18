@@ -108,3 +108,19 @@
 - Изменения находятся только в `qa/p2-p3-virtual-journey`.
 
 **Ограничение:** runtime проверки с PostgreSQL/Vendure/браузером не выполнялись. Поэтому исправления подтверждены анализом кода и синтаксическим парсингом, но не объявляются прошедшими E2E. Preview, Production, миграции и переменные окружения не затрагивались.
+
+
+## Security finding — customer cabinet access scope (2026-12-19)
+
+**Severity: P1 privacy / account isolation.** The original cabinet endpoint resolved a token to a CRM customer grouped by normalized phone and returned every order on that customer profile. Public checkout does not prove phone ownership, so the token could expose a pre-existing order history. The same join could expose email/city retained on the shared CRM contact.
+
+**Fix in QA branch:**
+- Migration 009 adds an `order_id` foreign key to `shop_customer_access_tokens`.
+- Checkout links each per-checkout token to exactly one order; the token hash remains unique.
+- Account API returns only that order and reads customer fields from the order record, not the shared CRM profile.
+- Legacy tokens without an order binding are rejected.
+- Frontend-generated pending token remains stable across an idempotent retry, so a retry can recover the token for the same order.
+
+**Not implemented:** customer-wide order history and repeat-purchase access remain disabled until phone/email OTP verification is available. This is an intentional security limitation, not a passing acceptance item.
+
+**Validation:** static source assertions passed for the token/order foreign key, token-scoped lookup, order-only query, order-derived profile fields and frontend retry token. No runtime API/DB/browser tests have been run. Migration 009 is not applied.
