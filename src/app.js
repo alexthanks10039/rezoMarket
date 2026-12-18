@@ -947,7 +947,7 @@ const renderAccount = async () => {
         <input name="phone" type="tel" autocomplete="tel" placeholder="+7 700 000 00 00" required style="flex:1;min-width:200px" />
         <button class="button button-secondary" type="submit">Получить код</button>
       </form>
-      <form data-otp-verify hidden style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+      <form data-otp-verify hidden style="margin-top:12px">
         <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6-значный код" required style="flex:1;min-width:160px" />
         <button class="button button-primary" type="submit">Подтвердить</button>
       </form>
