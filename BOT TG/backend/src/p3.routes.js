@@ -261,8 +261,8 @@ p3Router.post('/api/shop/orders', async (req, res) => {
        total_orders=shop_customers.total_orders+1,total_spent=shop_customers.total_spent+EXCLUDED.total_spent,
        last_order_at=now(),updated_at=now()
        RETURNING id`,
-      [customerId, customerName, phone, phoneNormalized, clean(body.email, 254) || null,
-       clean(body.city, 120) || null, clean(body.contactMethod, 30) || null, total]
+      [customerId, customerName, phone, phoneNormalized, email || null,
+       clean(city, 100) || null, clean(body.contactMethod, 30) || null, total]
     );
     const actualCustomerId = customer.rows[0].id;
     if (body.marketingConsent === true) {
@@ -279,8 +279,8 @@ p3Router.post('/api/shop/orders', async (req, res) => {
     await client.query(
       `INSERT INTO shop_orders(id,customer_id,customer_name,phone,email,city,address,contact_method,delivery_method,delivery,comment,status,currency,total_amount,source,metadata,idempotency_key,tracking_token_hash)
        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9,$10,'new',$11,$12,$13,$14::jsonb,$15,$16)`,
-      [orderId, actualCustomerId, customerName, phone, clean(body.email,254)||null,
-       clean(body.city,120)||null, clean(body.address,500)||null, clean(body.contactMethod,30)||null,
+      [orderId, actualCustomerId, customerName, phone, email||null,
+       clean(city,100)||null, clean(address,250)||null, clean(body.contactMethod,30)||null,
        clean(body.deliveryMethod,50)||'manager', clean(comment,1000)||null,
        quote.currencyCode || 'KZT', total, clean(body.source,80)||'website',
        JSON.stringify({ sessionId:clean(body.sessionId,160)||null, checkoutSource:'p3', quoteSource:quote.source }),
