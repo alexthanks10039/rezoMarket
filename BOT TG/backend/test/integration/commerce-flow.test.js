@@ -59,6 +59,7 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
     assert.ok(body.categories > 0, 'Expected seed categories');
     assert.ok(body.products > 0, 'Expected seed products');
     assert.ok(body.indexed > 0, 'Expected products indexed into isolated OpenSearch');
+    assert.ok(body.persisted > 0, 'Expected Vendure products persisted to the local relational mapping');
   });
 
   await t.test('catalog returns indexed products', async () => {
