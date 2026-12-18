@@ -11,6 +11,7 @@ export const mountAdminP2 = async (body, adminRequest) => {
   panel.querySelector('[data-admin-p2]')?.remove();
   panel.insertAdjacentHTML('beforeend', `
     <div class="admin-p2" data-admin-p2>
+      ${card('CRM клиентов', `<form class="admin-inline" data-crm-search><input name="q" placeholder="Имя, телефон или email"><button class="button button-secondary" type="submit">Найти</button></form><div data-crm-list>Загрузка клиентов…</div><div data-crm-detail></div>`)}
       ${card('Заказы', `
         <div class="admin-inline"><select data-orders-filter><option value="">Все статусы</option><option value="new">Новые</option><option value="confirmed">Подтверждены</option><option value="processing">В обработке</option><option value="shipped">Отправлены</option><option value="completed">Завершены</option><option value="cancelled">Отменены</option><option value="refunded">Возврат</option></select><button class="button button-secondary" type="button" data-orders-refresh>Обновить</button></div>
         <div data-admin-orders>Загрузка заказов…</div>`)}
@@ -56,6 +57,34 @@ export const mountAdminP2 = async (body, adminRequest) => {
       try { const id=button.dataset.orderSave; const status=target.querySelector(`[data-order-status="${CSS.escape(id)}"]`).value; await adminRequest('/api/admin/shop/orders/'+encodeURIComponent(id)+'/status',{method:'PATCH',body:JSON.stringify({status})}); report('Статус заказа обновлён.'); await loadOrders(); }
       catch(error){report(error.message);}
     }));
+  };
+
+  const loadCustomers = async (query = '') => {
+    const target=panel.querySelector('[data-crm-list]');
+    const result=await adminRequest('/api/admin/shop/customers?limit=50'+(query?'&q='+encodeURIComponent(query):''));
+    const customers=result.items||[];
+    target.innerHTML=customers.map(customer=>`
+      <article class="admin-history-item"><span><strong>${escapeHtml(customer.full_name)}</strong><small>${escapeHtml(customer.phone)} · Заказов: ${Number(customer.order_count||customer.orderCount||0)} · LTV: ${Number(customer.lifetime_value||customer.lifetimeValue||0).toLocaleString('ru-RU')} ₸</small></span><button class="button button-secondary" type="button" data-customer-open="${escapeHtml(customer.id)}">Карточка</button></article>`).join('')||'<p>Клиенты не найдены.</p>';
+    target.querySelectorAll('[data-customer-open]').forEach(button=>button.addEventListener('click',()=>loadCustomerDetail(button.dataset.customerOpen).catch(error=>report(error.message))));
+  };
+  const loadCustomerDetail = async (customerId) => {
+    const target=panel.querySelector('[data-crm-detail]');
+    const result=await adminRequest('/api/admin/shop/customers/'+encodeURIComponent(customerId));
+    const customer=result.customer||{};
+    target.innerHTML=`
+      <section class="admin-card"><h3>${escapeHtml(customer.full_name)}</h3>
+        <p>${escapeHtml(customer.phone)} · ${escapeHtml(customer.email||'Email не указан')} · ${escapeHtml(customer.city||'Город не указан')}</p>
+        <h4>История заказов</h4>
+        ${(result.orders||[]).map(order=>`<div class="admin-history-item"><span><strong>${escapeHtml(order.id)}</strong><small>${escapeHtml(order.status)} · ${Number(order.total_amount||0).toLocaleString('ru-RU')} ₸ · ${new Date(order.created_at).toLocaleDateString('ru-RU')}</small></span></div>`).join('')||'<p>Заказов нет.</p>'}
+        <h4>Заметки менеджера</h4>
+        ${(result.notes||[]).map(note=>`<div class="admin-history-item"><span>${escapeHtml(note.body)}<small>${escapeHtml(note.created_by)} · ${new Date(note.created_at).toLocaleString('ru-RU')}</small></span></div>`).join('')||'<p>Заметок пока нет.</p>'}
+        <form class="admin-inline" data-customer-note><input name="body" placeholder="Добавить заметку" required maxlength="3000"><button class="button button-primary" type="submit">Сохранить</button></form>
+      </section>`;
+    target.querySelector('[data-customer-note]').addEventListener('submit',async event=>{
+      event.preventDefault();
+      try{await adminRequest('/api/admin/shop/customers/'+encodeURIComponent(customerId)+'/notes',{method:'POST',body:JSON.stringify({body:event.currentTarget.elements.body.value})});await loadCustomerDetail(customerId);report('Заметка сохранена.');}
+      catch(error){report(error.message);}
+    });
   };
   const loadSettings = async () => {
     const form=panel.querySelector('[data-store-settings]');
@@ -148,6 +177,7 @@ export const mountAdminP2 = async (body, adminRequest) => {
   });
   panel.querySelector('[data-page-reset]').addEventListener('click',()=>{pageForm.reset();pageForm.elements.id.value='';});
   panel.querySelector('[data-orders-refresh]').addEventListener('click',()=>loadOrders().catch(error=>report(error.message)));
+  panel.querySelector('[data-crm-search]').addEventListener('submit',event=>{event.preventDefault();loadCustomers(event.currentTarget.elements.q.value.trim()).catch(error=>report(error.message));});
   panel.querySelector('[data-orders-filter]').addEventListener('change',()=>loadOrders().catch(error=>report(error.message)));
   panel.querySelector('[data-history-refresh]').addEventListener('click',()=>loadHistory().catch(error=>report(error.message)));
   panel.querySelector('[data-history-filter]').addEventListener('change',()=>loadHistory().catch(error=>report(error.message)));
@@ -156,8 +186,8 @@ export const mountAdminP2 = async (body, adminRequest) => {
     const tasks = role === 'editor'
       ? [loadPages()]
       : role === 'manager'
-        ? [loadOrders(),loadPages(),loadChannels(),loadRequests(),loadAnalytics(),loadHistory()]
-        : [loadOrders(),loadSettings(),loadPages(),loadChannels(),loadRequests(),loadAnalytics(),loadHistory()];
+        ? [loadOrders(),loadCustomers(),loadPages(),loadChannels(),loadRequests(),loadAnalytics(),loadHistory()]
+        : [loadOrders(),loadCustomers(),loadSettings(),loadPages(),loadChannels(),loadRequests(),loadAnalytics(),loadHistory()];
     await Promise.all(tasks);
     report(`Доступ подтверждён · роль: ${role}.`);
   } catch(error) { report(error.message); }
