@@ -73,3 +73,23 @@ Production remains unchanged.
 - Removed the remaining visible legacy `Мир Сальников` labels from the active bot menu, default lead service and backend package/README descriptions.
 - Syntax checks passed for `telegram.service.js`, `p3.routes.js`, `bot-ui.service.js` and `leads.routes.js`.
 - No Telegram token was read, no real Telegram API message was sent, and no webhook/deployment settings were changed.
+
+
+## P3.3 follow-up audit and fixes (2026-12-19)
+
+A focused source audit found and fixed several gaps in the initial Telegram implementation:
+
+- The P2 admin order-status route called `notifyOrderStatusChange()` without importing it. Status updates could be persisted but then return an error instead of reliably enqueueing the notification. The route now imports the P3 notifier.
+- Repeatedly setting an order to its current status no longer creates another notification. The API returns `unchanged: true`.
+- Status notification event IDs now derive from the persisted order status + `updated_at`, rather than a fresh `Date.now()` on each invocation. This makes enqueueing idempotent for the same status revision.
+- Fixed escaped newline separators in selection-request and order-status Telegram messages; they now render as actual multi-line messages.
+- Added `GET /api/admin/shop/notifications` to inspect queue counts and the latest 50 deliveries, including attempts, next retry time and last error.
+- Kept `POST /api/admin/shop/notifications/retry` as the authenticated retry operation.
+
+### Current P3.3 boundaries
+
+- All P3 notifications reuse the existing REZO Telegram transport in `src/telegram.service.js`; no second Telegram client or separate bot was introduced.
+- Current recipient is the configured owner chat (`OWNER_ID`). Manager routing and customer Telegram notifications are not implemented; customer messaging requires an explicit Telegram identity/consent flow.
+- Retry is durable and manually triggerable through the authenticated admin endpoint. There is no always-on worker/cron configured yet. This is intentional until the deployment/runtime target and its scheduling limits are confirmed; Vercel serverless instances cannot be treated as persistent background workers.
+- No Telegram token was read, no real message was sent, no webhook was changed, and no Preview/Production deployment or database migration was performed.
+- Browser/API delivery verification remains pending Preview availability.
