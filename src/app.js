@@ -80,10 +80,25 @@ const addAnalytics = async (payload) => {
   }
 };
 
-const setPageTitle = (title) => {
-  if (title) {
-    document.title = title;
-  }
+const setPageTitle = (title, description = 'REZO MARKET — онлайн-каталог товаров. Поиск, категории и удобный переход к покупке.') => {
+  if (title) document.title = title;
+  const ensureMeta = (selector, attributes, content) => {
+    let node = document.head.querySelector(selector);
+    if (!node) {
+      node = document.createElement('meta');
+      Object.entries(attributes).forEach(([key, value]) => node.setAttribute(key, value));
+      document.head.appendChild(node);
+    }
+    node.setAttribute('content', content);
+  };
+  ensureMeta('meta[name="description"]', { name: 'description' }, description);
+  ensureMeta('meta[property="og:title"]', { property: 'og:title' }, title || document.title);
+  ensureMeta('meta[property="og:description"]', { property: 'og:description' }, description);
+  const path = getCurrentPath();
+  ensureMeta('meta[name="robots"]', { name: 'robots' }, /^\\/(search|cart|admin|assistant)(\\/|$)/.test(path) ? 'noindex,follow' : 'index,follow');
+  let canonical = document.head.querySelector('link[rel="canonical"]');
+  if (!canonical) { canonical = document.createElement('link'); canonical.rel = 'canonical'; document.head.appendChild(canonical); }
+  canonical.href = window.location.origin + path;
 };
 
 const syncViewportWidth = () => {
@@ -403,7 +418,7 @@ const renderProductCard = (product) => {
     <a class="product-card-link" data-link href="${getRouteHref(`/product/${product.slug}`)}" aria-label="Подробнее: ${escapeHtml(product.title)}"></a>
     <div class="product-card-visual">
       <div class="product-card-image" style="background-image:url('${getImageUrl(product.images?.[0], 'Фото нет', 520, 420)}')"></div>
-      <span class="product-card-status ${product.isDemo ? 'is-demo' : product.inStock ? 'is-stock' : 'is-order'}"><i></i>${product.isDemo ? 'Демо' : product.inStock ? 'В наличии' : 'Уточнить наличие'}</span>
+      <span class="product-card-status ${product.isDemo ? 'is-demo' : product.inStock === true ? 'is-stock' : 'is-order'}"><i></i>${product.isDemo ? 'Демо' : product.inStock === true ? 'В наличии' : 'Уточнить наличие'}</span>
       ${product.brand ? `<span class="product-card-brand">${escapeHtml(product.brand)}</span>` : ''}
     </div>
     <div class="product-card-body">
@@ -634,7 +649,7 @@ const renderProduct = async ({ params }) => {
         <article class="product-info-card">
           <h3>Характеристики</h3>
           <ul class="spec-list">
-            ${Object.entries(product.specs || {}).map(([key, value]) => `<li><strong>${key}:</strong> ${value}</li>`).join('')}
+            ${Object.entries(product.specs || {}).map(([key, value]) => `<li><strong>${escapeHtml(key)}:</strong> ${escapeHtml(value)}</li>`).join('')}
           </ul>
           
         </article>
@@ -856,7 +871,7 @@ const renderOrderSuccess = (order) => {
 const renderSearch = async () => {
   const query = getQueryParams();
   const searchTerm = query.q || '';
-  setPageTitle(searchTerm ? `Поиск: ${searchTerm}` : 'Поиск товаров');
+  setPageTitle(searchTerm ? `Поиск: ${searchTerm}` : 'Поиск товаров', 'Поиск товаров в REZO MARKET по названию и категории.');
   addAnalytics({ eventType: 'search_used', searchQuery: searchTerm, source: 'frontend' });
 
   const page = document.createElement('div');
@@ -867,7 +882,7 @@ const renderSearch = async () => {
         <h2>Найдите товар по названию или категории</h2>
       </div>
       <form class="search-form" data-search-form>
-        <input name="q" type="search" placeholder="Введите название, бренд или ключевое слово" value="${searchTerm}" />
+        <input name="q" type="search" placeholder="Введите название, бренд или ключевое слово" value="${escapeHtml(searchTerm)}" />
         <button class="button button-primary" type="submit">Искать</button>
       </form>
       <div class="grid grid-4" data-search-grid></div>
@@ -1420,8 +1435,10 @@ export const initApp = async () => {
     ]);
     state.hasRealCatalogProducts = (productsResponse.items || []).some(product => !isDemoProduct(product));
     const visibleCategoryIds = new Set((productsResponse.items || []).filter(product => !isDemoProduct(product)).map(product => product.categoryId).filter(Boolean));
-    const activeCategories = (categoriesResponse.items || []).filter(category => Number(category.productsCount || 0) === 0 || visibleCategoryIds.has(category.id));
-    state.categories = [...activeCategories, ...DEMO_CATEGORIES.filter(demo => !activeCategories.some(category => category.slug === demo.slug))].map(category => ({ ...category, productsCount: category.productsCount || DEMO_PRODUCTS.filter(product => product.category?.slug === category.slug).length }));
+    const activeCategories = (categoriesResponse.items || []).filter(category => Number(category.productsCount || 0) > 0 && (visibleCategoryIds.size === 0 || visibleCategoryIds.has(category.id)));
+    state.categories = state.hasRealCatalogProducts
+      ? activeCategories
+      : DEMO_CATEGORIES.map(category => ({ ...category, productsCount: DEMO_PRODUCTS.filter(product => product.category?.slug === category.slug).length }));
   } catch (error) {
     state.categories = DEMO_CATEGORIES.map(category => ({ ...category, productsCount: DEMO_PRODUCTS.filter(product => product.category?.slug === category.slug).length }));
   }
