@@ -244,7 +244,7 @@ const renderHeader = () => {
 const renderFooter = () => {
   const footer = document.querySelector('.app-footer');
   if (!footer) return;
-  footer.innerHTML = `<div class="footer-inner"><div class="footer-grid"><section class="footer-brand-block"><div class="footer-brand-row"><span class="footer-brand-mark"></span><div><div class="footer-brand">REZO MARKET</div><p class="footer-tagline">Товары и полезные решения</p></div></div><p class="footer-text">Онлайн-каталог товаров. Выбирайте позиции, сравнивайте характеристики и оформляйте заказ.</p><div class="footer-badges"><span>Подбор по параметрам</span><span>Алматы</span></div></section><section class="footer-panel"><h3>Каталог</h3><a data-link href="${getRouteHref('/catalog')}">Все товары</a>${state.categories.slice(0, 5).map(category => `<a data-link href="${getRouteHref('/catalog/${category.slug}')}">${escapeHtml(category.title)}</a>`).join('')}</section><section class="footer-panel"><h3>Помощь</h3><a data-link href="${getRouteHref('/selection')}">Помощь с выбором</a><a data-link href="${getRouteHref('/how-to-order')}">Как заказать</a><a data-link href="${getRouteHref('/contacts')}">Контакты</a></section><section class="footer-cta"><h3>Нужна помощь с выбором?</h3><p>Напишите нам, если нужна помощь с выбором товара или оформлением заказа.</p><a class="button button-primary" data-link href="${getRouteHref('/selection')}">Связаться с нами</a></section></div><div class="footer-bottom"><span>© ${new Date().getFullYear()} REZO MARKET</span><span>Онлайн-магазин · Казахстан</span></div></div>`;
+  footer.innerHTML = `<div class="footer-inner"><div class="footer-grid"><section class="footer-brand-block"><div class="footer-brand-row"><span class="footer-brand-mark"></span><div><div class="footer-brand">REZO MARKET</div><p class="footer-tagline">Товары и полезные решения</p></div></div><p class="footer-text">Онлайн-каталог товаров. Выбирайте позиции, сравнивайте характеристики и оформляйте заказ.</p><div class="footer-badges"><span>Подбор по параметрам</span><span>Алматы</span></div></section><section class="footer-panel"><h3>Каталог</h3><a data-link href="${getRouteHref('/catalog')}">Все товары</a>${state.categories.slice(0, 5).map(category => `<a data-link href="${getRouteHref('/catalog/${category.slug}')}">${escapeHtml(category.title)}</a>`).join('')}</section><section class="footer-panel"><h3>Помощь</h3><a data-link href="${getRouteHref('/selection')}">Помощь с выбором</a><a data-link href="${getRouteHref('/how-to-order')}">Как заказать</a><a data-link href="${getRouteHref('/delivery')}">Доставка</a><a data-link href="${getRouteHref('/payment')}">Оплата</a><a data-link href="${getRouteHref('/returns')}">Возврат и обмен</a><a data-link href="${getRouteHref('/contacts')}">Контакты</a></section><section class="footer-cta"><h3>Нужна помощь с выбором?</h3><p>Напишите нам, если нужна помощь с выбором товара или оформлением заказа.</p><a class="button button-primary" data-link href="${getRouteHref('/selection')}">Связаться с нами</a></section></div><div class="footer-bottom"><span>© ${new Date().getFullYear()} REZO MARKET</span><span>Онлайн-магазин · Казахстан</span></div></div>`;
 };
 
 const renderMobileNav = () => {
@@ -1113,6 +1113,27 @@ const renderOffer = () => {
   setAppContent(section);
 };
 
+const renderDelivery = () => {
+  setPageTitle('Доставка — REZO MARKET', 'Информация о способах и условиях получения товаров REZO MARKET в Алматы и других городах Казахстана.');
+  const section = document.createElement('section'); section.className = 'section legal-page';
+  section.innerHTML = `<div class="section-heading"><span class="kicker">Покупателям</span><h1>Доставка</h1><p>Способ и стоимость получения зависят от конкретного товара и продавца.</p></div><div class="legal-content"><article><h3>Покупка через Kaspi</h3><p>Доступные варианты доставки, сроки и стоимость показываются на странице товара в Kaspi перед оформлением заказа.</p></article><article><h3>Заказ через REZO MARKET</h3><p>Менеджер отдельно подтвердит наличие, адрес, сроки и стоимость доставки до оплаты.</p></article><article><h3>Самовывоз</h3><p>Возможность самовывоза и точку получения необходимо согласовать с менеджером до поездки.</p></article><article><h3>География</h3><p>Доступность доставки в конкретный город подтверждается при оформлении заказа.</p></article></div><div class="section-footer"><a class="button button-primary" data-link href="/selection">Уточнить доставку</a></div>`;
+  setAppContent(section);
+};
+
+const renderPayment = () => {
+  setPageTitle('Оплата — REZO MARKET', 'Способы оплаты товаров REZO MARKET и покупки через Kaspi.');
+  const section = document.createElement('section'); section.className = 'section legal-page';
+  section.innerHTML = `<div class="section-heading"><span class="kicker">Покупателям</span><h1>Оплата</h1><p>Доступный способ оплаты зависит от канала покупки и подтверждается до оформления.</p></div><div class="legal-content"><article><h3>Покупка на Kaspi</h3><p>Оплата проводится на стороне Kaspi. Доступные способы оплаты и условия отображаются на площадке перед оформлением заказа.</p></article><article><h3>Заказ через REZO MARKET</h3><p>Менеджер сначала подтверждает состав заказа, цену и наличие. Реквизиты и доступный способ оплаты предоставляются после согласования.</p></article><article><h3>Безопасность</h3><p>Не переводите деньги по непроверенным реквизитам. Уточняйте детали оплаты только через подтверждённые каналы связи REZO MARKET.</p></article></div><div class="section-footer"><a class="button button-primary" data-link href="/selection">Задать вопрос по оплате</a></div>`;
+  setAppContent(section);
+};
+
+const renderReturns = () => {
+  setPageTitle('Возврат и обмен — REZO MARKET', 'Информация о возврате и обмене товаров, приобретённых через REZO MARKET или Kaspi.');
+  const section = document.createElement('section'); section.className = 'section legal-page';
+  section.innerHTML = `<div class="section-heading"><span class="kicker">Покупателям</span><h1>Возврат и обмен</h1><p>Порядок возврата зависит от продавца и площадки, на которой оформлена покупка.</p></div><div class="legal-content"><article><h3>Покупка через Kaspi</h3><p>Для заказа, оформленного на Kaspi, используйте процедуру возврата и обращения, указанную в приложении и правилах Kaspi для соответствующего продавца.</p></article><article><h3>Покупка через REZO MARKET</h3><p>Свяжитесь с нами и укажите номер заказа, товар и причину обращения. Мы подскажем дальнейшие действия и необходимые документы.</p></article><article><h3>Права покупателя</h3><p>Возврат и обмен осуществляются с учётом законодательства Республики Казахстан и применимых условий продажи. Конкретный порядок зависит от категории товара и обстоятельств покупки.</p></article></div><div class="section-footer"><a class="button button-primary" data-link href="/selection">Обратиться по возврату</a></div>`;
+  setAppContent(section);
+};
+
 const renderNotFound = () => {
   setPageTitle('Страница не найдена');
   const element = renderEmptyState('Страница не найдена', 'Похоже, такой страницы нет.', 'Вернуться на главную', '/');
@@ -1343,6 +1364,9 @@ routeDefinitions = [
   { pattern: /^\/cart\/?$/, title: 'Корзина', action: renderCart },
   { pattern: /^\/contacts\/?$/, title: 'О магазине', action: renderContacts },
   { pattern: /^\/how-to-order\/?$/, title: 'Как заказать', action: renderHowToOrder },
+  { pattern: /^\/delivery\/?$/, title: 'Доставка', action: renderDelivery },
+  { pattern: /^\/payment\/?$/, title: 'Оплата', action: renderPayment },
+  { pattern: /^\/returns\/?$/, title: 'Возврат и обмен', action: renderReturns },
   { pattern: /^\/offer\/?$/, title: 'Условия покупки', action: renderOffer },
   { pattern: /^\/admin\/?$/, title: 'Админ-панель', action: renderAdmin },
 ];
