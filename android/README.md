@@ -29,7 +29,12 @@ GitHub Actions builds the same APK on pushes to `feature/android-offline-apk` an
 
 ## Open the admin panel
 
-Open the admin section from the shop UI and enable **Dev Mode**. This is a local preview-only shortcut; it is not a production authentication system.
+Open the admin section from the shop UI. You can enable **Dev Mode** for a quick local preview or sign in with the local preview account:
+
+- Login: `admin`
+- Password: `rezo-local-2026`
+
+The local account is for this offline preview only and is not a production authentication system.
 
 ## Offline-only limitations
 
