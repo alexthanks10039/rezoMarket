@@ -171,6 +171,11 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
     assert.equal(secondAccount.body.orders.length, 1);
     assert.equal(secondAccount.body.orders[0].id, secondOrder.id);
     assert.equal(body.customer.phone, createdOrder.phone);
+    const unverifiedProfile = await request('/api/shop/account/profile', {
+      headers:{Authorization:`Bearer ${secondCustomerAccessToken}`},
+      allowError:true,
+    });
+    assert.equal(unverifiedProfile.response.status,401);
 
     assertSafeIntegrationTarget();
     const invalidResponse = await fetch(`${backendUrl}/api/shop/account/orders`, {
