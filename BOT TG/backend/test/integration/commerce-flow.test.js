@@ -210,6 +210,34 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
     assert.equal(history.body.orders.length,2);
     assert.deepEqual(new Set(history.body.orders.map((order)=>order.id)),new Set([createdOrder.id,secondOrder.id]));
 
+    const authHeaders={Authorization:`Bearer ${verified.body.customerAccessToken}`};
+    const profile=await request('/api/shop/account/profile',{headers:authHeaders});
+    assert.equal(profile.body.success,true);
+    assert.ok(Array.isArray(profile.body.addresses));
+    assert.ok(Array.isArray(profile.body.favorites));
+
+    const savedAddress=await request('/api/shop/account/addresses',{
+      method:'POST',
+      headers:authHeaders,
+      body:JSON.stringify({label:'Дом',recipientName:'Integration Test',phone:createdOrder.phone,city:'Алматы',address:'Тестовый адрес 1',isDefault:true}),
+    });
+    assert.equal(savedAddress.response.status,201);
+    const profileAfterAddress=await request('/api/shop/account/profile',{headers:authHeaders});
+    assert.ok(profileAfterAddress.body.addresses.some((address)=>address.id===savedAddress.body.address.id&&address.is_default));
+
+    const favorite=await request('/api/shop/account/favorites',{
+      method:'POST',
+      headers:authHeaders,
+      body:JSON.stringify({productId:selectedProduct.id}),
+    });
+    assert.equal(favorite.response.status,201);
+    const profileAfterFavorite=await request('/api/shop/account/profile',{headers:authHeaders});
+    assert.ok(profileAfterFavorite.body.favorites.some((item)=>item.product_id===selectedProduct.id));
+    const removedFavorite=await request(`/api/shop/account/favorites/${encodeURIComponent(favorite.body.favorite.id)}`,{method:'DELETE',headers:authHeaders});
+    assert.equal(removedFavorite.body.success,true);
+    const removedAddress=await request(`/api/shop/account/addresses/${encodeURIComponent(savedAddress.body.address.id)}`,{method:'DELETE',headers:authHeaders});
+    assert.equal(removedAddress.body.success,true);
+
     const replay = await request('/api/shop/account/verify-otp', {
       method:'POST',
       body:JSON.stringify({phone:createdOrder.phone,code:requestOtp.body.debugCode}),
