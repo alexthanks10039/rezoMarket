@@ -14,6 +14,23 @@ const clean = (value, max = 10000) => String(value ?? '').trim().slice(0, max);
 const validSlug = (value) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
 const ORDER_STATUSES = new Set(['new','confirmed','processing','shipped','completed','cancelled','refunded']);
 
+adminP2Router.get('/api/shop/pages/:slug', async (req, res) => {
+  if (!pool) return res.status(503).json({ success:false,message:'Database unavailable' });
+  try {
+    const result=await pool.query("SELECT title,slug,content,seo_title,seo_description,published_at FROM shop_content_pages WHERE slug=$1 AND is_active=true AND publication_status='published' LIMIT 1",[req.params.slug]);
+    if (!result.rowCount) return res.status(404).json({ success:false,message:'Page not found' });
+    return res.json({ success:true,page:result.rows[0] });
+  } catch (error) { return fail(res,error,'Content page unavailable'); }
+});
+
+adminP2Router.get('/api/shop/settings', async (_req, res) => {
+  if (!pool) return res.status(503).json({ success:false,message:'Database unavailable' });
+  try {
+    const result=await pool.query("SELECT company_name,phone,whatsapp,telegram,email,address,working_hours,manager_name FROM shop_store_settings WHERE id='default' LIMIT 1");
+    return res.json({ success:true,settings:result.rows[0] || null });
+  } catch (error) { return fail(res,error,'Public store settings unavailable'); }
+});
+
 adminP2Router.get('/api/admin/shop/orders', async (req, res) => {
   if (!pool) return res.status(503).json({ success:false, message:'Database unavailable' });
   try {
