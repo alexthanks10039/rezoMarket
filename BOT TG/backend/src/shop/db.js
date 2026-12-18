@@ -146,3 +146,20 @@ export const saveAnalyticsEvent = async (event) => {
   await pool.query('INSERT INTO shop_analytics_events(event_type,session_id,product_id,search_query,source,value,metadata) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)', [event.eventType,event.sessionId||null,event.productId||null,event.searchQuery||null,event.source||'website',event.value==null?null:Number(event.value),JSON.stringify(event)]);
   return event;
 };
+
+export const quoteCheckout = async (items=[]) => {
+  if (!pool) return null;
+  const lines=[], unavailable=[];
+  for (const item of Array.isArray(items)?items:[]) {
+    const key=item.productId||item.slug||item.sku;
+    const r=await pool.query("SELECT p.id,p.slug,p.title,p.sku,l.price,l.currency,l.stock_quantity FROM shop_products p LEFT JOIN product_channel_listings l ON l.product_id=p.id AND l.channel_id='website' WHERE p.is_active=true AND (p.id=$1 OR p.slug=$1 OR p.sku=$2) LIMIT 1",[key,item.sku||null]);
+    const product=r.rows[0], quantity=Math.max(1,Math.floor(Number(item.quantity)||1));
+    if(!product || product.price==null) { unavailable.push({productId:key,title:item.title,reason:'not_found_or_unpriced'}); continue; }
+    const stockQty=Number(product.stock_quantity||0), inStock=stockQty>=quantity;
+    const line={productId:product.id,productSlug:product.slug,sku:product.sku,title:product.title,requestedQuantity:quantity,quantity,unitPrice:Number(product.price),lineTotal:Number(product.price)*quantity,currencyCode:product.currency||'KZT',stockQty,inStock,stockLevel:inStock?'IN_STOCK':'OUT_OF_STOCK'};
+    lines.push(line);
+    if(!inStock) unavailable.push({...line,reason:'insufficient_stock'});
+  }
+  const totalWithTax=lines.reduce((s,x)=>s+x.lineTotal,0);
+  return {ok:unavailable.length===0 && lines.length===(Array.isArray(items)?items.length:0),source:'neon',lines,unavailable,totalQuantity:lines.reduce((s,x)=>s+x.quantity,0),subTotalWithTax:totalWithTax,shippingWithTax:0,totalWithTax,currencyCode:'KZT'};
+};
