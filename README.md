@@ -1,7 +1,7 @@
 # REZO MARKET
 
 **Основная ветка: `main`**  
-**Последний подтверждённый HEAD main: `746a3b66b6229d68ab0e2f57bd9738186a02b18e`.**
+**Последний подтверждённый HEAD main: `cfabf4d9c51ce9232214fd3d53453f8708d1579a`.**
 
 REZO MARKET — headless commerce-платформа с собственным storefront, каталогом, поиском, корзиной, заказами, CRM, Telegram-интеграцией и AI/RAG-контуром.
 
