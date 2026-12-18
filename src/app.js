@@ -234,7 +234,7 @@ const renderFooter = () => {
 const renderMobileNav = () => {
   const nav = document.querySelector('[data-mobile-nav]');
   if (!nav) return;
-  nav.innerHTML = `<a class="mobile-nav-item" data-link href="${getRouteHref('/')}"><span>⌂</span><span>Главная</span></a><a class="mobile-nav-item" data-link href="${getRouteHref('/catalog')}"><span>▦</span><span>Каталог</span></a><a class="mobile-nav-item" data-link href="${getRouteHref('/selection')}"><span>⌕</span><span>Подбор</span></a><a class="mobile-nav-item" data-link href="${getRouteHref('/cart')}"><span>▣</span><span>Корзина</span></a><a class="mobile-nav-item" data-link href="${getRouteHref('/contacts')}"><span>✦</span><span>Контакты</span></a>`;
+  nav.innerHTML = `<a class="mobile-nav-item" data-link href="${getRouteHref('/')}"><span>⌂</span><span>Главная</span></a><a class="mobile-nav-item" data-link href="${getRouteHref('/catalog')}"><span>▦</span><span>Каталог</span></a><a class="mobile-nav-item" data-link href="${getRouteHref('/selection')}"><span>⌕</span><span>Подбор</span></a><a class="mobile-nav-item" data-link href="${getRouteHref('/cart')}"><span>▣</span><span>Корзина</span></a><a class="mobile-nav-item" data-link href="${getRouteHref('/contacts')}"><span>✦</span><span>О нас</span></a>`;
 };
 
 const renderLoading = (message = 'Загрузка...') => {
@@ -401,7 +401,7 @@ const renderProductCard = (product) => {
     <a class="product-card-link" data-link href="${getRouteHref(`/product/${product.slug}`)}" aria-label="Подробнее: ${escapeHtml(product.title)}"></a>
     <div class="product-card-visual">
       <div class="product-card-image" style="background-image:url('${getImageUrl(product.images?.[0], 'Фото нет', 520, 420)}')"></div>
-      <span class="product-card-status ${product.inStock ? 'is-stock' : 'is-order'}"><i></i>${product.inStock ? 'В наличии' : 'Уточнить наличие'}</span>
+      <span class="product-card-status ${product.isDemo ? 'is-demo' : product.inStock ? 'is-stock' : 'is-order'}"><i></i>${product.isDemo ? 'Демо' : product.inStock ? 'В наличии' : 'Уточнить наличие'}</span>
       ${product.brand ? `<span class="product-card-brand">${escapeHtml(product.brand)}</span>` : ''}
     </div>
     <div class="product-card-body">
