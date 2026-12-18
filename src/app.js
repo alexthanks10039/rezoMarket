@@ -795,6 +795,9 @@ const renderCart = async () => {
             </select>
           </label>
           <label>Комментарий<textarea name="comment" placeholder="Добавьте сведения, которые помогут нам обработать запрос"></textarea></label>
+          <label class="consent-option"><input name="marketingConsent" type="checkbox" /> Согласен получать полезные напоминания о сохранённой корзине и повторных покупках. Отказаться можно в личном кабинете.</label>
+          <button class="button button-secondary" type="button" data-save-cart-recovery>Сохранить корзину и напомнить позже</button>
+          <p class="form-note">Для сохранения напоминания войдите в личный кабинет и подтвердите телефон.</p>
           <div class="checkout-totals" aria-label="Итого заказа">
             <div>
               <span>Количество</span>
@@ -884,6 +887,21 @@ const renderCart = async () => {
     });
   }
 
+  section.querySelector('[data-save-cart-recovery]')?.addEventListener('click', async () => {
+    const form=section.querySelector('[data-order-form]');
+    const phone=String(new FormData(form).get('phone')||'').trim();
+    const consent=form.elements.marketingConsent?.checked===true;
+    const token=localStorage.getItem('rezo_market_account_token');
+    if (!consent) { showToast('Отметьте согласие на напоминания','error'); return; }
+    if (!token) { showToast('Сначала подтвердите телефон в личном кабинете','error'); return; }
+    try {
+      const result=await api.saveCartRecoveryContact({sessionId:cartStore.getSessionId(),consent:true},token);
+      showToast(result.message || 'Корзина сохранена');
+    } catch(error) {
+      showToast(error.message || 'Не удалось сохранить корзину','error');
+    }
+  });
+
   section.querySelector('[data-order-form]').addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!cart.items.length) return;
@@ -899,6 +917,7 @@ const renderCart = async () => {
       contactMethod: formData.get('contactMethod'),
       deliveryMethod: formData.get('deliveryMethod'),
       comment: formData.get('comment'),
+      marketingConsent: formData.get('marketingConsent') === 'on',
       items: cart.items.map((item) => ({
         productId: item.productId,
         title: item.title,
