@@ -35,7 +35,7 @@ const sendPhoneOtp = async (phone, code) => {
 const clean = (value, max = 500) => String(value ?? '').trim().slice(0, max);
 
 const getVerifiedCustomerId = async (req) => {
-  const token = String(req.headers.authorization || '').replace(/^Bearer\\s+/i,'').trim();
+  const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i,'').trim();
   if (token.length < 32) return null;
   const result = await pool.query(
     `SELECT t.customer_id FROM shop_customer_access_tokens t
@@ -368,7 +368,7 @@ p3Router.post('/api/shop/account/verify-otp', async (req,res) => {
   if (!pool) return res.status(503).json({success:false,message:'Account verification unavailable'});
   const phoneNormalized = normalizePhone(req.body?.phone);
   const code = clean(req.body?.code,6);
-  if (phoneNormalized.length < 7 || !/^\\d{6}$/.test(code)) return res.status(400).json({success:false,message:'Проверьте номер и шестизначный код'});
+  if (phoneNormalized.length < 7 || !/^\d{6}$/.test(code)) return res.status(400).json({success:false,message:'Проверьте номер и шестизначный код'});
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
