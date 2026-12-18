@@ -112,26 +112,42 @@ p3Router.post('/api/shop/cart/recovery-contact', async (req,res) => {
   const customerId=await getVerifiedCustomerId(req);
   if (!sessionId || !customerId) return res.status(401).json({success:false,message:'Войдите в подтверждённый личный кабинет'});
   if (req.body?.consent !== true) return res.status(400).json({success:false,message:'Для напоминания необходимо явное согласие'});
+  const client=await pool.connect();
   try {
-    const customer=await pool.query(
-      `UPDATE shop_customers SET marketing_consent=true,marketing_consent_at=now(),
-         marketing_consent_source='cart_recovery',marketing_unsubscribed_at=NULL,updated_at=now()
-       WHERE id=$1 AND phone_verified_at IS NOT NULL RETURNING id,phone`,
+    await client.query('BEGIN');
+    const customer=await client.query(
+      'SELECT id,phone FROM shop_customers WHERE id=$1 AND phone_verified_at IS NOT NULL FOR UPDATE',
       [customerId]
     );
-    if (!customer.rows[0]) return res.status(403).json({success:false,message:'Подтвердите телефон в личном кабинете'});
-    const cart=await pool.query(
+    if (!customer.rows[0]) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({success:false,message:'Подтвердите телефон в личном кабинете'});
+    }
+    const cart=await client.query(
       `UPDATE shop_carts SET customer_id=$2,recovery_contact_phone=$3,recovery_state='eligible',
          recovery_task_created_at=NULL,updated_at=now()
        WHERE session_id=$1 AND EXISTS (SELECT 1 FROM shop_cart_items WHERE session_id=$1)
        RETURNING session_id`,
       [sessionId,customer.rows[0].id,customer.rows[0].phone]
     );
-    if (!cart.rowCount) return res.status(404).json({success:false,message:'Корзина не найдена или пуста'});
+    if (!cart.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({success:false,message:'Корзина не найдена или пуста'});
+    }
+    await client.query(
+      `UPDATE shop_customers SET marketing_consent=true,marketing_consent_at=COALESCE(marketing_consent_at,now()),
+         marketing_consent_source='cart_recovery',marketing_unsubscribed_at=NULL,updated_at=now()
+       WHERE id=$1`,
+      [customerId]
+    );
+    await client.query('COMMIT');
     return res.json({success:true,message:'Корзина сохранена. Если вы не завершите заказ, менеджер получит задачу связаться с вами.'});
   } catch(error) {
+    await client.query('ROLLBACK');
     console.error('[p3.cart.recovery_contact]',error);
     return res.status(503).json({success:false,message:'Не удалось сохранить корзину'});
+  } finally {
+    client.release();
   }
 });
 
