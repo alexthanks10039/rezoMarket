@@ -88,5 +88,5 @@ export const fetchAccountOrders = (token) => request('/api/shop/account/orders',
 export const fetchOrderTracking = (orderId, token) => request(`/api/shop/orders/${encodeURIComponent(orderId)}/track?token=${encodeURIComponent(token)}`);
 export const quoteCheckout = (items) => request('/api/shop/checkout/quote', { method: 'POST', body: JSON.stringify({ items }) });
 export const submitSelectionRequest = (payload) => request('/api/shop/selection-request', { method: 'POST', body: JSON.stringify(payload) });
-export const sendAnalyticsEvent = (payload) => request('/api/shop/analytics', { method: 'POST', body: JSON.stringify(payload) });
+export const sendAnalyticsEvent = (payload) => request('/api/shop/analytics/event', { method: 'POST', body: JSON.stringify(payload) });
 export const askShopAssistant = (question) => request('/api/shop/assistant/ask', { method: 'POST', body: JSON.stringify({ question, context: 'shop' }) });
