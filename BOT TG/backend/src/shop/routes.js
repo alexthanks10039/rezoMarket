@@ -69,11 +69,11 @@ shopRouter.get('/api/shop/commerce/methods', async (_req, res) => {
 
 shopRouter.post('/api/shop/checkout/quote', async (req, res) => {
   try {
-    const quote = await quoteVendureCheckout({ items: req.body?.items || [] });
-    res.status(quote.ok ? 200 : 422).json({ success: quote.ok, quote });
+    const quote = await shopDb.quoteCheckout(req.body?.items || []) || await quoteVendureCheckout({ items: req.body?.items || [] });
+    return res.status(quote.ok ? 200 : 422).json({ success: quote.ok, quote });
   } catch (error) {
     console.error('[shop.checkout.quote_error]', error);
-    res.status(500).json({ success: false, message: error.message || 'Checkout quote failed' });
+    return res.status(500).json({ success: false, message: error.message || 'Checkout quote failed' });
   }
 });
 
@@ -203,7 +203,7 @@ shopRouter.post('/api/shop/orders', async (req, res) => {
 
   let checkoutQuote = null;
   try {
-    checkoutQuote = await quoteVendureCheckout({ items: body.items });
+    checkoutQuote = await shopDb.quoteCheckout(body.items) || await quoteVendureCheckout({ items: body.items });
   } catch (error) {
     console.error('[shop.order.quote_error]', error);
     return res.status(500).json(formatValidationError(error.message || 'Checkout quote failed'));
