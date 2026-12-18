@@ -133,6 +133,34 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
     createdOrder = body.order;
   });
 
+  await t.test('customer cabinet token exposes only its own order', async () => {
+    const { body } = await request('/api/shop/account/orders', {
+      headers: { Authorization: `Bearer ${customerAccessToken}` },
+    });
+
+    assert.equal(body.success, true);
+    assert.equal(body.orders.length, 1);
+    assert.equal(body.orders[0].id, createdOrder.id);
+    assert.equal(body.customer.phone, createdOrder.phone);
+
+    assertSafeIntegrationTarget();
+    const invalidResponse = await fetch(`${backendUrl}/api/shop/account/orders`, {
+      headers: { Authorization: `Bearer ${randomBytes(32).toString('hex')}` },
+      signal: AbortSignal.timeout(30_000),
+    });
+    assert.equal(invalidResponse.status, 401);
+  });
+
+  await t.test('order notification is recorded as sent by isolated Telegram dry-run', async () => {
+    const { body } = await request('/api/admin/shop/notifications', {
+      headers: { 'x-admin-key': adminKey },
+    });
+    const notification = body.items.find((item) => item.aggregate_id === createdOrder.id && item.event_type === 'order.created');
+    assert.ok(notification, 'Expected an order-created outbox event');
+    assert.equal(notification.status, 'sent');
+    assert.ok(Number(notification.attempts) >= 1);
+  });
+
   await t.test('checkout idempotency returns the same order and per-order token', async () => {
     const { body } = await request('/api/shop/orders', {
       method: 'POST',
