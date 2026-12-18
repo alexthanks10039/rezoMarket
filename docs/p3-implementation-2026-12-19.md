@@ -189,7 +189,7 @@ Setup:
 6. Tear down and delete only disposable integration volumes after reviewing test artifacts:
    `docker compose -p rezo-market-integration -f infra/docker-compose.yml -f infra/docker-compose.integration.yml --env-file infra/.env.integration down -v`
 
-The overlay uses separate host ports (PostgreSQL 15433, Redis 16380, OpenSearch 19201/19601, Vendure 13002, backend 13000), separate named volumes, no Telegram credentials and Telegram dry-run. Vendure schema synchronization is enabled only against the disposable integration database. The regular compose file and all Preview/Production resources remain unchanged.
+The overlay uses loopback-only host ports (PostgreSQL 127.0.0.1:15433, Redis 127.0.0.1:16380, OpenSearch 127.0.0.1:19201/19601, Vendure 127.0.0.1:13002, backend 127.0.0.1:13000), separate named volumes, no Telegram credentials and Telegram dry-run. Vendure schema synchronization is enabled only against the disposable integration database. The regular compose file and all Preview/Production resources remain unchanged.
 
 Important: this is a reproducible isolation recipe, not a claim that the stack has been started or tested. The overlay still needs a Docker Compose config validation and an actual isolated run on a machine with Docker.
 
