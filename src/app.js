@@ -448,6 +448,7 @@ const renderHome = async () => {
   help.className = 'section rezo-features';
   help.innerHTML = `<div class="section-heading"><span class="kicker">Как мы помогаем</span><h2>Удобный выбор товаров</h2></div><div class="grid grid-3"><article class="feature-card glass-card"><span class="feature-index">01</span><h3>Характеристики товара</h3><p>Сравнивайте описание, параметры и основные характеристики товаров.</p></article><article class="feature-card glass-card"><span class="feature-index">02</span><h3>Категории и бренды</h3><p>Используйте категории и поиск, чтобы быстрее найти нужную позицию.</p></article><article class="feature-card glass-card"><span class="feature-index">03</span><h3>Помощь с заказом</h3><p>Поможем разобраться с ассортиментом и уточнить детали заказа.</p></article></div>`;
   page.appendChild(help);
+  page.appendChild(renderFeatureCards());
   setAppContent(page);
 };
 
@@ -549,7 +550,11 @@ const renderProduct = async ({ params }) => {
 
   try {
     const response = await api.fetchProduct(slug);
-    const product = response.product;
+    const product = response.product || response;
+    if (!product || isLegacyProduct(product)) {
+      setAppContent(renderEmptyState('Товар недоступен', 'Эта демонстрационная позиция не входит в актуальный каталог REZO MARKET.', 'Открыть каталог', '/catalog'));
+      return;
+    }
     const section = document.createElement('section');
     section.className = 'section product-page';
     section.innerHTML = `
@@ -558,7 +563,7 @@ const renderProduct = async ({ params }) => {
         <div class="product-details">
           <span class="badge ${product.isDemo ? 'badge-warning' : product.inStock ? 'badge-success' : 'badge-warning'}">${product.isDemo ? 'Демо-позиция' : product.inStock ? 'В наличии' : 'Под заказ'}</span>
           <h1>${escapeHtml(product.title)}</h1>
-          <p class="product-subtitle">SKU ${product.sku} · ${product.size || product.applianceType || 'универсально'}</p>
+          <p class="product-subtitle">${product.sku ? `Артикул: ${escapeHtml(product.sku)}` : 'Характеристики товара'}</p>
           <div class="product-price-large">
             <strong>${formatPrice(product.price)}</strong>
             ${product.oldPrice ? `<span class="old-price">${formatPrice(product.oldPrice)}</span>` : ''}
