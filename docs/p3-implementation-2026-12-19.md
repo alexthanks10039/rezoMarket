@@ -261,3 +261,6 @@ OTP delivery failures intentionally return the same generic 202 response as an u
 
 
 The integration test guard now also requires `SMS_DRY_RUN=true` and a dedicated `OTP_SECRET` of at least 32 characters before it will contact OTP endpoints.
+
+
+Favorites accept either the local REZO product ID or the external Vendure product ID/slug/SKU and resolve it through the channel listing projection before writing the customer-owned favorite row. This keeps the public search ID space separate from the relational product foreign key.
