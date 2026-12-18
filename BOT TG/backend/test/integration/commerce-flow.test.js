@@ -151,6 +151,19 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
     assert.equal(invalidResponse.status, 401);
   });
 
+  await t.test('order tracking requires the per-order tracking secret', async () => {
+    const valid = await request(`/api/shop/orders/${encodeURIComponent(createdOrder.id)}/track?token=${encodeURIComponent(customerAccessToken)}`);
+    assert.equal(valid.body.success, true);
+    assert.equal(valid.body.order.id, createdOrder.id);
+
+    assertSafeIntegrationTarget();
+    const invalid = await fetch(
+      `${backendUrl}/api/shop/orders/${encodeURIComponent(createdOrder.id)}/track?token=${randomBytes(32).toString('hex')}`,
+      { signal: AbortSignal.timeout(30_000) },
+    );
+    assert.equal(invalid.status, 404);
+  });
+
   await t.test('order notification is recorded as sent by isolated Telegram dry-run', async () => {
     const { body } = await request('/api/admin/shop/notifications', {
       headers: { 'x-admin-key': adminKey },
