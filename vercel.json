@@ -13,5 +13,11 @@
       "source": "/(.*)",
       "destination": "/index.html"
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/internal/cron/shop-notifications",
+      "schedule": "*/5 * * * *"
+    }
   ]
 }
