@@ -1410,6 +1410,7 @@ const resetAdminProductForm = () => {
   form.reset();
   form.querySelector('[data-product-id]').value = '';
   form.querySelector('[data-product-status]').value = 'draft';
+  form.querySelector('[data-product-demo]').checked = false;
   form.querySelector('[data-product-active]').checked = true;
 };
 
@@ -1451,6 +1452,7 @@ const renderAdminProductList = (items = []) => {
     form.querySelector('[data-product-compatibility]').value = (item.compatibility || []).join(', ');
     form.querySelector('[data-product-images]').value = (item.images || []).map(image => typeof image === 'string' ? image : image.url || '').filter(Boolean).join('\n');
     form.querySelector('[data-product-status]').value = item.publicationStatus || 'published';
+    form.querySelector('[data-product-demo]').checked = item.isDemo === true;
     form.querySelector('[data-product-active]').checked = item.isActive !== false;
     form.querySelector('[data-product-no-image]').checked = item.noImageApproved === true;
     for (const channel of ['website','kaspi','halyk','forte']) {
@@ -1526,6 +1528,7 @@ const bindAdminCms = () => {
       unit:value('[data-product-unit]').trim() || 'шт',
       images:value('[data-product-images]').split('\n').map(item=>item.trim()).filter(Boolean),
       publicationStatus:value('[data-product-status]'), isActive:productForm.querySelector('[data-product-active]').checked,
+      isDemo:productForm.querySelector('[data-product-demo]').checked,
       noImageApproved:productForm.querySelector('[data-product-no-image]').checked, channelListings,
     };
     try {
@@ -1630,6 +1633,7 @@ const renderAdminModal = () => {
           <div class="admin-inline">
             <label>Публикация<select data-product-status><option value="draft">Черновик</option><option value="published">Опубликован</option></select></label>
             <label class="admin-check"><input type="checkbox" data-product-active checked /> Активен</label>
+            <label class="admin-check"><input type="checkbox" data-product-demo /> Демо-запись</label>
             <label class="admin-check"><input type="checkbox" data-product-no-image /> Разрешить без фото</label>
           </div>
           <h4>Цены, остатки и ссылки по каналам</h4>
