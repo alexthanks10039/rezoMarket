@@ -958,8 +958,26 @@ const renderAccount = async () => {
     target.querySelectorAll('[data-reorder]').forEach(button=>button.addEventListener('click',async()=>{
       const order=(response.orders||[]).find(item=>item.id===button.dataset.reorder);
       if(!order)return;
-      try{for(const item of order.items||[]){if(item.productId) await cartStore.addToCart(item.productId,item.quantity);}showToast('Товары добавлены в корзину');navigate('/cart');}
-      catch(error){showToast(error.message||'Не удалось повторить заказ','error');}
+      const added = [];
+      const skipped = [];
+      for (const item of order.items || []) {
+        const productKey = item.productId || item.slug || item.sku;
+        if (!productKey) { skipped.push(item.title || 'Товар без идентификатора'); continue; }
+        try {
+          await cartStore.addToCart(productKey, item.quantity);
+          added.push(item.title || productKey);
+        } catch {
+          skipped.push(item.title || productKey);
+        }
+      }
+      if (added.length) {
+        showToast(skipped.length
+          ? `Добавлено: ${added.length}. Недоступно: ${skipped.length}.`
+          : 'Товары добавлены в корзину');
+        navigate('/cart');
+      } else {
+        showToast('Товары из заказа больше недоступны. Обратитесь к менеджеру.', 'error');
+      }
     }));
     target.querySelector('[data-account-logout]')?.addEventListener('click', () => { localStorage.removeItem('rezo_market_account_token'); renderAccount(); });
   } catch (error) {
