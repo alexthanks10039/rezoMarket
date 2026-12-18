@@ -1,5 +1,5 @@
 import * as api from './api.js?v=2.1.0';
-import * as adminP2 from './admin-p2.js?v=2.1.0;
+import * as adminP2 from './admin-p2.js?v=2.1.0';
 import * as cartStore from './cart-store.js?v=1.5.0';
 import { REZO_MARKET_PRODUCTS } from './rezo-market-products.js?v=1.5.0';
 
