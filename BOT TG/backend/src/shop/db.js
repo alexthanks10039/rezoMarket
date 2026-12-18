@@ -49,7 +49,7 @@ export const getCatalogFilters = async () => {
   const r = await pool.query("SELECT p.brand,p.material,p.appliance_type,p.compatibility,l.price FROM shop_products p LEFT JOIN LATERAL (SELECT pcl.price FROM product_channel_listings pcl WHERE pcl.product_id=p.id AND pcl.channel_id IN ('website','kaspi') ORDER BY CASE WHEN pcl.channel_id='website' THEN 0 ELSE 1 END LIMIT 1) l ON true WHERE p.is_active=true AND p.is_demo=false AND COALESCE(p.publication_status,'published')='published'");
   if (!r.rows.length) return { brands: [], materials: [], applianceTypes: [], compatibility: [], minPrice: 0, maxPrice: 0 };
   const unique = a => [...new Set(a.flat().filter(Boolean).map(String))].sort((a,b)=>a.localeCompare(b,'ru'));
-  const prices = r.rows.map(x=>Number(x.price)).filter(Number.isFinite);
+  const prices = r.rows.filter(x=>x.price != null).map(x=>Number(x.price)).filter(Number.isFinite);
   return { brands:unique(r.rows.map(x=>x.brand)), materials:unique(r.rows.map(x=>x.material)), applianceTypes:unique(r.rows.map(x=>x.appliance_type)), compatibility:unique(r.rows.map(x=>x.compatibility||[])), minPrice:prices.length?Math.min(...prices):0, maxPrice:prices.length?Math.max(...prices):0 };
 };
 
@@ -67,7 +67,7 @@ export const searchCatalog = async (filters = {}) => {
   if(filters.minPrice!=null) items=items.filter(x=>Number(x.price)>=Number(filters.minPrice));
   if(filters.maxPrice!=null) items=items.filter(x=>Number(x.price)<=Number(filters.maxPrice));
   if(String(filters.inStock).toLowerCase()==='true') items=items.filter(x=>x.inStock);
-  if(String(filters.inStock).toLowerCase()==='false') items=items.filter(x=>!x.inStock);
+  if(String(filters.inStock).toLowerCase()==='false') items=items.filter(x=>x.inStock===false);
   if(filters.sort==='price_asc') items.sort((a,b)=>(a.price??0)-(b.price??0));
   if(filters.sort==='price_desc') items.sort((a,b)=>(b.price??0)-(a.price??0));
   if(filters.sort==='in_stock') items.sort((a,b)=>Number(b.inStock)-Number(a.inStock));
