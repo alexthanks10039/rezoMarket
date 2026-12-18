@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { test } from 'node:test';
 
-const backendUrl = (process.env.INTEGRATION_BACKEND_URL || 'http://127.0.0.1:3000').replace(/\\/$/, '');
+const backendUrl = (process.env.INTEGRATION_BACKEND_URL || 'http://127.0.0.1:3000').replace(/\/$/, '');
 const adminKey = process.env.INTEGRATION_ADMIN_KEY || process.env.ADMIN_KEY || '';
 
 const assertSafeIntegrationTarget = () => {
