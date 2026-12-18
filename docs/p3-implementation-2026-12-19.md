@@ -93,3 +93,7 @@ A focused source audit found and fixed several gaps in the initial Telegram impl
 - Retry is durable and manually triggerable through the authenticated admin endpoint. There is no always-on worker/cron configured yet. This is intentional until the deployment/runtime target and its scheduling limits are confirmed; Vercel serverless instances cannot be treated as persistent background workers.
 - No Telegram token was read, no real message was sent, no webhook was changed, and no Preview/Production deployment or database migration was performed.
 - Browser/API delivery verification remains pending Preview availability.
+
+- New-order Telegram messages now include inline manager actions: open order, confirm, move to processing, mark shipped, or cancel.
+- The owner-only webhook handles these actions against PostgreSQL, displays current order details, and applies an explicit allowed status-transition map with optimistic status checking. It does not trust callback data as authorization; the existing owner Telegram identity check remains mandatory.
+- Added status-change deduplication and queue visibility endpoints; these were syntax-checked together with the bot handlers.
