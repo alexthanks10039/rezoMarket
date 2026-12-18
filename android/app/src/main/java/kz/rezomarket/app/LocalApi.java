@@ -67,6 +67,7 @@ final class LocalApi extends NanoHTTPD {
   static JSONObject merge(JSONObject a,JSONObject b){JSONObject o=new JSONObject(a.toString());Iterator<String> it=b.keys();while(it.hasNext()){String k=it.next();try{o.put(k,b.get(k));}catch(Exception ignored){}}return o;}
   static String str(JSONObject o,String k,String def){return o==null?def:o.optString(k,def);}
   static int integer(JSONObject o,String k,int def){return o==null?def:o.optInt(k,def);}
+  static int intParam(Map<String,String> q,String k,int def){try{return Integer.parseInt(q.getOrDefault(k,String.valueOf(def)));}catch(Exception e){return def;}}
   static JSONArray arr(JSONObject o,String k){JSONArray a=o==null?null:o.optJSONArray(k);return a==null?new JSONArray():a;}
   static JSONObject record(SQLiteDatabase d,String type,String id){
     Cursor c=d.rawQuery("SELECT json FROM records WHERE type=? AND id=?",new String[]{type,id});
@@ -103,7 +104,7 @@ final class LocalApi extends NanoHTTPD {
     if(p.equals("/api/shop/filters"))return json(obj("brands",new JSONArray().put("REZO"),"categories",all(d,"categories"),"productTypes",new JSONArray().put("spare_part")));
     if(p.startsWith("/api/shop/categories/")){String slug=encPath(p.substring(p.lastIndexOf('/')+1));JSONArray cats=all(d,"categories");for(int i=0;i<cats.length();i++){JSONObject c=cats.getJSONObject(i);if(slug.equals(c.optString("slug")))return json(itemWrap("category",c));}return error(404,"Категория не найдена");}
     if(p.equals("/api/shop/products")||p.equals("/api/shop/search")){
-      JSONArray src=all(d,"products"),out=new JSONArray();String search=q.getOrDefault("search",q.getOrDefault("q","")).toLowerCase(),cat=q.getOrDefault("category",""),brand=q.getOrDefault("brand","");int page=Math.max(1,integer(q,"page",1)),limit=Math.max(1,Math.min(300,integer(q,"limit",100)));
+      JSONArray src=all(d,"products"),out=new JSONArray();String search=q.getOrDefault("search",q.getOrDefault("q","")).toLowerCase(),cat=q.getOrDefault("category",""),brand=q.getOrDefault("brand","");int page=Math.max(1,intParam(q,"page",1)),limit=Math.max(1,Math.min(300,intParam(q,"limit",100)));
       for(int i=0;i<src.length();i++){JSONObject x=src.getJSONObject(i);if(!x.optBoolean("isActive",true)||!"published".equals(x.optString("publicationStatus","published")))continue;
         if(!search.isEmpty()&&!(str(x,"title","")+" "+str(x,"sku","")+" "+str(x,"description","")+" "+str(x,"brand","")).toLowerCase().contains(search))continue;
         JSONObject category=x.optJSONObject("category");String categorySlug=category==null?"":category.optString("slug");if(!cat.isEmpty()&&!cat.equals(x.optString("categoryId"))&&!cat.equals(categorySlug))continue;
