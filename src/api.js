@@ -75,6 +75,8 @@ export const submitOrder = async (payload) => {
   sessionStorage.removeItem('rezo_market_checkout_pending');
   return result;
 };
+export const requestAccountOtp = (phone) => request('/api/shop/account/request-otp', { method: 'POST', body: JSON.stringify({ phone }) });
+export const verifyAccountOtp = (phone, code) => request('/api/shop/account/verify-otp', { method: 'POST', body: JSON.stringify({ phone, code }) });
 export const fetchAccountOrders = (token) => request('/api/shop/account/orders', { headers: { Authorization: `Bearer ${token}` } });
 export const fetchOrderTracking = (orderId, token) => request(`/api/shop/orders/${encodeURIComponent(orderId)}/track?token=${encodeURIComponent(token)}`);
 export const quoteCheckout = (items) => request('/api/shop/checkout/quote', { method: 'POST', body: JSON.stringify({ items }) });
