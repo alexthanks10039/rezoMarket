@@ -4,6 +4,7 @@ import cors from 'cors';
 import { leadsRouter } from './leads.routes.js';
 import { botRouter } from './bot.routes.js';
 import { shopRouter } from './shop/routes.js';
+import { adminP2Router } from './shop/admin-p2.routes.js';
 import { ragRouter } from './rag.routes.js';
 import { vendureIntegrationRouter } from './modules/integrations/vendure/vendure.routes.js';
 import { searchRouter } from './modules/search/search.routes.js';
@@ -69,6 +70,7 @@ app.get('/health/deep', async (_req, res) => {
 });
 
 app.use(leadsRouter);
+app.use(adminP2Router);
 app.use(shopRouter);
 app.use(searchRouter);
 app.use(shopAnalyticsRouter);
