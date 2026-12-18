@@ -53,6 +53,7 @@ export const fetchCartSession = (sessionId) => request(`/api/shop/cart/${encodeU
 export const addCartItem = (sessionId, productId, quantity = 1) => request('/api/shop/cart/items', { method: 'POST', body: JSON.stringify({ sessionId, productId, quantity }) });
 export const updateCartItem = (sessionId, itemId, quantity) => request(`/api/shop/cart/items/${encodeURIComponent(itemId)}`, { method: 'PATCH', body: JSON.stringify({ sessionId, quantity }) });
 export const deleteCartItem = (sessionId, itemId) => request(`/api/shop/cart/items/${encodeURIComponent(itemId)}`, { method: 'DELETE', body: JSON.stringify({ sessionId }) });
+export const saveCartRecoveryContact = (payload, token) => request('/api/shop/cart/recovery-contact', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
 export const submitOrder = async (payload) => {
   const basketKey = (payload.items || []).map(item => `${item.productId || item.slug || item.sku}x${item.quantity}`).sort().join('|');
   let pending = null;
