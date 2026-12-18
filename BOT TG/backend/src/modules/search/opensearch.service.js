@@ -19,7 +19,7 @@ const parseSize = (value) => {
 };
 
 export const toCatalogDocument = (product) => {
-  const variant = product.variants?.[0] || product.variant || {};
+  const variant = product.variants?.find((item) => item.enabled !== false) || product.variant || product.variants?.[0] || {};
   const stockQty = Number(product.stockQty ?? variant.stockOnHand ?? product.stockOnHand ?? 0);
   const inStock = product.inStock ?? (variant.stockLevel ? variant.stockLevel !== 'OUT_OF_STOCK' : stockQty > 0);
   const categoryFacet = (product.facetValues || []).find((value) => (
