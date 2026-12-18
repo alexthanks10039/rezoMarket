@@ -106,6 +106,34 @@ const deliverNotification = async (outboxId) => {
   }
 };
 
+p3Router.post('/api/shop/cart/recovery-contact', async (req,res) => {
+  if (!pool) return res.status(503).json({success:false,message:'Cart recovery unavailable'});
+  const sessionId=clean(req.body?.sessionId,160);
+  const phoneNormalized=normalizePhone(req.body?.phone);
+  if (!sessionId || phoneNormalized.length<7 || phoneNormalized.length>15) return res.status(400).json({success:false,message:'Укажите корзину и корректный телефон'});
+  try {
+    const customer=await pool.query(
+      `SELECT id,phone FROM shop_customers
+       WHERE phone_normalized=$1 AND phone_verified_at IS NOT NULL
+         AND marketing_consent=true AND marketing_unsubscribed_at IS NULL LIMIT 1`,
+      [phoneNormalized]
+    );
+    if (!customer.rows[0]) return res.status(403).json({success:false,message:'Сначала подтвердите телефон и согласие на напоминания в личном кабинете'});
+    const cart=await pool.query(
+      `UPDATE shop_carts SET customer_id=$2,recovery_contact_phone=$3,recovery_state='eligible',
+         recovery_task_created_at=NULL,updated_at=now()
+       WHERE session_id=$1 AND EXISTS (SELECT 1 FROM shop_cart_items WHERE session_id=$1)
+       RETURNING session_id`,
+      [sessionId,customer.rows[0].id,customer.rows[0].phone]
+    );
+    if (!cart.rowCount) return res.status(404).json({success:false,message:'Корзина не найдена или пуста'});
+    return res.json({success:true,message:'Корзина сохранена. Если вы не завершите заказ, менеджер получит задачу связаться с вами.'});
+  } catch(error) {
+    console.error('[p3.cart.recovery_contact]',error);
+    return res.status(503).json({success:false,message:'Не удалось сохранить корзину'});
+  }
+});
+
 p3Router.post('/api/shop/orders', async (req, res) => {
   if (!pool) return res.status(503).json({ success:false, message:'Order database is not configured' });
   const body = req.body || {};
@@ -202,6 +230,17 @@ p3Router.post('/api/shop/orders', async (req, res) => {
        clean(body.city, 120) || null, clean(body.contactMethod, 30) || null, total]
     );
     const actualCustomerId = customer.rows[0].id;
+    if (body.marketingConsent === true) {
+      await client.query(
+        `UPDATE shop_customers
+         SET marketing_consent = marketing_consent OR (phone_verified_at IS NOT NULL AND marketing_unsubscribed_at IS NULL),
+             marketing_consent_pending_at = CASE WHEN phone_verified_at IS NULL THEN COALESCE(marketing_consent_pending_at,now()) ELSE marketing_consent_pending_at END,
+             marketing_consent_at = CASE WHEN phone_verified_at IS NOT NULL AND marketing_unsubscribed_at IS NULL THEN COALESCE(marketing_consent_at,now()) ELSE marketing_consent_at END,
+             marketing_consent_source = COALESCE(marketing_consent_source,'checkout'),
+             updated_at=now()
+         WHERE id=$1`,[actualCustomerId]
+      );
+    }
     await client.query(
       `INSERT INTO shop_orders(id,customer_id,customer_name,phone,email,city,address,contact_method,delivery_method,delivery,comment,status,currency,total_amount,source,metadata,idempotency_key,tracking_token_hash)
        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9,$10,'new',$11,$12,$13,$14::jsonb,$15,$16)`,
@@ -268,6 +307,7 @@ p3Router.post('/api/shop/orders', async (req, res) => {
   const outbox = await pool.query("SELECT id FROM shop_notification_outbox WHERE aggregate_id=$1 AND event_type='order.created' AND channel='telegram' LIMIT 1", [orderId]);
   const telegramSent = outbox.rows[0] ? await deliverNotification(outbox.rows[0].id) : false;
   if (body.sessionId) {
+    await pool.query("UPDATE shop_carts SET recovery_state='converted',updated_at=now() WHERE session_id=$1", [clean(body.sessionId,160)]);
     await pool.query('DELETE FROM shop_cart_items WHERE session_id=$1', [clean(body.sessionId,160)]);
   }
   return res.status(201).json({
@@ -393,7 +433,7 @@ p3Router.post('/api/shop/account/verify-otp', async (req,res) => {
       return res.status(401).json({success:false,message:'Код неверный или истёк'});
     }
     await client.query('UPDATE shop_customer_otp_challenges SET consumed_at=now() WHERE id=$1',[challenge.rows[0].id]);
-    await client.query('UPDATE shop_customers SET phone_verified_at=now(),updated_at=now() WHERE id=$1',[challenge.rows[0].customer_id]);
+    await client.query(`UPDATE shop_customers SET phone_verified_at=now(),marketing_consent=CASE WHEN marketing_consent_pending_at IS NOT NULL AND marketing_unsubscribed_at IS NULL THEN true ELSE marketing_consent END,marketing_consent_at=CASE WHEN marketing_consent_pending_at IS NOT NULL AND marketing_unsubscribed_at IS NULL THEN COALESCE(marketing_consent_at,now()) ELSE marketing_consent_at END,updated_at=now() WHERE id=$1`,[challenge.rows[0].customer_id]);
     const accessToken = randomBytes(32).toString('hex');
     await client.query(
       "INSERT INTO shop_customer_access_tokens(id,customer_id,order_id,token_hash,expires_at,scope) VALUES($1,$2,NULL,$3,now()+interval '30 days','customer')",
@@ -408,6 +448,14 @@ p3Router.post('/api/shop/account/verify-otp', async (req,res) => {
   } finally { client.release(); }
 });
 
+
+p3Router.post('/api/shop/account/marketing/unsubscribe', async (req,res) => {
+  if (!pool) return res.status(503).json({success:false,message:'Настройки недоступны'});
+  const customerId=await getVerifiedCustomerId(req);
+  if (!customerId) return res.status(401).json({success:false,message:'Подтвердите номер телефона'});
+  await pool.query('UPDATE shop_customers SET marketing_consent=false,marketing_unsubscribed_at=now(),updated_at=now() WHERE id=$1',[customerId]);
+  return res.json({success:true,marketingConsent:false});
+});
 
 p3Router.get('/api/shop/account/profile', async (req,res) => {
   if (!pool) return res.status(503).json({success:false,message:'Account storage unavailable'});
@@ -602,6 +650,96 @@ p3Router.get('/api/internal/cron/shop-notifications', async (req,res) => {
     console.error('[p3.notifications.cron]',error);
     return res.status(503).json({success:false,message:'Notification queue processing failed'});
   }
+});
+
+p3Router.get('/api/admin/shop/automation/segments', requireAdminKey, async (req,res) => {
+  if (!pool) return res.status(503).json({success:false,message:'CRM database unavailable'});
+  const result=await pool.query(
+    `SELECT c.id,c.full_name,c.phone,c.email,c.total_orders,c.total_spent,c.last_order_at,
+       c.marketing_consent,c.phone_verified_at,c.manager_id,
+       CASE WHEN c.total_spent>=100000 THEN 'vip'
+            WHEN c.last_order_at<now()-interval '90 days' THEN 'dormant'
+            WHEN c.total_orders>1 THEN 'repeat'
+            ELSE 'new' END AS segment
+     FROM shop_customers c
+     WHERE ($1='all' OR
+       ($1='vip' AND c.total_spent>=100000) OR
+       ($1='dormant' AND c.last_order_at<now()-interval '90 days') OR
+       ($1='repeat' AND c.total_orders>1) OR
+       ($1='new' AND c.total_orders<=1))
+     ORDER BY c.last_order_at DESC NULLS LAST LIMIT 200`,
+    [clean(req.query.segment,20)||'all']
+  );
+  return res.json({success:true,items:result.rows});
+});
+
+p3Router.get('/api/admin/shop/automation/tasks', requireAdminKey, async (req,res) => {
+  if (!pool) return res.status(503).json({success:false,message:'Task queue unavailable'});
+  const status=clean(req.query.status,20)||'open';
+  const result=await pool.query(
+    `SELECT t.*,c.full_name AS customer_name,c.phone,o.status AS order_status
+     FROM shop_manager_tasks t LEFT JOIN shop_customers c ON c.id=t.customer_id
+     LEFT JOIN shop_orders o ON o.id=t.order_id
+     WHERE ($1='all' OR t.status=$1) ORDER BY t.due_at,t.created_at DESC LIMIT 200`,
+    [status]
+  );
+  return res.json({success:true,items:result.rows});
+});
+
+p3Router.patch('/api/admin/shop/automation/tasks/:id', requireAdminKey, async (req,res) => {
+  if (!pool) return res.status(503).json({success:false,message:'Task queue unavailable'});
+  const status=clean(req.body?.status,20);
+  if (!['open','in_progress','done','cancelled'].includes(status)) return res.status(400).json({success:false,message:'Недопустимый статус задачи'});
+  const result=await pool.query(
+    'UPDATE shop_manager_tasks SET status=$1,assigned_manager_id=COALESCE($2,assigned_manager_id),updated_at=now() WHERE id=$3 RETURNING *',
+    [status,clean(req.body?.managerId,160)||null,req.params.id]
+  );
+  if (!result.rowCount) return res.status(404).json({success:false,message:'Задача не найдена'});
+  return res.json({success:true,task:result.rows[0]});
+});
+
+p3Router.get('/api/internal/cron/shop-automation', async (req,res) => {
+  if (!isValidCronRequest(req)) return res.status(401).json({success:false,message:'Unauthorized'});
+  if (!pool) return res.status(503).json({success:false,message:'Automation storage unavailable'});
+  const client=await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const abandoned=await client.query(
+      `WITH eligible AS (
+         SELECT c.session_id,c.customer_id,c.updated_at
+         FROM shop_carts c
+         WHERE c.recovery_state='eligible' AND c.customer_id IS NOT NULL
+           AND c.updated_at<now()-interval '24 hours'
+           AND EXISTS(SELECT 1 FROM shop_cart_items i WHERE i.session_id=c.session_id)
+         ORDER BY c.updated_at FOR UPDATE SKIP LOCKED LIMIT 100
+       ), inserted AS (
+         INSERT INTO shop_manager_tasks(id,customer_id,cart_session_id,task_type,title,description,due_at,dedupe_key)
+         SELECT 'task_'||md5(e.session_id||':abandoned_cart'),e.customer_id,e.session_id,'abandoned_cart',
+           'Связаться по брошенной корзине','Клиент сохранил корзину более 24 часов назад. Уточнить актуальность заказа.',
+           now(),'abandoned_cart:'||e.session_id
+         FROM eligible e ON CONFLICT(dedupe_key) DO NOTHING RETURNING cart_session_id
+       )
+       UPDATE shop_carts c SET recovery_state='task_created',recovery_task_created_at=now(),updated_at=now()
+       FROM eligible e WHERE c.session_id=e.session_id
+       RETURNING c.session_id`
+    );
+    const repeat=await client.query(
+      `INSERT INTO shop_manager_tasks(id,customer_id,order_id,task_type,title,description,due_at,dedupe_key)
+       SELECT 'task_'||md5(o.id||':repeat_purchase'),o.customer_id,o.id,'repeat_purchase',
+         'Предложить повторную покупку','После завершённого заказа прошло 30 дней. Проверить потребность в повторной покупке.',
+         now(),'repeat_purchase:'||o.id
+       FROM shop_orders o JOIN shop_customers c ON c.id=o.customer_id
+       WHERE o.status='completed' AND o.created_at<now()-interval '30 days'
+         AND NOT EXISTS(SELECT 1 FROM shop_orders newer WHERE newer.customer_id=o.customer_id AND newer.created_at>o.created_at)
+       ON CONFLICT(dedupe_key) DO NOTHING RETURNING id`
+    );
+    await client.query('COMMIT');
+    return res.json({success:true,abandonedCartTasks:abandoned.rowCount,repeatPurchaseTasks:repeat.rowCount});
+  } catch(error) {
+    await client.query('ROLLBACK');
+    console.error('[p3.shop_automation.cron]',error);
+    return res.status(503).json({success:false,message:'Automation run failed'});
+  } finally { client.release(); }
 });
 
 p3Router.get('/api/admin/shop/notifications', requireAdminKey, async (_req,res) => {
