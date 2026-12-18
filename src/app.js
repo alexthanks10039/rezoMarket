@@ -1612,7 +1612,7 @@ const renderAdminModal = () => {
       <div class="admin-card">
         <h3>Доступ администратора</h3>
         <div class="admin-inline">
-          <input type="password" autocomplete="current-password" placeholder="ADMIN_KEY" data-admin-key-input />
+          <input type="password" autocomplete="current-password" placeholder="Ключ владельца / менеджера / редактора" data-admin-key-input />
           <button class="button button-primary" type="button" data-admin-connect>Подключить</button>
         </div>
         <p data-admin-status>Ключ хранится только в текущей сессии браузера.</p>
