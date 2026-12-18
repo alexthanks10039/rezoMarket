@@ -10,6 +10,7 @@ Database migration: `006_p2_content_orders_settings.sql`
 ### Persistent admin operations
 - Admin order list now reads from `shop_orders` and `shop_order_items` in Neon, not the process-local in-memory store.
 - Order status changes are persisted in Neon and written to the admin change log.
+- Added a searchable admin audit-history endpoint and UI with entity filter, before/after JSON snapshots, actor and timestamp.
 - Supported order statuses: `new`, `confirmed`, `processing`, `shipped`, `completed`, `cancelled`, `refunded`.
 - Selection requests can be listed and their workflow status updated.
 - Analytics summary reads real event rows from Neon for the last 30 days.
@@ -53,6 +54,7 @@ Production Neon branch `main` was not modified.
 - `PUT /api/admin/shop/channels/:code`
 - `GET /api/admin/shop/selection-requests`
 - `PATCH /api/admin/shop/selection-requests/:id`
+- `GET /api/admin/shop/history` (audit log, optional `entity_type` filter)
 - `GET /api/admin/shop/analytics`
 - `GET /api/shop/pages/:slug` (published only)
 - `GET /api/shop/settings` (public contact fields only)
