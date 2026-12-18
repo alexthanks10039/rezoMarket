@@ -230,7 +230,7 @@ const renderMobileNav = () => {
   nav.innerHTML=`<a class="mobile-nav-item" data-link href="${getRouteHref('/')}"><span>⌂</span><span>Главная</span></a><a class="mobile-nav-item" data-link href="${getRouteHref('/catalog')}"><span>▦</span><span>Каталог</span></a><a class="mobile-nav-item" data-link href="${getRouteHref('/contacts')}"><span>✦</span><span>О магазине</span></a><a class="mobile-nav-item" href="${REZO_KASPI_STORE}" target="_blank" rel="noopener noreferrer"><span>↗</span><span>Kaspi</span></a>`;
 };
 
-const renderLoading =const renderLoading = (message = 'Загрузка...') => {
+const renderLoading = (message = 'Загрузка...') => {
   const element = document.createElement('div');
   element.className = 'page-panel loading-panel';
   element.innerHTML = `
@@ -321,7 +321,7 @@ const renderFeatureCards = () => {
   return element;
 };
 
-const renderCategoryGrid =const renderCategoryGrid = () => {
+const renderCategoryGrid = () => {
   const element = document.createElement('section');
   element.className = 'section';
   element.innerHTML = `
@@ -952,7 +952,7 @@ const renderContacts = () => {
   setAppContent(section);
 };
 
-const renderHowToOrder =const renderHowToOrder = () => {
+const renderHowToOrder = () => {
   setPageTitle('Как купить — REZO MARKET');
   const section=document.createElement('section');
   section.className='section';
@@ -960,7 +960,7 @@ const renderHowToOrder =const renderHowToOrder = () => {
   setAppContent(section);
 };
 
-const renderOffer =const renderOffer = () => {
+const renderOffer = () => {
   setPageTitle('Условия покупки — REZO MARKET');
   const section=document.createElement('section');
   section.className='section legal-page';
