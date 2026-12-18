@@ -43,7 +43,12 @@ export const fetchCartSession = (sessionId) => request(`/api/shop/cart/${encodeU
 export const addCartItem = (sessionId, productId, quantity = 1) => request('/api/shop/cart/items', { method: 'POST', body: JSON.stringify({ sessionId, productId, quantity }) });
 export const updateCartItem = (sessionId, itemId, quantity) => request(`/api/shop/cart/items/${encodeURIComponent(itemId)}`, { method: 'PATCH', body: JSON.stringify({ sessionId, quantity }) });
 export const deleteCartItem = (sessionId, itemId) => request(`/api/shop/cart/items/${encodeURIComponent(itemId)}`, { method: 'DELETE', body: JSON.stringify({ sessionId }) });
-export const submitOrder = (payload) => request('/api/shop/orders', { method: 'POST', body: JSON.stringify(payload) });
+export const submitOrder = (payload) => {
+  const idempotencyKey = payload.idempotencyKey || `checkout:${payload.sessionId || 'guest'}:${(payload.items || []).map(item => `${item.productId || item.slug || item.sku}x${item.quantity}`).sort().join('|')}`;
+  return request('/api/shop/orders', { method: 'POST', headers: { 'Idempotency-Key': idempotencyKey }, body: JSON.stringify({ ...payload, idempotencyKey }) });
+};
+export const fetchAccountOrders = (token) => request('/api/shop/account/orders', { headers: { Authorization: `Bearer ${token}` } });
+export const fetchOrderTracking = (orderId, token) => request(`/api/shop/orders/${encodeURIComponent(orderId)}/track?token=${encodeURIComponent(token)}`);
 export const quoteCheckout = (items) => request('/api/shop/checkout/quote', { method: 'POST', body: JSON.stringify({ items }) });
 export const submitSelectionRequest = (payload) => request('/api/shop/selection-request', { method: 'POST', body: JSON.stringify(payload) });
 export const sendAnalyticsEvent = (payload) => request('/api/shop/analytics', { method: 'POST', body: JSON.stringify(payload) });
