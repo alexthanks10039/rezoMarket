@@ -6,8 +6,21 @@ import {
   deleteCartItem as apiDeleteCartItem,
 } from './api.js';
 
-const SESSION_STORAGE_KEY = 'mir_salnikov_shop_session';
-let sessionId = localStorage.getItem(SESSION_STORAGE_KEY);
+const SESSION_STORAGE_KEY = 'rezo_market_shop_session';
+const LEGACY_SESSION_STORAGE_KEY = 'mir_salnikov_shop_session';
+
+const readSessionId = () => {
+  const current = localStorage.getItem(SESSION_STORAGE_KEY);
+  if (current) return current;
+  const legacy = localStorage.getItem(LEGACY_SESSION_STORAGE_KEY);
+  if (!legacy) return null;
+  // Preserve an existing server-side cart once; subsequent reads use the REZO key.
+  localStorage.setItem(SESSION_STORAGE_KEY, legacy);
+  localStorage.removeItem(LEGACY_SESSION_STORAGE_KEY);
+  return legacy;
+};
+
+let sessionId = readSessionId();
 let currentCart = null;
 
 const createSessionId = () => `session_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -15,6 +28,7 @@ const createSessionId = () => `session_${Date.now()}_${Math.random().toString(36
 const saveSessionId = (id) => {
   sessionId = id;
   localStorage.setItem(SESSION_STORAGE_KEY, id);
+  localStorage.removeItem(LEGACY_SESSION_STORAGE_KEY);
 };
 
 const ensureSession = async () => {
