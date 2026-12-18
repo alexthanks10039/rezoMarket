@@ -124,3 +124,12 @@
 **Not implemented:** customer-wide order history and repeat-purchase access remain disabled until phone/email OTP verification is available. This is an intentional security limitation, not a passing acceptance item.
 
 **Validation:** static source assertions passed for the token/order foreign key, token-scoped lookup, order-only query, order-derived profile fields and frontend retry token. No runtime API/DB/browser tests have been run. Migration 009 is not applied.
+
+
+## Repository promotion correction — 2026-12-19
+
+The QA snapshot described above was subsequently promoted to the canonical `main` branch at baseline commit `fc7cacb6412d006d57e58e577feb5e099de202d8`. The earlier statements that the fixes exist only on `qa/p2-p3-virtual-journey` are historical and superseded by this promotion.
+
+The repository default branch is `main`. The QA branch remains available as a secondary historical reference. See [branching-and-release.md](branching-and-release.md) for the current branch policy.
+
+The promotion does not change the acceptance result: the latest isolated CI syntax/Compose job passed, but the commerce E2E job failed. Its first failure was a catalog-provider mismatch (`expected opensearch`, `actual neon`), followed by cascading missing-product and checkout/account failures. Runtime acceptance is still open; no Production deployment or database migration is claimed.
