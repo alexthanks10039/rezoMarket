@@ -192,9 +192,9 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
       method:'POST',
       body:JSON.stringify({phone:'79990000000'}),
     });
-    assert.equal(unknown.response.status,202);
-    assert.equal(unknown.body.message,'Если номер связан с заказами, код будет отправлен.');
-    assert.equal(unknown.body.debugCode,undefined);
+    assert.equal(unknownPhone.response.status,202);
+    assert.equal(unknownPhone.body.message,'Если номер связан с заказами, код будет отправлен.');
+    assert.equal(unknownPhone.body.debugCode,undefined);
 
     const requestOtp = await request('/api/shop/account/request-otp', {
       method:'POST',
