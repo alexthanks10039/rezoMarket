@@ -1,4 +1,5 @@
 import * as shopStore from '../../../shop/store.js';
+import { pool } from '../../../shop/db.js';
 import { createAnalyticsEvent } from '../../shop-analytics/shop-analytics.service.js';
 import { rebuildCatalogIndex, toCatalogDocument } from '../../search/opensearch.service.js';
 import { fetchVendureOrders, fetchVendureProducts, isVendureAdminConfigured } from './vendure.client.js';
@@ -73,6 +74,95 @@ export const listProductKnowledgeSnapshots = () => Array.from(productKnowledgeSn
 
 const getFallbackProducts = () => shopStore.listProducts({ page: 1, limit: 1000 }).items;
 
+const asList = (value) => {
+  if (Array.isArray(value)) return value.filter(Boolean);
+  if (typeof value !== 'string') return [];
+  return value.split(',').map((item) => item.trim()).filter(Boolean);
+};
+
+const syncVendureProductsToDatabase = async (products) => {
+  if (!pool) return { persisted: 0, skipped: products.length, reason: 'database_not_configured' };
+  let persisted = 0;
+  let skipped = 0;
+
+  for (const product of products) {
+    const variant = product.variants?.[0];
+    if (!product.slug || !variant?.sku) {
+      skipped += 1;
+      continue;
+    }
+
+    const custom = { ...(product.customFields || {}), ...(variant.customFields || {}) };
+    const category = product.collections?.[0] || null;
+    let categoryId = null;
+    if (category?.slug) {
+      const categoryResult = await pool.query(
+        `INSERT INTO shop_categories(id,title,slug,description,sort_order,is_active,source)
+         VALUES($1,$2,$3,$4,0,true,'vendure')
+         ON CONFLICT(slug) DO UPDATE SET title=EXCLUDED.title,description=COALESCE(EXCLUDED.description,shop_categories.description),is_active=true,source='vendure',updated_at=now()
+         RETURNING id`,
+        [`vendure_category_${category.slug}`, category.name || category.slug, category.slug, null]
+      );
+      categoryId = categoryResult.rows[0]?.id || null;
+    }
+
+    const compatibility = asList(custom.compatibility);
+    const analogs = asList(custom.analogs);
+    const keywords = asList(custom.searchKeywords);
+    const productResult = await pool.query(
+      `INSERT INTO shop_products(
+         id,category_id,title,slug,sku,description,brand,size,material,appliance_type,
+         specs,compatibility,analogs,tags,images,is_active,is_demo,source,publication_status
+       ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12::jsonb,$13::jsonb,$14::jsonb,'[]'::jsonb,$15,false,'vendure','published')
+       ON CONFLICT(slug) DO UPDATE SET
+         category_id=EXCLUDED.category_id,title=EXCLUDED.title,sku=EXCLUDED.sku,
+         description=EXCLUDED.description,brand=EXCLUDED.brand,size=EXCLUDED.size,
+         material=EXCLUDED.material,appliance_type=EXCLUDED.appliance_type,
+         specs=EXCLUDED.specs,compatibility=EXCLUDED.compatibility,analogs=EXCLUDED.analogs,
+         tags=EXCLUDED.tags,is_active=EXCLUDED.is_active,is_demo=false,source='vendure',
+         publication_status='published',updated_at=now()
+       RETURNING id`,
+      [
+        `vendure_${product.id}`, categoryId, product.name, product.slug, variant.sku,
+        product.description || null, custom.brand || null, custom.size || null,
+        custom.material || null, custom.applianceType || null,
+        JSON.stringify({
+          innerDiameter: custom.innerDiameter ?? null,
+          outerDiameter: custom.outerDiameter ?? null,
+          width: custom.width ?? null,
+        }),
+        JSON.stringify(compatibility), JSON.stringify(analogs), JSON.stringify(keywords),
+        product.enabled !== false,
+      ]
+    );
+    const localProductId = productResult.rows[0]?.id;
+    if (!localProductId) {
+      skipped += 1;
+      continue;
+    }
+
+    const priceMajor = Number(variant.price || 0) / 100;
+    await pool.query(
+      `INSERT INTO product_channel_listings(
+         product_id,channel_id,external_product_id,external_sku,title,description,price,currency,
+         stock_quantity,sync_status,last_synced_at
+       ) VALUES($1,'website',$2,$3,$4,$5,$6,$7,$8,'synced',now())
+       ON CONFLICT(product_id,channel_id) DO UPDATE SET
+         external_product_id=EXCLUDED.external_product_id,external_sku=EXCLUDED.external_sku,
+         title=EXCLUDED.title,description=EXCLUDED.description,price=EXCLUDED.price,
+         currency=EXCLUDED.currency,stock_quantity=EXCLUDED.stock_quantity,
+         sync_status='synced',last_synced_at=now(),updated_at=now()`,
+      [
+        localProductId, String(product.id), variant.sku, product.name, product.description || null,
+        priceMajor, variant.currencyCode || 'KZT', Number(variant.stockOnHand || 0),
+      ]
+    );
+    persisted += 1;
+  }
+
+  return { persisted, skipped };
+};
+
 const getSyncedOrderStatus = (order) => {
   const vendureState = String(order.state || '').trim();
   const managerStatus = String(order.customFields?.managerStatus || '').trim();
@@ -102,6 +192,9 @@ export const syncProductsFromVendure = async () => {
   for (const product of products) {
     upsertProductKnowledgeSnapshot(product);
   }
+  const databaseResult = hasVendureAdmin
+    ? await syncVendureProductsToDatabase(products)
+    : { persisted: 0, skipped: products.length, reason: 'fallback_catalog' };
   const indexResult = await rebuildCatalogIndex(products);
 
   logVendureSync({
@@ -112,6 +205,8 @@ export const syncProductsFromVendure = async () => {
       source: hasVendureAdmin ? 'vendure' : 'fallback',
       total: products.length,
       indexed: indexResult.indexed,
+      persisted: databaseResult.persisted,
+      skippedDatabase: databaseResult.skipped,
     },
   });
 
@@ -119,6 +214,8 @@ export const syncProductsFromVendure = async () => {
     source: hasVendureAdmin ? 'vendure' : 'fallback',
     total: products.length,
     indexed: indexResult.indexed,
+    persisted: databaseResult.persisted,
+    skippedDatabase: databaseResult.skipped,
     skipped: indexResult.skipped,
   };
 };
