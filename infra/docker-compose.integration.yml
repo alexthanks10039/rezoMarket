@@ -82,6 +82,9 @@ services:
       SVET_BACKEND_URL: http://backend-svet:3000
 
   backend-svet:
+    build:
+      context: ../BOT TG/backend
+      dockerfile: Dockerfile.integration
     container_name: rezomarket-integration-backend
     restart: "no"
     ports:
