@@ -48,7 +48,7 @@ const checkRag = async (url) => {
 
 app.use(cors());
 app.use(express.json({
-  limit: '6mb',
+  limit: '4.2mb',
   verify: (req, _res, buffer) => { req.rawBody = buffer.toString('utf8'); },
 }));
 
