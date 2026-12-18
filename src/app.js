@@ -1057,6 +1057,7 @@ const renderAccount = async () => {
       </article>`).join('');
     target.innerHTML = `
       <p>Здравствуйте, ${escapeHtml(response.customer?.name || '')}.</p>
+      ${profileVerified ? `<section class="page-panel" style="padding:12px;margin:12px 0"><strong>Коммуникации</strong><p>${profile.customer?.marketing_consent ? 'Вы согласились получать напоминания о корзине и повторных покупках.' : 'Маркетинговые напоминания отключены.'}</p>${profile.customer?.marketing_consent ? '<button class="button button-ghost" type="button" data-marketing-unsubscribe>Отписаться от напоминаний</button>' : ''}</section>` : ''}
       <h2>Заказы</h2>${rows || '<p>Заказов пока нет.</p>'}
       <h2>Адреса доставки</h2>${profileVerified ? (addresses || '<p>Сохранённых адресов пока нет.</p>') : '<p>Подтвердите телефон выше, чтобы управлять адресами и избранным.</p>'}
       ${profileVerified ? `<form data-address-form class="page-panel" style="padding:16px;margin:12px 0">
@@ -1109,6 +1110,11 @@ const renderAccount = async () => {
       payload.isDefault=form.isDefault.checked;
       try { await api.saveAccountAddress(payload,token); showToast('Адрес сохранён'); renderAccount(); }
       catch(error) { showToast(error.message || 'Не удалось сохранить адрес','error'); }
+    });
+    target.querySelector('[data-marketing-unsubscribe]')?.addEventListener('click',async()=>{
+      if(!window.confirm('Отключить маркетинговые напоминания?')) return;
+      try { await api.unsubscribeAccountMarketing(token); showToast('Маркетинговые напоминания отключены'); renderAccount(); }
+      catch(error) { showToast(error.message || 'Не удалось изменить настройки','error'); }
     });
     target.querySelector('[data-account-logout]')?.addEventListener('click', () => { localStorage.removeItem('rezo_market_account_token'); renderAccount(); });
   } catch (error) {
