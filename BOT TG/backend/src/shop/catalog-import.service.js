@@ -13,9 +13,12 @@ const parseJsonObject = (value) => {
   return {};
 };
 const parseList = (value) => {
-  if (Array.isArray(value)) return value.map((item) => typeof item === 'string' ? item : item?.url || item?.src).filter(Boolean);
-  if (typeof value === 'string') return value.split(/[\n,|;]/).map((item) => item.trim()).filter(Boolean);
-  return [];
+  const candidates = Array.isArray(value)
+    ? value.map((item) => typeof item === 'string' ? item : item?.url || item?.src)
+    : typeof value === 'string' ? value.split(/[\\n,|;]/).map((item) => item.trim()) : [];
+  return candidates.filter((item) => {
+    try { return new URL(String(item)).protocol === 'https:'; } catch { return false; }
+  });
 };
 const parsePrice = (value) => {
   if (value == null || value === '') return null;
@@ -78,6 +81,7 @@ const normalizeRow = (row, rowNumber, categoryMap, categories) => {
   if (!sourceUrl) errors.push('invalid_kaspi_product_url');
   if (!category) errors.push('category_unmapped');
   if (price == null) errors.push('missing_or_invalid_price');
+  if (currency !== 'KZT') errors.push('unsupported_currency');
   if (!sourceExternalId && !sourceUrl) errors.push('missing_source_identity');
   if (!images.length && !noImageApproved) warnings.push('image_missing_requires_approval');
   if (!row.sku && !row.vendorCode) warnings.push('sku_missing');
