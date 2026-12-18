@@ -180,6 +180,42 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
     assert.equal(invalidResponse.status, 401);
   });
 
+  await t.test('phone OTP grants verified customer-wide order history once', async () => {
+    const requestOtp = await request('/api/shop/account/request-otp', {
+      method:'POST',
+      body:JSON.stringify({phone:createdOrder.phone}),
+    });
+    assert.equal(requestOtp.response.status,202);
+    assert.match(requestOtp.body.debugCode,/^\\d{6}$/,'OTP is visible only in the isolated SMS dry-run');
+
+    const wrong = await request('/api/shop/account/verify-otp', {
+      method:'POST',
+      body:JSON.stringify({phone:createdOrder.phone,code:'000000'}),
+    });
+    if (requestOtp.body.debugCode !== '000000') assert.equal(wrong.response.status,401);
+
+    const verified = await request('/api/shop/account/verify-otp', {
+      method:'POST',
+      body:JSON.stringify({phone:createdOrder.phone,code:requestOtp.body.debugCode}),
+    });
+    assert.equal(verified.body.success,true);
+    assert.equal(typeof verified.body.customerAccessToken,'string');
+    assert.ok(verified.body.customerAccessToken.length>=32);
+
+    const history = await request('/api/shop/account/orders', {
+      headers:{Authorization:`Bearer ${verified.body.customerAccessToken}`},
+    });
+    assert.equal(history.body.success,true);
+    assert.equal(history.body.orders.length,2);
+    assert.deepEqual(new Set(history.body.orders.map((order)=>order.id)),new Set([createdOrder.id,secondOrder.id]));
+
+    const replay = await request('/api/shop/account/verify-otp', {
+      method:'POST',
+      body:JSON.stringify({phone:createdOrder.phone,code:requestOtp.body.debugCode}),
+    });
+    assert.equal(replay.response.status,401);
+  });
+
   await t.test('order tracking requires the per-order tracking secret', async () => {
     const valid = await request(`/api/shop/orders/${encodeURIComponent(createdOrder.id)}/track?token=${encodeURIComponent(customerAccessToken)}`);
     assert.equal(valid.body.success, true);
