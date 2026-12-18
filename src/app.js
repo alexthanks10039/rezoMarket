@@ -4,6 +4,10 @@ import * as cartStore from './cart-store.js?v=1.5.0';
 import { REZO_MARKET_PRODUCTS } from './rezo-market-products.js?v=1.5.0';
 
 const appRoot = document.querySelector('#app');
+const APP_BASE_PATH = window.location.hostname === 'alexthanks10039.github.io' ? '/rezoMarket' : '';
+const stripAppBasePath = (path) => APP_BASE_PATH && (path === APP_BASE_PATH || path.startsWith(APP_BASE_PATH + '/'))
+  ? (path.slice(APP_BASE_PATH.length) || '/')
+  : path;
 let routeDefinitions;
 
 const isDemoProduct = (product) => product?.isDemo === true;
@@ -110,7 +114,7 @@ const getCurrentPath = () => {
   if (window.location.hash.startsWith('#/')) {
     return window.location.hash.slice(1).split('?')[0] || '/';
   }
-  const pathname = window.location.pathname || '/';
+  const pathname = stripAppBasePath(window.location.pathname || '/');
   return pathname.endsWith('index.html') ? '/' : pathname;
 };
 
@@ -134,7 +138,11 @@ const buildUrl = (path, params = {}) => {
   return `${path.startsWith('#/') ? path.slice(1) : path}${query ? `?${query}` : ''}`;
 };
 
-const getRouteHref = (path) => (path.startsWith('#/') ? path.slice(1) : path);
+const getRouteHref = (path) => {
+  const route = path.startsWith('#/') ? path.slice(1) : path;
+  if (!APP_BASE_PATH || route.startsWith('http') || route.startsWith(APP_BASE_PATH + '/')) return route;
+  return `${APP_BASE_PATH}${route.startsWith('/') ? route : `/${route}`}`;
+};
 
 const getAdminBackdrop = () => document.querySelector('[data-admin-backdrop]');
 const setAdminModalOpen = (isOpen) => {
@@ -585,7 +593,27 @@ const renderCatalog = async () => {
     if (filters.page < totalPages) pagination.insertAdjacentHTML('beforeend', `<a class="button button-primary" data-link href="${getRouteHref(buildUrl('/catalog', { ...filters, page: filters.page + 1 }))}">Следующая →</a>`);
     setAppContent(section);
   } catch (error) {
-    setAppContent(renderEmptyState('Каталог временно недоступен', 'Не удалось получить список товаров. Проверьте подключение к серверу.', 'На главную', '/'));
+    if (state.hasRealCatalogProducts) {
+      setAppContent(renderEmptyState('Каталог временно недоступен', 'Не удалось получить список товаров. Проверьте подключение к серверу.', 'На главную', '/'));
+      return;
+    }
+    const query = filters.q.trim().toLowerCase();
+    let demoItems = DEMO_PRODUCTS.filter(product => !query || [product.title, product.subtitle, product.categoryTitle, product.sku, product.description].join(' ').toLowerCase().includes(query));
+    if (filters.minPrice) demoItems = demoItems.filter(product => Number(product.price) >= Number(filters.minPrice));
+    if (filters.maxPrice) demoItems = demoItems.filter(product => Number(product.price) <= Number(filters.maxPrice));
+    if (filters.sort === 'price_asc') demoItems.sort((a, b) => a.price - b.price);
+    if (filters.sort === 'price_desc') demoItems.sort((a, b) => b.price - a.price);
+    const section = document.createElement('section');
+    section.className = 'section catalog-page';
+    section.innerHTML = `<div class="catalog-breadcrumb"><a data-link href="${getRouteHref('/')}">Главная</a><span>/</span><span>Каталог</span></div><div class="section-heading"><span class="kicker">Демонстрационный режим</span><h1>Каталог REZO MARKET</h1><p>Просмотр интерфейса без подключения к серверу. Данные и цены демонстрационные.</p></div><div class="catalog-filter-panel glass-card"><form data-preview-catalog-search class="catalog-search-line"><input name="q" type="search" value="${escapeHtml(filters.q)}" placeholder="Поиск по демонстрационным товарам"><button class="button button-primary" type="submit">Найти</button></form></div><div class="catalog-results-head"><strong>${demoItems.length} ${formatItemsCount(demoItems.length)}</strong><span>Демо-каталог</span></div><div class="grid grid-3 catalog-product-grid" data-preview-catalog-grid></div></section>`;
+    const grid = section.querySelector('[data-preview-catalog-grid]');
+    if (demoItems.length) demoItems.forEach(product => grid.appendChild(renderProductCard(product)));
+    else grid.appendChild(renderEmptyState('Ничего не найдено', 'Попробуйте изменить поисковый запрос.', 'Сбросить поиск', '/catalog'));
+    section.querySelector('[data-preview-catalog-search]').addEventListener('submit', event => {
+      event.preventDefault();
+      navigate(buildUrl('/catalog', { q: new FormData(event.currentTarget).get('q') }));
+    });
+    setAppContent(section);
   }
 };
 
@@ -2028,7 +2056,11 @@ routeDefinitions = [
 ];
 
 const navigate = (path, options = {}) => {
-  const route = path.startsWith('#/') ? path.slice(1) : path;
+  const requestedRoute = path.startsWith('#/') ? path.slice(1) : path;
+  const normalizedRoute = stripAppBasePath(requestedRoute);
+  const route = APP_BASE_PATH
+    ? `${APP_BASE_PATH}${normalizedRoute.startsWith('/') ? normalizedRoute : `/${normalizedRoute}`}`
+    : normalizedRoute;
   const current = `${window.location.pathname}${window.location.search}`;
   if (current !== route || window.location.hash.startsWith('#/')) {
     if (options.replace) window.history.replaceState({}, '', route);
