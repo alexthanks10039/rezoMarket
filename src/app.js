@@ -1690,11 +1690,17 @@ const renderAdminModal = () => {
   body.querySelector('[data-admin-connect]')?.addEventListener('click', async () => {
     sessionStorage.setItem('rezo_market_admin_key', keyInput.value.trim());
     try {
-      const connected = await loadImportHistory();
-      await loadAdminCatalog();
-      bindAdminCms();
-      if (connected) await adminP2.mountAdminP2(body, adminRequest);
-      if (status) status.textContent = connected ? 'Доступ подтверждён. CMS подключена.' : 'Ключ не принят. Проверьте значение ADMIN_KEY.';
+      const session = await adminRequest('/api/admin/shop/session');
+      const role = session.permissions?.role || 'editor';
+      if (role === 'editor') {
+        [...body.querySelectorAll('.admin-card')].slice(1).forEach(node => { node.hidden = true; });
+      } else {
+        await loadImportHistory();
+        await loadAdminCatalog();
+        bindAdminCms();
+      }
+      await adminP2.mountAdminP2(body, adminRequest);
+      if (status) status.textContent = `Доступ подтверждён. Роль: ${role}.`;
     } catch (error) {
       if (status) status.textContent = error.message;
     }
