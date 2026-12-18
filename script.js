@@ -1,4 +1,4 @@
-import { initApp } from './src/app.js?v=20261218-multipage';
+import { initApp } from './src/app.js?v=1.1.0';
 
 initApp().catch((error) => {
   console.error('[app.init_error]', error);
