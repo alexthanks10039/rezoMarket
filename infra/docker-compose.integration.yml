@@ -103,6 +103,7 @@ services:
       SMS_DRY_RUN: "true"
       OTP_SECRET: ${OTP_SECRET:?Set OTP_SECRET in infra/.env.integration}
       CRON_SECRET: ${CRON_SECRET:?Set CRON_SECRET in infra/.env.integration}
+      SHOP_CART_ABANDONED_HOURS: "0"
       INTEGRATION_ENVIRONMENT: isolated
       INTEGRATION_DATABASE_ISOLATED: "true"
       INTEGRATION_ALLOW_SIDE_EFFECTS: "true"
