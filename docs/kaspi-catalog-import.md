@@ -1,6 +1,6 @@
 # Kaspi catalog import — REZO MARKET
 
-Status: implementation specification / pre-import audit. No Kaspi product data has been imported yet.
+Status: P0 import pipeline implemented in code and migrated on the isolated Neon preview branch. No real Kaspi product data has been imported yet because the supplied short shop URL is not readable in the connected session; an authorized CSV/JSON export or accessible product list is still required.
 
 ## Current repository findings
 
@@ -17,7 +17,9 @@ Status: implementation specification / pre-import audit. No Kaspi product data h
   - `POST /api/admin/shop/products`
   - `PATCH /api/admin/shop/products/:id`
   - `DELETE /api/admin/shop/products/:id`
-- Existing catalog persistence/search has a DB layer and OpenSearch integration, while Vendure is present as a separate commerce core. Current documentation says the storefront has not yet been switched fully to Vendure Store API.
+- Existing catalog persistence/search uses Neon PostgreSQL and OpenSearch; Vendure remains a separate commerce core. The storefront catalog reads through the backend API.
+- The P0 schema is applied only to Neon branch `rezo-market-p0-preview`; the Vercel Preview environment is configured to use that branch. Production database schema/data remain unchanged.
+- P0 import service and admin API are implemented: preview, category mappings, history, row-level validation, duplicate detection and explicit approval.
 - Vendure custom product fields are currently specialized for the previous assortment. They must not be treated as the canonical schema for the general REZO MARKET catalog.
 - The existing seed file `vendure-svet/src/seed/salniki-products.json` is legacy seed data and is not a source for the new assortment.
 - The Kaspi short URL supplied by the user could not be opened by the available web fetch/browser session. The connected Browser extension was unavailable. Therefore catalog size, categories, product list, prices, photos and pagination are **not yet verified**.
@@ -50,6 +52,16 @@ Never use product title alone as a unique key. Prefer stable source ID + seller 
 
 ## Import workflow
 
+Admin UI: `/admin` on the REZO MARKET Preview deployment. Enter the preview `ADMIN_KEY`, upload the CSV/JSON export or paste its contents, map Kaspi categories to REZO MARKET category slugs, inspect the dry-run report, then explicitly approve publication. The key is scoped to the `rezo-market` Preview branch only.
+
+API contracts:
+- `POST /api/admin/shop/imports/preview`
+- `GET /api/admin/shop/imports` and `GET /api/admin/shop/imports/:id`
+- `GET /api/admin/shop/imports/category-mappings`
+- `PUT /api/admin/shop/imports/category-mappings`
+- `POST /api/admin/shop/imports/:id/approve` with `confirm: true`
+
+
 1. Acquire source data through an allowed export or a browser session with access to the Kaspi catalog. Do not bypass login, anti-bot controls, CAPTCHAs or access restrictions.
 2. Save a raw, timestamped snapshot separately from normalized records.
 3. Parse product cards and pagination; record source URL, page number and extraction timestamp.
@@ -69,15 +81,18 @@ Never use product title alone as a unique key. Prefer stable source ID + seller 
 - Do not overwrite a manually curated site price unless the import policy explicitly allows it.
 - Keep the Kaspi URL as the purchase destination; checkout on REZO MARKET remains disabled for Kaspi-only products unless separately configured.
 
-## Required admin screens (P0)
+## P0 implementation status
 
-- Import source: URL / uploaded CSV or JSON.
-- Dry-run preview with counts and row-level errors.
-- Category mapping.
-- Duplicate review.
-- Product preview/edit.
-- Explicit approve-and-publish action.
-- Import history with timestamp, source, operator and counts.
+- [x] Import CSV/JSON payload from the admin UI.
+- [x] Dry-run preview with counts and row-level errors.
+- [x] Category mapping with persistent mappings.
+- [x] Duplicate detection by Kaspi external ID or canonical product URL.
+- [x] Product data preview before publication.
+- [x] Explicit approve-and-publish action.
+- [x] Import history with timestamp, source, operator and counts.
+- [x] Source-channel listing and price/availability observation history.
+- [ ] Import the real Kaspi assortment after an accessible export/source is provided.
+- [ ] Redeploy Preview after Vercel daily deployment quota resets so the latest admin UI and Preview `ADMIN_KEY` are active.
 
 ## Acceptance criteria
 
@@ -88,8 +103,9 @@ Never use product title alone as a unique key. Prefer stable source ID + seller 
 - Import is isolated from Production until preview validation and approval.
 - Legacy demo products remain hidden and are not accidentally re-published.
 
-## Blockers before the first real import
+## Remaining blockers before the first real import
 
-1. The source catalog must be accessible in a connected browser session or supplied as an authorized export.
-2. The actual catalog must be inventoried: category count, product count, pagination and card fields.
+1. The source catalog must be accessible in a connected browser session or supplied as an authorized CSV/JSON export. The provided short URL could not be opened by the available browser/web session.
+2. The actual catalog must be inventoried: category count, product count, pagination and card fields. No real assortment size or price is assumed.
 3. Confirm whether Kaspi product images/descriptions may be reused on the REZO MARKET website under the applicable terms and seller permissions.
+4. Vercel's API deployment quota is exhausted for the current 24-hour window, so the latest frontend admin interface cannot yet be redeployed. The backend preview build is READY, but it predates the newly added admin UI and `ADMIN_KEY` environment variable.
