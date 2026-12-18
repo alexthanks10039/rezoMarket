@@ -6,6 +6,8 @@ const card = (title, body) => `<section class="admin-card admin-p2-card"><h3>${t
 export const mountAdminP2 = async (body, adminRequest) => {
   const panel = body?.querySelector('.admin-panel');
   if (!panel) return;
+  const session = await adminRequest('/api/admin/shop/session');
+  const role = session.permissions?.role || 'editor';
   panel.querySelector('[data-admin-p2]')?.remove();
   panel.insertAdjacentHTML('beforeend', `
     <div class="admin-p2" data-admin-p2>
@@ -34,6 +36,10 @@ export const mountAdminP2 = async (body, adminRequest) => {
       ${card('История изменений', `<div class="admin-inline"><select data-history-filter><option value="">Все разделы</option><option value="product">Товары</option><option value="category">Категории</option><option value="order">Заказы</option><option value="store_settings">Настройки</option><option value="sales_channel">Каналы продаж</option><option value="selection_request">Заявки</option><option value="content_page">Страницы</option></select><button class="button button-secondary" type="button" data-history-refresh>Обновить</button></div><div data-admin-history>Загрузка истории…</div>`)}
     </div>`);
 
+  const moduleCards = [...panel.querySelectorAll('.admin-p2-card')];
+  if (role === 'editor') moduleCards.forEach(node => { if (!node.querySelector('[data-page-form]')) node.hidden = true; });
+  if (role === 'manager') panel.querySelector('[data-store-settings]')?.closest('.admin-p2-card')?.setAttribute('hidden','');
+  if (role === 'editor') panel.querySelector('[data-page-archive]')?.setAttribute('hidden','');
   const statusNode = body.querySelector('[data-admin-status]');
   const report = (message) => { if (statusNode) statusNode.textContent = message; };
   const loadOrders = async () => {
@@ -70,7 +76,7 @@ export const mountAdminP2 = async (body, adminRequest) => {
       for(const field of ['id','title','slug','content','seo_title','seo_description','publication_status']) form.elements[field].value=page[field]??'';
       form.scrollIntoView({behavior:'smooth',block:'start'});
     }));
-    target.querySelectorAll('[data-page-archive]').forEach(button=>button.addEventListener('click',async()=>{
+    if (role !== 'editor') target.querySelectorAll('[data-page-archive]').forEach(button=>button.addEventListener('click',async()=>{
       if(!window.confirm('Переместить страницу в архив?'))return;
       try{await adminRequest('/api/admin/shop/pages/'+encodeURIComponent(button.dataset.pageArchive),{method:'DELETE'});await loadPages();report('Страница архивирована.');}catch(error){report(error.message);}
     }));
@@ -147,7 +153,12 @@ export const mountAdminP2 = async (body, adminRequest) => {
   panel.querySelector('[data-history-filter]').addEventListener('change',()=>loadHistory().catch(error=>report(error.message)));
 
   try {
-    await Promise.all([loadOrders(),loadSettings(),loadPages(),loadChannels(),loadRequests(),loadAnalytics(),loadHistory()]);
-    report('Доступ подтверждён. Каталог и модули P2 подключены к Neon.');
+    const tasks = role === 'editor'
+      ? [loadPages()]
+      : role === 'manager'
+        ? [loadOrders(),loadPages(),loadChannels(),loadRequests(),loadAnalytics(),loadHistory()]
+        : [loadOrders(),loadSettings(),loadPages(),loadChannels(),loadRequests(),loadAnalytics(),loadHistory()];
+    await Promise.all(tasks);
+    report(`Доступ подтверждён · роль: ${role}.`);
   } catch(error) { report(error.message); }
 };
