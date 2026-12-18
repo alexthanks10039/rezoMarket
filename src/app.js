@@ -1684,11 +1684,12 @@ const parseImportCsv = (source) => {
 };
 
 const adminRequest = async (path, options = {}) => {
+  const devMode = sessionStorage.getItem('rezo_market_dev_mode') === 'enabled';
   const key = sessionStorage.getItem('rezo_market_admin_key') || '';
-  if (!key) throw new Error('Введите ключ администратора');
+  if (!devMode && !key) throw new Error('Введите ключ администратора или включите Dev Mode в тестовой среде');
   const response = await fetch(`${api.getApiBase()}${path}`, {
     ...options,
-    headers: { 'Content-Type': 'application/json', 'x-admin-key': key, ...(options.headers || {}) },
+    headers: { 'Content-Type': 'application/json', ...(devMode ? { 'x-admin-dev-mode': 'true' } : { 'x-admin-key': key }), ...(options.headers || {}) },
   });
   const text = await response.text();
   let result = {};
@@ -1960,13 +1961,18 @@ const renderAdminModal = () => {
 
   body.innerHTML = `
     <div class="admin-panel">
-      <div class="admin-card">
+      <div class="admin-card admin-access-card">
         <h3>Доступ администратора</h3>
+        <p>Dev Mode открывает полный интерфейс без ключа только если backend явно разрешил режим для development / preview. В production он не работает.</p>
+        <div class="admin-actions">
+          <button class="button button-secondary" type="button" data-admin-dev-toggle>Включить Dev Mode</button>
+          <span class="admin-dev-indicator" data-admin-dev-indicator>Dev Mode выключен</span>
+        </div>
         <div class="admin-inline">
           <input type="password" autocomplete="current-password" placeholder="Ключ владельца / менеджера / редактора" data-admin-key-input />
-          <button class="button button-primary" type="button" data-admin-connect>Подключить</button>
+          <button class="button button-primary" type="button" data-admin-connect>Подключить по ключу</button>
         </div>
-        <p data-admin-status>Ключ хранится только в текущей сессии браузера.</p>
+        <p data-admin-status>Ключ хранится только в текущей сессии браузера. Dev Mode действует до закрытия вкладки.</p>
       </div>
       <div class="admin-card">
         <h3>Импорт каталога Kaspi</h3>
@@ -2065,21 +2071,58 @@ const renderAdminModal = () => {
 
   const keyInput = body.querySelector('[data-admin-key-input]');
   const status = body.querySelector('[data-admin-status]');
+  const devToggle = body.querySelector('[data-admin-dev-toggle]');
+  const devIndicator = body.querySelector('[data-admin-dev-indicator]');
   keyInput.value = sessionStorage.getItem('rezo_market_admin_key') || '';
+  const devEnabled = sessionStorage.getItem('rezo_market_dev_mode') === 'enabled';
+  if (devEnabled) {
+    devToggle.textContent = 'Выключить Dev Mode';
+    devIndicator.textContent = 'Dev Mode включён';
+  }
+  const mountAdminWorkspace = async () => {
+    const session = await adminRequest('/api/admin/shop/session');
+    const role = session.permissions?.role || 'editor';
+    if (role === 'editor') {
+      [...body.querySelectorAll('.admin-card')].slice(1).forEach(node => { node.hidden = true; });
+    } else {
+      await loadImportHistory();
+      await loadAdminCatalog();
+      bindAdminCms();
+    }
+    await adminP2.mountAdminP2(body, adminRequest);
+    if (status) status.textContent = `Доступ подтверждён. Роль: ${role}.`;
+  };
+  devToggle?.addEventListener('click', async () => {
+    const enabling = sessionStorage.getItem('rezo_market_dev_mode') !== 'enabled';
+    if (!enabling) {
+      sessionStorage.removeItem('rezo_market_dev_mode');
+      devToggle.textContent = 'Включить Dev Mode';
+      devIndicator.textContent = 'Dev Mode выключен';
+      if (status) status.textContent = 'Dev Mode выключен. Для доступа потребуется ключ администратора.';
+      return;
+    }
+    sessionStorage.setItem('rezo_market_dev_mode', 'enabled');
+    devToggle.disabled = true;
+    try {
+      await mountAdminWorkspace();
+      devToggle.textContent = 'Выключить Dev Mode';
+      devIndicator.textContent = 'Dev Mode включён';
+    } catch (error) {
+      sessionStorage.removeItem('rezo_market_dev_mode');
+      devToggle.textContent = 'Включить Dev Mode';
+      devIndicator.textContent = 'Dev Mode недоступен';
+      if (status) status.textContent = `Backend отклонил Dev Mode: ${error.message}`;
+    } finally {
+      devToggle.disabled = false;
+    }
+  });
   body.querySelector('[data-admin-connect]')?.addEventListener('click', async () => {
+    sessionStorage.removeItem('rezo_market_dev_mode');
+    devToggle.textContent = 'Включить Dev Mode';
+    devIndicator.textContent = 'Dev Mode выключен';
     sessionStorage.setItem('rezo_market_admin_key', keyInput.value.trim());
     try {
-      const session = await adminRequest('/api/admin/shop/session');
-      const role = session.permissions?.role || 'editor';
-      if (role === 'editor') {
-        [...body.querySelectorAll('.admin-card')].slice(1).forEach(node => { node.hidden = true; });
-      } else {
-        await loadImportHistory();
-        await loadAdminCatalog();
-        bindAdminCms();
-      }
-      await adminP2.mountAdminP2(body, adminRequest);
-      if (status) status.textContent = `Доступ подтверждён. Роль: ${role}.`;
+      await mountAdminWorkspace();
     } catch (error) {
       if (status) status.textContent = error.message;
     }

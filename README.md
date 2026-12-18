@@ -41,6 +41,14 @@ REZO MARKET — headless commerce-платформа с собственным s
 - Preview статический и демонстрационный: backend API, авторизация, заявки, заказы, Telegram и платежи не подключены.
 - Актуальный статус публикации проверять в [Actions](https://github.com/alexthanks10039/rezoMarket/actions/workflows/rezo-market-preview.yml). Сам URL не считается подтверждением успешного деплоя.
 
+## Admin Dev Mode (временный)
+
+- В админке есть переключатель Dev Mode для локальной разработки и изолированного preview.
+- Backend принимает его только при `REZO_DEV_MODE=true` и `REZO_ENVIRONMENT` равном `development`, `test` или `preview`; тогда Dev Mode получает роль owner.
+- В production обход не работает независимо от заголовков браузера. Не подключайте Dev Mode к production-БД, реальным платежам, уведомлениям и внешним интеграциям.
+- Для отключения достаточно оставить `REZO_DEV_MODE=false` или убрать флаг. После завершения разработки режим следует удалить либо заменить полноценной безопасной impersonation/dev-auth схемой.
+- Настройки примера: `BOT TG/backend/.env.example`.
+
 ## P5 — комплексный QA
 
 - Требования P5, включая тестирование каждой функции на нескольких параметрах и повторах, полный CJM и построчный аудит исходников: [docs/p5-quality-assurance-plan.md](docs/p5-quality-assurance-plan.md).
