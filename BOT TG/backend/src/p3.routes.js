@@ -705,8 +705,9 @@ p3Router.get('/api/internal/cron/shop-automation', async (req,res) => {
   const client=await pool.connect();
   try {
     await client.query('BEGIN');
-    const abandonedHours = process.env.INTEGRATION_ENVIRONMENT === 'isolated'
-      ? Math.max(0, Number(process.env.SHOP_CART_ABANDONED_HOURS) || 24)
+    const configuredAbandonedHours=Number(process.env.SHOP_CART_ABANDONED_HOURS);
+    const abandonedHours = process.env.INTEGRATION_ENVIRONMENT === 'isolated' && Number.isFinite(configuredAbandonedHours)
+      ? Math.max(0,configuredAbandonedHours)
       : 24;
     const abandoned=await client.query(
       `WITH eligible AS (
@@ -719,7 +720,7 @@ p3Router.get('/api/internal/cron/shop-automation', async (req,res) => {
        ), inserted AS (
          INSERT INTO shop_manager_tasks(id,customer_id,cart_session_id,task_type,title,description,due_at,dedupe_key)
          SELECT 'task_'||md5(e.session_id||':abandoned_cart'),e.customer_id,e.session_id,'abandoned_cart',
-           'Связаться по брошенной корзине','Клиент сохранил корзину более 24 часов назад. Уточнить актуальность заказа.',
+           'Связаться по брошенной корзине','Клиент сохранил корзину и давно не возвращался. Уточнить актуальность заказа.',
            now(),'abandoned_cart:'||e.session_id
          FROM eligible e ON CONFLICT(dedupe_key) DO NOTHING RETURNING cart_session_id
        )
