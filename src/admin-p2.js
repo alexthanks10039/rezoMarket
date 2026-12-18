@@ -83,11 +83,15 @@ export const mountAdminP2 = async (body, adminRequest) => {
         <label class="admin-check"><input name="is_active" type="checkbox" ${channel.is_active?'checked':''}> Активен</label>
         <button class="button button-secondary" type="submit">Сохранить</button>
       </form>`).join('');
-    target.querySelectorAll('[data-channel-form]').forEach(form=>form.addEventListener('submit',async event=>{
-      event.preventDefault();
-      try{await adminRequest('/api/admin/shop/channels/'+encodeURIComponent(form.dataset.channelForm),{method:'PUT',body:JSON.stringify({title:form.elements.title.value,is_active:form.elements.is_active.checked,settings:{}})});report('Канал продаж обновлён.');}
-      catch(error){report(error.message);}
-    }));
+    target.querySelectorAll('[data-channel-form]').forEach(form=>{
+      const channel= (result.items||[]).find(item=>item.code===form.dataset.channelForm);
+      form.dataset.settings=JSON.stringify(channel?.settings||{});
+      form.addEventListener('submit',async event=>{
+        event.preventDefault();
+        try{await adminRequest('/api/admin/shop/channels/'+encodeURIComponent(form.dataset.channelForm),{method:'PUT',body:JSON.stringify({title:form.elements.title.value,is_active:form.elements.is_active.checked,settings:JSON.parse(form.dataset.settings||'{}')})});report('Канал продаж обновлён.');}
+        catch(error){report(error.message);}
+      });
+    });
   };
   const loadRequests = async () => {
     const target=panel.querySelector('[data-admin-selection-requests]');
