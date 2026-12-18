@@ -17,6 +17,7 @@ const DEMO_PRODUCTS = REZO_MARKET_PRODUCTS.map(item => ({ ...item, id: 'demo-' +
 const state = {
   categories: [],
   currentCart: null,
+  hasRealCatalogProducts: false,
 };
 
 const createElement = (html) => {
@@ -505,12 +506,12 @@ const renderCatalog = async () => {
   setAppContent(page);
   try {
     const [response, options] = await Promise.all([
-      api.fetchProducts(filters),
+      api.fetchProducts({ ...filters, search: filters.q }),
       api.fetchFilterOptions().catch(() => ({})),
     ]);
     const apiItems = (response.items || []).filter(product => !isDemoProduct(product));
     const qText = filters.q.trim().toLowerCase();
-    const demoItems = DEMO_PRODUCTS.filter(product => !qText || [product.title, product.subtitle, product.categoryTitle, product.sku, product.description].join(' ').toLowerCase().includes(qText));
+    const demoItems = state.hasRealCatalogProducts ? [] : DEMO_PRODUCTS.filter(product => !qText || [product.title, product.subtitle, product.categoryTitle, product.sku, product.description].join(' ').toLowerCase().includes(qText));
     const visibleItems = [...apiItems, ...demoItems];
     const total = visibleItems.length;
     const totalPages = Math.max(1, Math.ceil(total / filters.limit));
@@ -566,7 +567,8 @@ const renderCategory = async ({ params }) => {
       </div>
     `;
     const grid = section.querySelector('[data-product-grid]');
-    const visibleProducts = [...(response.products || []).filter(product => !isDemoProduct(product)), ...DEMO_PRODUCTS.filter(product => product.category?.slug === slug)];
+    const apiProducts = (response.products || []).filter(product => !isDemoProduct(product));
+    const visibleProducts = apiProducts.length || state.hasRealCatalogProducts ? apiProducts : DEMO_PRODUCTS.filter(product => product.category?.slug === slug);
     if (!visibleProducts.length) {
       grid.appendChild(renderEmptyState('Товаров нет', 'В этой категории пока нет доступных товаров.', 'Связаться с нами', '/selection'));
     } else {
@@ -574,8 +576,8 @@ const renderCategory = async ({ params }) => {
     }
     setAppContent(section);
   } catch (error) {
-    const category = DEMO_CATEGORIES.find(item => item.slug === slug);
-    const products = DEMO_PRODUCTS.filter(product => product.category?.slug === slug);
+    const category = state.hasRealCatalogProducts ? null : DEMO_CATEGORIES.find(item => item.slug === slug);
+    const products = state.hasRealCatalogProducts ? [] : DEMO_PRODUCTS.filter(product => product.category?.slug === slug);
     if (!category) { setAppContent(renderEmptyState('Категория не найдена', 'Попробуйте вернуться в каталог.', 'В каталог', '/catalog')); return; }
     const section = document.createElement('section'); section.className = 'section';
     section.innerHTML = '<div class="section-heading"><span class="kicker">Демо-категория</span><h1>' + escapeHtml(category.title) + '</h1><p>' + escapeHtml(category.description) + '</p></div><div class="grid grid-4" data-demo-category-grid></div>';
@@ -605,7 +607,7 @@ const renderProduct = async ({ params }) => {
       <div class="product-header">
         <div class="product-image" style="background-image:url('${getImageUrl(product.images?.[0], 'Фото нет', 520, 360)}')"></div>
         <div class="product-details">
-          <span class="badge ${product.isDemo ? 'badge-warning' : product.inStock ? 'badge-success' : 'badge-warning'}">${product.isDemo ? 'Демо-позиция' : product.inStock ? 'В наличии' : 'Под заказ'}</span>
+          <span class="badge ${product.isDemo ? 'badge-warning' : product.inStock === true ? 'badge-success' : 'badge-warning'}">${product.isDemo ? 'Демо-позиция' : product.inStock === true ? 'В наличии' : 'Уточнить наличие'}</span>
           <h1>${escapeHtml(product.title)}</h1>
           <p class="product-subtitle">${product.sku ? `Артикул: ${escapeHtml(product.sku)}` : 'Характеристики товара'}</p>
           <div class="product-price-large">
@@ -888,7 +890,9 @@ const renderSearch = async () => {
   try {
     const response = await api.fetchProducts({ search: searchTerm, limit: 24 });
     grid.innerHTML = '';
-    const visibleItems = [...(response.items || []).filter(product => !isDemoProduct(product)), ...DEMO_PRODUCTS.filter(product => [product.title, product.subtitle, product.categoryTitle, product.sku, product.description].join(' ').toLowerCase().includes(searchTerm.toLowerCase()))];
+    const apiItems = (response.items || []).filter(product => !isDemoProduct(product));
+    const demoItems = state.hasRealCatalogProducts ? [] : DEMO_PRODUCTS.filter(product => [product.title, product.subtitle, product.categoryTitle, product.sku, product.description].join(' ').toLowerCase().includes(searchTerm.toLowerCase()));
+    const visibleItems = [...apiItems, ...demoItems];
     if (!visibleItems.length) {
       grid.appendChild(renderEmptyState('Мы ничего не нашли', 'Попробуйте другой запрос или напишите менеджеру - подберем аналог.', 'Написать менеджеру', '/selection'));
     } else {
@@ -1411,6 +1415,7 @@ export const initApp = async () => {
       api.fetchCategories(),
       api.fetchProducts({ page: 1, limit: 100 }),
     ]);
+    state.hasRealCatalogProducts = (productsResponse.items || []).some(product => !isDemoProduct(product));
     const visibleCategoryIds = new Set((productsResponse.items || []).filter(product => !isDemoProduct(product)).map(product => product.categoryId).filter(Boolean));
     const activeCategories = (categoriesResponse.items || []).filter(category => Number(category.productsCount || 0) === 0 || visibleCategoryIds.has(category.id));
     state.categories = [...activeCategories, ...DEMO_CATEGORIES.filter(demo => !activeCategories.some(category => category.slug === demo.slug))].map(category => ({ ...category, productsCount: category.productsCount || DEMO_PRODUCTS.filter(product => product.category?.slug === category.slug).length }));
