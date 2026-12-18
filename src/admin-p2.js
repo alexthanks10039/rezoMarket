@@ -1,0 +1,135 @@
+const escapeHtml = (value) => String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const valueOf = (root, selector) => root.querySelector(selector)?.value ?? '';
+
+const card = (title, body) => `<section class="admin-card admin-p2-card"><h3>${title}</h3>${body}</section>`;
+
+export const mountAdminP2 = async (body, adminRequest) => {
+  const panel = body?.querySelector('.admin-panel');
+  if (!panel) return;
+  panel.querySelector('[data-admin-p2]')?.remove();
+  panel.insertAdjacentHTML('beforeend', `
+    <div class="admin-p2" data-admin-p2>
+      ${card('Заказы', `
+        <div class="admin-inline"><select data-orders-filter><option value="">Все статусы</option><option value="new">Новые</option><option value="confirmed">Подтверждены</option><option value="processing">В обработке</option><option value="shipped">Отправлены</option><option value="completed">Завершены</option><option value="cancelled">Отменены</option><option value="refunded">Возврат</option></select><button class="button button-secondary" type="button" data-orders-refresh>Обновить</button></div>
+        <div data-admin-orders>Загрузка заказов…</div>`)}
+      ${card('Настройки магазина', `
+        <form class="admin-cms-form" data-store-settings>
+          <div class="admin-inline"><label>Название компании<input name="company_name" maxlength="200"></label><label>Телефон<input name="phone" maxlength="80"></label><label>WhatsApp<input name="whatsapp" maxlength="120"></label></div>
+          <div class="admin-inline"><label>Telegram<input name="telegram" maxlength="120"></label><label>Email<input name="email" type="email" maxlength="200"></label><label>Менеджер<input name="manager_name" maxlength="160"></label></div>
+          <label>Адрес<input name="address" maxlength="500"></label><label>График работы<input name="working_hours" maxlength="300"></label>
+          <label class="admin-check"><input type="checkbox" name="demo_mode"> Демо-режим</label>
+          <div class="admin-actions"><button class="button button-primary" type="submit">Сохранить настройки</button></div>
+        </form>`)}
+      ${card('Контентные страницы', `
+        <form class="admin-cms-form" data-page-form>
+          <input type="hidden" name="id">
+          <div class="admin-inline"><label>Заголовок<input name="title" required maxlength="200"></label><label>Slug<input name="slug" required maxlength="180" pattern="[a-z0-9]+(-[a-z0-9]+)*"></label><label>Статус<select name="publication_status"><option value="draft">Черновик</option><option value="published">Опубликована</option><option value="archived">Архив</option></select></label></div>
+          <label>Содержимое<textarea name="content" rows="6" maxlength="50000"></textarea></label>
+          <div class="admin-inline"><label>SEO title<input name="seo_title" maxlength="200"></label><label>SEO description<input name="seo_description" maxlength="500"></label></div>
+          <div class="admin-actions"><button class="button button-primary" type="submit">Сохранить страницу</button><button class="button button-secondary" type="button" data-page-reset>Новая страница</button></div>
+        </form><div data-admin-pages>Загрузка страниц…</div>`)}
+      ${card('Каналы продаж', `<div data-admin-channels>Загрузка каналов…</div>`)}
+      ${card('Заявки на подбор', `<div data-admin-selection-requests>Загрузка заявок…</div>`)}
+      ${card('Аналитика за 30 дней', `<div data-admin-analytics>Загрузка аналитики…</div>`)}
+    </div>`);
+
+  const statusNode = body.querySelector('[data-admin-status]');
+  const report = (message) => { if (statusNode) statusNode.textContent = message; };
+  const loadOrders = async () => {
+    const target=panel.querySelector('[data-admin-orders]');
+    if (!target) return;
+    const filter=valueOf(panel,'[data-orders-filter]');
+    const result=await adminRequest('/api/admin/shop/orders?limit=100'+(filter?'&status='+encodeURIComponent(filter):''));
+    target.innerHTML=(result.items||[]).map(order=>`
+      <article class="admin-history-item admin-p2-order">
+        <span><strong>${escapeHtml(order.customer_name)} · ${escapeHtml(order.phone)}</strong><small>${escapeHtml(order.id)} · ${new Date(order.created_at).toLocaleString('ru-RU')} · ${Number(order.total_amount||0).toLocaleString('ru-RU')} ₸</small><small>${(order.items||[]).map(item=>escapeHtml(item.title)+' × '+Number(item.quantity)).join(', ')}</small></span>
+        <div class="admin-inline"><select data-order-status="${escapeHtml(order.id)}">${['new','confirmed','processing','shipped','completed','cancelled','refunded'].map(s=>`<option value="${s}" ${order.status===s?'selected':''}>${s}</option>`).join('')}</select><button class="button button-secondary" type="button" data-order-save="${escapeHtml(order.id)}">Сохранить</button></div>
+      </article>`).join('')||'<p>Заказов пока нет.</p>';
+    target.querySelectorAll('[data-order-save]').forEach(button=>button.addEventListener('click',async()=>{
+      try { const id=button.dataset.orderSave; const status=target.querySelector(`[data-order-status="${CSS.escape(id)}"]`).value; await adminRequest('/api/admin/shop/orders/'+encodeURIComponent(id)+'/status',{method:'PATCH',body:JSON.stringify({status})}); report('Статус заказа обновлён.'); await loadOrders(); }
+      catch(error){report(error.message);}
+    }));
+  };
+  const loadSettings = async () => {
+    const form=panel.querySelector('[data-store-settings]');
+    const result=await adminRequest('/api/admin/shop/settings');
+    const settings=result.settings||{};
+    for(const field of ['company_name','phone','whatsapp','telegram','email','manager_name','address','working_hours']) form.elements[field].value=settings[field]||'';
+    form.elements.demo_mode.checked=settings.demo_mode!==false;
+  };
+  const loadPages = async () => {
+    const target=panel.querySelector('[data-admin-pages]');
+    const result=await adminRequest('/api/admin/shop/pages');
+    const items=result.items||[];
+    target.innerHTML=items.map(page=>`
+      <div class="admin-history-item"><span><strong>${escapeHtml(page.title)}</strong><small>/${escapeHtml(page.slug)} · ${escapeHtml(page.publication_status)}</small></span><div class="admin-actions"><button class="button button-secondary" type="button" data-page-edit="${escapeHtml(page.id)}">Изменить</button><button class="button button-ghost" type="button" data-page-archive="${escapeHtml(page.id)}">В архив</button></div></div>`).join('')||'<p>Страниц пока нет.</p>';
+    target.querySelectorAll('[data-page-edit]').forEach(button=>button.addEventListener('click',()=>{
+      const page=items.find(item=>item.id===button.dataset.pageEdit); if(!page)return;
+      const form=panel.querySelector('[data-page-form]');
+      for(const field of ['id','title','slug','content','seo_title','seo_description','publication_status']) form.elements[field].value=page[field]??'';
+      form.scrollIntoView({behavior:'smooth',block:'start'});
+    }));
+    target.querySelectorAll('[data-page-archive]').forEach(button=>button.addEventListener('click',async()=>{
+      if(!window.confirm('Переместить страницу в архив?'))return;
+      try{await adminRequest('/api/admin/shop/pages/'+encodeURIComponent(button.dataset.pageArchive),{method:'DELETE'});await loadPages();report('Страница архивирована.');}catch(error){report(error.message);}
+    }));
+  };
+  const loadChannels = async () => {
+    const target=panel.querySelector('[data-admin-channels]');
+    const result=await adminRequest('/api/admin/shop/channels');
+    target.innerHTML=(result.items||[]).map(channel=>`
+      <form class="admin-inline admin-channel-row" data-channel-form="${escapeHtml(channel.code)}">
+        <strong>${escapeHtml(channel.code)}</strong><input name="title" aria-label="Название канала" value="${escapeHtml(channel.title)}" required>
+        <label class="admin-check"><input name="is_active" type="checkbox" ${channel.is_active?'checked':''}> Активен</label>
+        <button class="button button-secondary" type="submit">Сохранить</button>
+      </form>`).join('');
+    target.querySelectorAll('[data-channel-form]').forEach(form=>form.addEventListener('submit',async event=>{
+      event.preventDefault();
+      try{await adminRequest('/api/admin/shop/channels/'+encodeURIComponent(form.dataset.channelForm),{method:'PUT',body:JSON.stringify({title:form.elements.title.value,is_active:form.elements.is_active.checked,settings:{}})});report('Канал продаж обновлён.');}
+      catch(error){report(error.message);}
+    }));
+  };
+  const loadRequests = async () => {
+    const target=panel.querySelector('[data-admin-selection-requests]');
+    const result=await adminRequest('/api/admin/shop/selection-requests?limit=100');
+    target.innerHTML=(result.items||[]).map(item=>`
+      <div class="admin-history-item"><span><strong>${escapeHtml(item.name)} · ${escapeHtml(item.phone)}</strong><small>${escapeHtml(item.appliance_model||'')} · ${escapeHtml(item.part_size||'')} · ${escapeHtml(item.message||'')}</small></span>
+      <select data-selection-status="${escapeHtml(item.id)}">${['new','in_progress','completed','cancelled'].map(s=>`<option value="${s}" ${item.status===s?'selected':''}>${s}</option>`).join('')}</select>
+      <button class="button button-secondary" type="button" data-selection-save="${escapeHtml(item.id)}">Сохранить</button></div>`).join('')||'<p>Заявок пока нет.</p>';
+    target.querySelectorAll('[data-selection-save]').forEach(button=>button.addEventListener('click',async()=>{
+      try{const id=button.dataset.selectionSave;const select=target.querySelector(`[data-selection-status="${CSS.escape(id)}"]`);await adminRequest('/api/admin/shop/selection-requests/'+encodeURIComponent(id),{method:'PATCH',body:JSON.stringify({status:select.value})});report('Статус заявки обновлён.');}
+      catch(error){report(error.message);}
+    }));
+  };
+  const loadAnalytics = async () => {
+    const target=panel.querySelector('[data-admin-analytics]');
+    const result=await adminRequest('/api/admin/shop/analytics');
+    const t=result.totals||{};
+    target.innerHTML=`<div class="admin-inline"><div><strong>${Number(t.events||0).toLocaleString('ru-RU')}</strong><small>Событий</small></div><div><strong>${Number(t.product_views||0).toLocaleString('ru-RU')}</strong><small>Просмотров товаров</small></div><div><strong>${Number(t.outbound_clicks||0).toLocaleString('ru-RU')}</strong><small>Переходов наружу</small></div><div><strong>${Number(t.sessions||0).toLocaleString('ru-RU')}</strong><small>Сессий</small></div></div>
+      <div class="admin-history-list">${(result.events||[]).map(e=>`<div class="admin-history-item"><span>${escapeHtml(e.event_type)}</span><strong>${Number(e.total).toLocaleString('ru-RU')}</strong></div>`).join('')}</div>`;
+  };
+
+  const settingsForm=panel.querySelector('[data-store-settings]');
+  settingsForm.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const payload=Object.fromEntries(['company_name','phone','whatsapp','telegram','email','manager_name','address','working_hours'].map(k=>[k,settingsForm.elements[k].value]));
+    payload.demo_mode=settingsForm.elements.demo_mode.checked;
+    try{await adminRequest('/api/admin/shop/settings',{method:'PUT',body:JSON.stringify(payload)});report('Настройки магазина сохранены.');}
+    catch(error){report(error.message);}
+  });
+  const pageForm=panel.querySelector('[data-page-form]');
+  pageForm.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const payload=Object.fromEntries(['title','slug','content','seo_title','seo_description','publication_status'].map(k=>[k,pageForm.elements[k].value]));
+    try{const id=pageForm.elements.id.value;await adminRequest('/api/admin/shop/pages'+(id?'/'+encodeURIComponent(id):''),{method:id?'PATCH':'POST',body:JSON.stringify(payload)});pageForm.reset();pageForm.elements.id.value='';await loadPages();report('Страница сохранена.');}
+    catch(error){report(error.message);}
+  });
+  panel.querySelector('[data-page-reset]').addEventListener('click',()=>{pageForm.reset();pageForm.elements.id.value='';});
+  panel.querySelector('[data-orders-refresh]').addEventListener('click',()=>loadOrders().catch(error=>report(error.message)));
+  panel.querySelector('[data-orders-filter]').addEventListener('change',()=>loadOrders().catch(error=>report(error.message)));
+
+  try {
+    await Promise.all([loadOrders(),loadSettings(),loadPages(),loadChannels(),loadRequests(),loadAnalytics()]);
+    report('Доступ подтверждён. Каталог и модули P2 подключены к Neon.');
+  } catch(error) { report(error.message); }
+};
