@@ -12,12 +12,12 @@ const art = {
 
 const card = (product) => {
   const node = document.createElement('article');
-  node.className = `market-product-card glass-card art-${product.art}`;
+  const primaryUrl = product.marketplaces?.[0]?.url || product.url || REZO_KASPI_STORE;
+  node.className = `market-product-card glass-card art-${escape(product.art)}`;
   node.tabIndex = 0;
   node.setAttribute('role','link');
   node.setAttribute('aria-label', `Открыть ${product.title} на Kaspi`);
-  node.innerHTML = `<div class="market-product-art">${art[product.art] || art.bottle}<span class="market-source">Kaspi.kz</span></div><div class="market-product-info"><div class="market-product-top"><span class="market-category">${escape(product.category)}</span><span class="market-sku">ID ${escape(product.sku)}</span></div><h3>${escape(product.title)}</h3><p class="market-subtitle">${escape(product.subtitle)}</p><p class="market-description">${escape(product.description)}</p><div class="market-product-bottom"><div><strong>${money(product.price)}</strong><small>Цена REZO MARKET на Kaspi</small></div><span class="market-arrow" aria-hidden="true">↗</span></div><a class="button button-primary market-buy" href="${product.marketplaces?.[0]?.url || product.url}" target="_blank" rel="noopener noreferrer">Открыть товар на Kaspi <span>↗</span></a></div>`;
-  const primaryUrl = product.marketplaces?.[0]?.url || product.url;
+  node.innerHTML = `<div class="market-product-art">${art[product.art] || art.bottle}<span class="market-source">Kaspi.kz</span></div><div class="market-product-info"><div class="market-product-top"><span class="market-category">${escape(product.category)}</span><span class="market-sku">ID ${escape(product.sku)}</span></div><h3>${escape(product.title)}</h3><p class="market-subtitle">${escape(product.subtitle)}</p><p class="market-description">${escape(product.description)}</p><div class="market-product-bottom"><div><strong>${money(product.price)}</strong><small>Цена в каталоге REZO MARKET</small></div><span class="market-arrow" aria-hidden="true">↗</span></div><a class="button button-primary market-buy" href="${primaryUrl}" target="_blank" rel="noopener noreferrer">Открыть товар на Kaspi <span>↗</span></a></div>`;
   node.addEventListener('click', (event) => { if (event.target.closest('a')) return; window.open(primaryUrl, '_blank', 'noopener,noreferrer'); });
   node.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); window.open(primaryUrl, '_blank', 'noopener,noreferrer'); } });
   return node;
@@ -26,18 +26,36 @@ const card = (product) => {
 export const renderMarketplaceSection = ({ catalog = false, search = '' } = {}) => {
   const section = document.createElement('section');
   section.className = 'section marketplace-section';
-  section.innerHTML = `<div class="section-heading marketplace-heading"><span class="kicker">REZO MARKET · Kaspi витрина</span><h2>${catalog ? 'Каталог товаров' : 'Выбирайте. Покупайте на Kaspi.'}</h2><p>Карточка товара открывается на Kaspi. Актуальные цена, наличие, оплата и доставка подтверждаются на площадке.</p></div>${catalog ? '<label class="market-search"><span>⌕</span><input type="search" data-market-search placeholder="Найти товар по названию или артикулу"></label>' : ''}<div class="market-product-grid" data-market-grid></div><div class="marketplace-footer glass-card"><div><strong>Весь ассортимент REZO MARKET</strong><p>Откройте страницу магазина продавца и посмотрите остальные товары.</p></div><a class="button button-secondary" href="${REZO_KASPI_STORE}" target="_blank" rel="noopener noreferrer">Магазин REZO MARKET ↗</a></div><p class="market-disclaimer">Цены указаны по предложениям REZO MARKET, найденным на Kaspi, и могут изменяться. Перед покупкой проверьте цену, наличие и характеристики на странице товара.</p>`;
+  const categories = [...new Set(REZO_MARKET_PRODUCTS.map((p) => p.category))];
+  section.innerHTML = `<div class="section-heading marketplace-heading"><span class="kicker">REZO MARKET · Kaspi витрина</span><h2>${catalog ? 'Каталог товаров' : 'Выбирайте. Покупайте на Kaspi.'}</h2><p>Поиск по названию, категории и артикулу. Оформление заказа происходит на Kaspi.kz.</p></div>
+    ${catalog ? `<div class="market-catalog-toolbar"><label class="market-search"><span>⌕</span><input type="search" data-market-search placeholder="Найти товар по названию или артикулу" aria-label="Поиск товаров"></label><label class="market-sort"><span>Сортировка</span><select data-market-sort aria-label="Сортировка товаров"><option value="default">По умолчанию</option><option value="price-asc">Сначала дешевле</option><option value="price-desc">Сначала дороже</option><option value="title">По названию</option></select></label></div><div class="market-category-filters" aria-label="Фильтр по категориям"><button class="market-filter-chip is-active" type="button" data-category="all">Все категории</button>${categories.map(c => `<button class="market-filter-chip" type="button" data-category="${escape(c)}">${escape(c)}</button>`).join('')}</div><div class="market-results-line"><span data-market-count></span><span>Цены и наличие уточняйте на Kaspi</span></div>` : ''}<div class="market-product-grid" data-market-grid></div><div class="marketplace-footer glass-card"><div><strong>Полный ассортимент продавца</strong><p>Откройте страницу REZO MARKET на Kaspi, чтобы посмотреть все опубликованные товары.</p></div><a class="button button-secondary" href="${REZO_KASPI_STORE}" target="_blank" rel="noopener noreferrer">Весь магазин на Kaspi ↗</a></div><p class="market-disclaimer">В каталоге сайта отображаются подключённые товары. Kaspi — источник оформления заказа; актуальные цена, наличие, характеристики и доставка подтверждаются на странице товара.</p>`;
   const input = section.querySelector('[data-market-search]');
   if (input) input.value = search;
   const grid = section.querySelector('[data-market-grid]');
-  const render = (term = '') => {
-    const value = term.trim().toLocaleLowerCase('ru');
-    const products = REZO_MARKET_PRODUCTS.filter(p => !value || [p.title,p.subtitle,p.category,p.sku,p.description].some(v => String(v).toLocaleLowerCase('ru').includes(value)));
+  const count = section.querySelector('[data-market-count]');
+  const sort = section.querySelector('[data-market-sort]');
+  let activeCategory = 'all';
+  const render = () => {
+    const term = (input?.value || search).trim().toLocaleLowerCase('ru');
+    let products = REZO_MARKET_PRODUCTS.filter(p => {
+      const matchesTerm = !term || [p.title,p.subtitle,p.category,p.sku,p.description].some(v => String(v).toLocaleLowerCase('ru').includes(term));
+      return matchesTerm && (activeCategory === 'all' || p.category === activeCategory);
+    });
+    if (sort?.value === 'price-asc') products.sort((a,b) => a.price-b.price);
+    if (sort?.value === 'price-desc') products.sort((a,b) => b.price-a.price);
+    if (sort?.value === 'title') products.sort((a,b) => a.title.localeCompare(b.title,'ru'));
     grid.innerHTML = '';
     if (products.length) products.forEach(p => grid.appendChild(card(p)));
-    else grid.innerHTML = '<div class="market-empty glass-card">Ничего не найдено. Измените поисковый запрос.</div>';
+    else grid.innerHTML = '<div class="market-empty glass-card">Ничего не найдено. Измените запрос или выберите другую категорию.</div>';
+    if (count) count.textContent = `Найдено: ${products.length} из ${REZO_MARKET_PRODUCTS.length}`;
   };
-  render(search);
-  input?.addEventListener('input', () => render(input.value));
+  input?.addEventListener('input', render);
+  sort?.addEventListener('change', render);
+  section.querySelectorAll('[data-category]').forEach(button => button.addEventListener('click', () => {
+    activeCategory = button.dataset.category;
+    section.querySelectorAll('[data-category]').forEach(item => item.classList.toggle('is-active', item === button));
+    render();
+  }));
+  render();
   return section;
 };
