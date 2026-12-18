@@ -92,8 +92,8 @@ const renderCitySuggestions = () => `
 
 const isValidPhoneValue = (value) => {
   const phone = String(value || '').trim();
-  if (!phone || phone.length > 24 || !/^\\+?[0-9\\s().-]+$/.test(phone)) return false;
-  const digits = phone.replace(/\\D/g, '');
+  if (!phone || phone.length > 24 || !/^\+?[0-9\s().-]+$/.test(phone)) return false;
+  const digits = phone.replace(/\D/g, '');
   return digits.length >= 8 && digits.length <= 15;
 };
 
