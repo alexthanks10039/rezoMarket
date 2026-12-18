@@ -2822,3 +2822,196 @@ img, video, iframe, canvas, input, select, textarea, button {
   .mobile-nav { display: none !important; }
   .app-frame { padding-bottom: 0; }
 }
+
+
+/* REZO MARKET · conversion-focused selection form */
+.selection-page {
+  max-width: 1120px;
+  margin-inline: auto;
+}
+
+.selection-heading {
+  max-width: 760px;
+  margin-inline: auto;
+  text-align: center;
+}
+
+.selection-heading > p {
+  max-width: 620px;
+  margin-inline: auto;
+}
+
+.selection-benefits {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.selection-benefits span {
+  padding: 7px 12px;
+  border: 1px solid rgba(36, 89, 214, .14);
+  border-radius: 999px;
+  background: rgba(36, 89, 214, .06);
+  color: var(--accent-dark);
+  font-size: .82rem;
+  font-weight: 650;
+}
+
+.selection-form-card {
+  width: min(100%, 780px);
+  margin: 28px auto 0;
+  padding: clamp(18px, 3vw, 32px);
+  border: 1px solid rgba(36, 89, 214, .13);
+  border-radius: 24px;
+  background: var(--surface, rgba(255,255,255,.94));
+  box-shadow: 0 22px 60px rgba(22, 48, 88, .08);
+}
+
+.selection-form-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line, rgba(20,35,98,.1));
+}
+
+.selection-form-intro strong {
+  color: var(--text);
+  font-size: 1.12rem;
+}
+
+.selection-form-intro span,
+.selection-field small {
+  color: var(--muted);
+  font-size: .82rem;
+  font-weight: 450;
+  line-height: 1.45;
+}
+
+.selection-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 14px;
+  margin-top: 20px;
+}
+
+.selection-field {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text);
+  font-size: .92rem;
+  font-weight: 650;
+}
+
+.selection-field > span i {
+  color: #d44747;
+  font-style: normal;
+}
+
+.selection-field input,
+.selection-field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid rgba(30, 54, 92, .16);
+  border-radius: 13px;
+  background: var(--surface, #fff);
+  color: var(--text);
+  font: inherit;
+  font-size: .94rem;
+  font-weight: 450;
+  transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+
+.selection-field textarea {
+  min-height: 104px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.selection-field input::placeholder,
+.selection-field textarea::placeholder {
+  color: #8995a8;
+  opacity: 1;
+}
+
+.selection-field input:focus,
+.selection-field textarea:focus {
+  outline: none;
+  border-color: #3979e8;
+  box-shadow: 0 0 0 3px rgba(57, 121, 232, .13);
+}
+
+.selection-field-wide {
+  grid-column: 1 / -1;
+}
+
+.selection-submit-row {
+  display: grid;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.selection-submit-row .button {
+  width: 100%;
+  min-height: 52px;
+  font-size: 1rem;
+}
+
+.selection-submit-row .form-note {
+  margin: 0;
+  text-align: center;
+  font-size: .8rem;
+  line-height: 1.45;
+}
+
+.selection-form-status {
+  min-height: 0;
+  margin: 0;
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+.selection-form-status.is-error {
+  margin-top: 12px;
+  padding: 11px 13px;
+  border: 1px solid rgba(205, 58, 58, .2);
+  border-radius: 12px;
+  background: rgba(205, 58, 58, .07);
+  color: #b42323;
+}
+
+.selection-form [type="submit"]:disabled {
+  cursor: wait;
+  opacity: .72;
+}
+
+@media (max-width: 600px) {
+  .selection-page { padding-inline: 12px; }
+  .selection-heading { text-align: left; }
+  .selection-heading > p { margin-inline: 0; }
+  .selection-benefits { justify-content: flex-start; }
+  .selection-form-card {
+    margin-top: 20px;
+    padding: 17px 14px;
+    border-radius: 18px;
+  }
+  .selection-fields { grid-template-columns: minmax(0, 1fr); gap: 15px; }
+  .selection-field-wide { grid-column: auto; }
+  .selection-field input,
+  .selection-field textarea { font-size: 16px; }
+  .selection-submit-row .button { min-height: 50px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .selection-field input,
+  .selection-field textarea { transition: none; }
+}
