@@ -206,3 +206,10 @@ The integration test now also repeats checkout with the same idempotency key and
 The integration suite now starts by calling the existing authenticated `POST /api/admin/integrations/vendure/import-seed` endpoint. This imports the backend's active seed categories/products into the isolated Vendure instance, creates the KZ zero-tax/pickup/manager-payment test commerce settings when missing, and rebuilds the isolated OpenSearch catalog projection. The suite asserts that categories, products and indexed documents were actually created before it attempts catalog search and checkout.
 
 This reuses the existing idempotent seed importer instead of maintaining a second divergent fixture. It is safe only because the test guard requires an explicitly isolated Vendure/OpenSearch/database environment and the dedicated Compose overlay points all three services at disposable volumes/databases. Do not run this test against Preview or Production.
+
+
+### Vendure → Neon catalog projection
+
+The Vendure sync now also maintains the relational catalog projection in Neon/PostgreSQL, not just OpenSearch. For each enabled Vendure product with a SKU-bearing variant it upserts a category by slug, a local `shop_products` row with a stable `vendure_<id>` key and source metadata, and the website channel listing with price/stock. This is the local FK mapping required by `shop_order_items.product_id`; Vendure remains the source of truth and OpenSearch remains a rebuildable search projection.
+
+The integration seed acceptance now requires all three outputs: Vendure products imported, OpenSearch documents indexed, and local catalog rows persisted. The initdb migration runner now connects as the isolated backend DB owner so newly created application tables are accessible to the backend role (rather than being owned by the PostgreSQL superuser).
