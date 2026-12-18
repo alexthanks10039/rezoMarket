@@ -171,6 +171,7 @@ export const fetchVendureProducts = async ({ take = 100, skip = 0 } = {}) => {
             id
             name
             sku
+            enabled
             price
             currencyCode
             stockOnHand
