@@ -1441,6 +1441,13 @@ const renderAdminProductList = (items = []) => {
     form.querySelector('[data-product-description]').value = item.description || '';
     form.querySelector('[data-product-size]').value = item.size || '';
     form.querySelector('[data-product-material]').value = item.material || '';
+    form.querySelector('[data-product-inner-d]').value = item.innerD ?? '';
+    form.querySelector('[data-product-outer-d]').value = item.outerD ?? '';
+    form.querySelector('[data-product-height]').value = item.height ?? '';
+    form.querySelector('[data-product-unit]').value = item.unit || 'шт';
+    form.querySelector('[data-product-specs]').value = JSON.stringify(item.specs || {}, null, 2);
+    form.querySelector('[data-product-tags]').value = (item.tags || []).join(', ');
+    form.querySelector('[data-product-analogs]').value = (item.analogs || []).join(', ');
     form.querySelector('[data-product-compatibility]').value = (item.compatibility || []).join(', ');
     form.querySelector('[data-product-images]').value = (item.images || []).map(image => typeof image === 'string' ? image : image.url || '').filter(Boolean).join('\n');
     form.querySelector('[data-product-status]').value = item.publicationStatus || 'published';
@@ -1483,6 +1490,8 @@ const loadAdminCatalog = async () => {
     form.querySelector('[data-category-title]').value = item.title || '';
     form.querySelector('[data-category-slug]').value = item.slug || '';
     form.querySelector('[data-category-description]').value = item.description || '';
+    form.querySelector('[data-category-image]').value = item.image || '';
+    form.querySelector('[data-category-sort]').value = item.sortOrder ?? 0;
   }));
   const historyTarget = document.querySelector('[data-admin-change-history]');
   if (historyTarget) historyTarget.innerHTML = (history.items || []).map(item => `
@@ -1509,15 +1518,20 @@ const bindAdminCms = () => {
       categoryId:value('[data-product-category]'), brand:value('[data-product-brand]').trim(), productType:value('[data-product-type]').trim(),
       description:value('[data-product-description]').trim(), size:value('[data-product-size]').trim(), material:value('[data-product-material]').trim(),
       compatibility:value('[data-product-compatibility]').split(',').map(item=>item.trim()).filter(Boolean),
+      tags:value('[data-product-tags]').split(',').map(item=>item.trim()).filter(Boolean),
+      analogs:value('[data-product-analogs]').split(',').map(item=>item.trim()).filter(Boolean),
+      innerD:value('[data-product-inner-d]') === '' ? null : Number(value('[data-product-inner-d]')),
+      outerD:value('[data-product-outer-d]') === '' ? null : Number(value('[data-product-outer-d]')),
+      height:value('[data-product-height]') === '' ? null : Number(value('[data-product-height]')),
+      unit:value('[data-product-unit]').trim() || 'шт',
       images:value('[data-product-images]').split('\n').map(item=>item.trim()).filter(Boolean),
       publicationStatus:value('[data-product-status]'), isActive:productForm.querySelector('[data-product-active]').checked,
       noImageApproved:productForm.querySelector('[data-product-no-image]').checked, channelListings,
     };
-    if (payload.images.some(image => !/^https:\/\//i.test(image.url))) {
-      document.querySelector('[data-admin-status]').textContent = 'Изображения должны быть указаны по HTTPS.';
-      return;
-    }
     try {
+      payload.specs = JSON.parse(value('[data-product-specs]') || '{}');
+      if (!payload.specs || typeof payload.specs !== 'object' || Array.isArray(payload.specs)) throw new Error('Характеристики должны быть JSON-объектом.');
+      if (payload.images.some(image => !/^https:\/\//i.test(image))) throw new Error('Изображения должны быть указаны по HTTPS.');
       const id = value('[data-product-id]');
       await adminRequest(id ? `/api/admin/shop/products/${encodeURIComponent(id)}` : '/api/admin/shop/products', {
         method:id ? 'PATCH' : 'POST', body:JSON.stringify(payload),
@@ -1533,7 +1547,7 @@ const bindAdminCms = () => {
     event.preventDefault();
     const value = selector => categoryForm.querySelector(selector)?.value.trim() || '';
     const id = value('[data-category-id]');
-    const payload = { title:value('[data-category-title]'), slug:value('[data-category-slug]'), description:value('[data-category-description]'), isActive:true };
+    const payload = { title:value('[data-category-title]'), slug:value('[data-category-slug]'), description:value('[data-category-description]'), image:value('[data-category-image]'), sortOrder:Number(value('[data-category-sort]')) || 0, isActive:true };
     try {
       await adminRequest(id ? `/api/admin/shop/categories/${encodeURIComponent(id)}` : '/api/admin/shop/categories', {
         method:id ? 'PATCH' : 'POST', body:JSON.stringify(payload),
@@ -1604,6 +1618,14 @@ const renderAdminModal = () => {
             <label>Материал<input data-product-material /></label>
             <label>Совместимость<input data-product-compatibility placeholder="Через запятую" /></label>
           </div>
+          <div class="admin-inline">
+            <label>Внутренний диаметр<input type="number" min="0" step="0.01" data-product-inner-d /></label>
+            <label>Внешний диаметр<input type="number" min="0" step="0.01" data-product-outer-d /></label>
+            <label>Высота<input type="number" min="0" step="0.01" data-product-height /></label>
+            <label>Единица измерения<input data-product-unit value="шт" /></label>
+          </div>
+          <div class="admin-inline"><label>Теги<input data-product-tags placeholder="Через запятую" /></label><label>Аналоги (slug)<input data-product-analogs placeholder="Через запятую" /></label></div>
+          <label>Характеристики (JSON)<textarea rows="3" data-product-specs placeholder='{"Мощность":"100 Вт"}'></textarea></label>
           <label>Изображения (HTTPS URL, по одному на строку)<textarea rows="3" data-product-images></textarea></label>
           <div class="admin-inline">
             <label>Публикация<select data-product-status><option value="draft">Черновик</option><option value="published">Опубликован</option></select></label>
@@ -1625,6 +1647,8 @@ const renderAdminModal = () => {
           <label>Название<input required data-category-title /></label>
           <label>Slug<input required data-category-slug /></label>
           <label>Описание<input data-category-description /></label>
+          <label>URL изображения<input type="url" data-category-image placeholder="https://" /></label>
+          <label>Порядок<input type="number" data-category-sort value="0" /></label>
           <button class="button button-secondary" type="submit">Сохранить категорию</button>
           <button class="button button-ghost" type="button" data-category-reset>Новая</button>
         </form>
