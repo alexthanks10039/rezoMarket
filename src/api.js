@@ -36,6 +36,8 @@ export const fetchCategory = (slug) => request(`/api/shop/categories/${encodeURI
 export const fetchProducts = (filters = {}) => request(`/api/shop/products${queryString(filters)}`);
 export const searchProducts = (filters = {}) => request(`/api/shop/search${queryString(filters)}`);
 export const fetchProduct = (slug) => request(`/api/shop/products/${encodeURIComponent(slug)}`);
+export const fetchContentPage = (slug) => request(`/api/shop/pages/${encodeURIComponent(slug)}`);
+export const fetchStoreSettings = () => request('/api/shop/settings');
 export const createCartSession = (sessionId) => request('/api/shop/cart', { method: 'POST', body: JSON.stringify({ sessionId }) });
 export const fetchCartSession = (sessionId) => request(`/api/shop/cart/${encodeURIComponent(sessionId)}`);
 export const addCartItem = (sessionId, productId, quantity = 1) => request('/api/shop/cart/items', { method: 'POST', body: JSON.stringify({ sessionId, productId, quantity }) });
