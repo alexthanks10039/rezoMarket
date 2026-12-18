@@ -14,8 +14,8 @@ export const isDatabaseConfigured = () => Boolean(pool);
 const mapProduct = (r) => ({
   id: r.id, categoryId: r.category_id, title: r.title, slug: r.slug, sku: r.sku,
   description: r.description, brand: r.brand, price: r.price == null ? null : Number(r.price),
-  currency: r.currency || 'KZT', inStock: Number(r.stock_quantity || 0) > 0,
-  stockQty: Number(r.stock_quantity || 0), size: r.size, material: r.material,
+  currency: r.currency || 'KZT', inStock: r.stock_quantity == null ? null : Number(r.stock_quantity) > 0,
+  stockQty: r.stock_quantity == null ? null : Number(r.stock_quantity), size: r.size, material: r.material,
   applianceType: r.appliance_type, specs: r.specs || {}, compatibility: r.compatibility || [],
   analogs: r.analogs || [], tags: r.tags || [], images: r.images || [],
   isActive: r.is_active, isDemo: r.is_demo === true, productType: r.product_type,
@@ -30,11 +30,11 @@ const mapProduct = (r) => ({
   createdAt: r.created_at, updatedAt: r.updated_at,
 });
 
-const selectProducts = `SELECT p.*, c.title AS category_title, c.slug AS category_slug, l.price, l.currency, l.stock_quantity, l.external_url, l.channel_id AS purchase_channel, l.price_observed_at, l.availability_observed_at FROM shop_products p LEFT JOIN shop_categories c ON c.id=p.category_id LEFT JOIN LATERAL (SELECT pcl.* FROM product_channel_listings pcl WHERE pcl.product_id=p.id AND pcl.channel_id IN ('website','kaspi') ORDER BY CASE WHEN pcl.channel_id='website' THEN 0 ELSE 1 END LIMIT 1) l ON true WHERE p.is_active=true AND COALESCE(p.publication_status,'published')='published'`;
+const selectProducts = `SELECT p.*, c.title AS category_title, c.slug AS category_slug, l.price, l.currency, l.stock_quantity, l.external_url, l.channel_id AS purchase_channel, l.price_observed_at, l.availability_observed_at FROM shop_products p LEFT JOIN shop_categories c ON c.id=p.category_id LEFT JOIN LATERAL (SELECT pcl.* FROM product_channel_listings pcl WHERE pcl.product_id=p.id AND pcl.channel_id IN ('website','kaspi') ORDER BY CASE WHEN pcl.channel_id='website' THEN 0 ELSE 1 END LIMIT 1) l ON true WHERE p.is_active=true AND p.is_demo=false AND COALESCE(p.publication_status,'published')='published'`;
 
 export const listCategories = async () => {
   if (!pool) return null;
-  const r = await pool.query("SELECT c.*, COUNT(p.id)::int AS products_count FROM shop_categories c LEFT JOIN shop_products p ON p.category_id=c.id AND p.is_active=true WHERE c.is_active=true GROUP BY c.id ORDER BY c.sort_order,c.title");
+  const r = await pool.query("SELECT c.*, COUNT(p.id)::int AS products_count FROM shop_categories c LEFT JOIN shop_products p ON p.category_id=c.id AND p.is_active=true AND p.is_demo=false AND COALESCE(p.publication_status,'published')='published' WHERE c.is_active=true GROUP BY c.id ORDER BY c.sort_order,c.title");
   return r.rows.map(x => ({ ...x, productsCount: x.products_count }));
 };
 
@@ -46,8 +46,8 @@ export const getCategoryBySlug = async (slug) => {
 
 export const getCatalogFilters = async () => {
   if (!pool) return null;
-  const r = await pool.query("SELECT p.brand,p.material,p.appliance_type,p.compatibility,l.price FROM shop_products p LEFT JOIN LATERAL (SELECT pcl.price FROM product_channel_listings pcl WHERE pcl.product_id=p.id AND pcl.channel_id IN ('website','kaspi') ORDER BY CASE WHEN pcl.channel_id='website' THEN 0 ELSE 1 END LIMIT 1) l ON true WHERE p.is_active=true AND COALESCE(p.publication_status,'published')='published'");
-  if (!r.rows.length) return null;
+  const r = await pool.query("SELECT p.brand,p.material,p.appliance_type,p.compatibility,l.price FROM shop_products p LEFT JOIN LATERAL (SELECT pcl.price FROM product_channel_listings pcl WHERE pcl.product_id=p.id AND pcl.channel_id IN ('website','kaspi') ORDER BY CASE WHEN pcl.channel_id='website' THEN 0 ELSE 1 END LIMIT 1) l ON true WHERE p.is_active=true AND p.is_demo=false AND COALESCE(p.publication_status,'published')='published'");
+  if (!r.rows.length) return { brands: [], materials: [], applianceTypes: [], compatibility: [], minPrice: 0, maxPrice: 0 };
   const unique = a => [...new Set(a.flat().filter(Boolean).map(String))].sort((a,b)=>a.localeCompare(b,'ru'));
   const prices = r.rows.map(x=>Number(x.price)).filter(Number.isFinite);
   return { brands:unique(r.rows.map(x=>x.brand)), materials:unique(r.rows.map(x=>x.material)), applianceTypes:unique(r.rows.map(x=>x.appliance_type)), compatibility:unique(r.rows.map(x=>x.compatibility||[])), minPrice:prices.length?Math.min(...prices):0, maxPrice:prices.length?Math.max(...prices):0 };
@@ -56,7 +56,6 @@ export const getCatalogFilters = async () => {
 export const searchCatalog = async (filters = {}) => {
   if (!pool) return null;
   const r = await pool.query(selectProducts + ' ORDER BY p.title');
-  if (!r.rows.length) return null;
   let items = r.rows.map(mapProduct);
   const has = (v,t) => String(v ?? '').toLowerCase().includes(String(t).toLowerCase());
   if (filters.slug) items = items.filter(x=>x.slug===filters.slug);
