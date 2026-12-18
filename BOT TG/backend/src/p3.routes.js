@@ -33,6 +33,21 @@ const sendPhoneOtp = async (phone, code) => {
 };
 
 const clean = (value, max = 500) => String(value ?? '').trim().slice(0, max);
+
+const getVerifiedCustomerId = async (req) => {
+  const token = String(req.headers.authorization || '').replace(/^Bearer\\s+/i,'').trim();
+  if (token.length < 32) return null;
+  const result = await pool.query(
+    `SELECT t.customer_id FROM shop_customer_access_tokens t
+     JOIN shop_customers c ON c.id=t.customer_id
+     WHERE t.token_hash=$1 AND t.scope='customer' AND c.phone_verified_at IS NOT NULL
+       AND t.revoked_at IS NULL AND t.expires_at>now()
+     ORDER BY t.created_at DESC LIMIT 1`,
+    [hashToken(token)]
+  );
+  return result.rows[0]?.customer_id || null;
+};
+
 const mapOrder = (row, items = []) => ({
   id: row.id, customerName: row.customer_name, phone: row.phone, email: row.email,
   city: row.city, address: row.address, contactMethod: row.contact_method,
@@ -387,6 +402,88 @@ p3Router.post('/api/shop/account/verify-otp', async (req,res) => {
     console.error('[p3.otp.verify]',error.message);
     return res.status(503).json({success:false,message:'Не удалось подтвердить номер. Попробуйте позже.'});
   } finally { client.release(); }
+});
+
+
+p3Router.get('/api/shop/account/profile', async (req,res) => {
+  if (!pool) return res.status(503).json({success:false,message:'Account storage unavailable'});
+  const customerId = await getVerifiedCustomerId(req);
+  if (!customerId) return res.status(401).json({success:false,message:'Подтвердите номер телефона'});
+  const [customer,addresses,favorites] = await Promise.all([
+    pool.query('SELECT full_name AS name,phone,email,city,preferred_contact FROM shop_customers WHERE id=$1',[customerId]),
+    pool.query('SELECT id,label,recipient_name,phone,city,address,postal_code,is_default,created_at FROM shop_customer_addresses WHERE customer_id=$1 ORDER BY is_default DESC,created_at DESC',[customerId]),
+    pool.query(
+      `SELECT f.id,p.id AS product_id,p.slug,p.title,p.sku,p.price,p.images,f.created_at
+       FROM shop_customer_favorites f JOIN shop_products p ON p.id=f.product_id
+       WHERE f.customer_id=$1 ORDER BY f.created_at DESC`,[customerId]
+    ),
+  ]);
+  return res.json({success:true,customer:customer.rows[0],addresses:addresses.rows,favorites:favorites.rows});
+});
+
+p3Router.post('/api/shop/account/addresses', async (req,res) => {
+  if (!pool) return res.status(503).json({success:false,message:'Account storage unavailable'});
+  const customerId = await getVerifiedCustomerId(req);
+  if (!customerId) return res.status(401).json({success:false,message:'Подтвердите номер телефона'});
+  const body=req.body||{};
+  const recipientName=clean(body.recipientName,160), phone=clean(body.phone,40);
+  const city=clean(body.city,120), address=clean(body.address,500);
+  if (!recipientName || normalizePhone(phone).length<7 || !city || !address) return res.status(400).json({success:false,message:'Заполните получателя, телефон, город и адрес'});
+  const client=await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const isDefault=body.isDefault===true;
+    if (isDefault) await client.query('UPDATE shop_customer_addresses SET is_default=false,updated_at=now() WHERE customer_id=$1',[customerId]);
+    const result=await client.query(
+      `INSERT INTO shop_customer_addresses(id,customer_id,label,recipient_name,phone,city,address,postal_code,is_default)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id,label,recipient_name,phone,city,address,postal_code,is_default,created_at`,
+      [id('address'),customerId,clean(body.label,80)||'Адрес',recipientName,phone,city,address,clean(body.postalCode,20)||null,isDefault]
+    );
+    await client.query('COMMIT');
+    return res.status(201).json({success:true,address:result.rows[0]});
+  } catch(error) {
+    await client.query('ROLLBACK');
+    console.error('[p3.account.address]',error.message);
+    return res.status(503).json({success:false,message:'Не удалось сохранить адрес'});
+  } finally { client.release(); }
+});
+
+p3Router.delete('/api/shop/account/addresses/:id', async (req,res) => {
+  if (!pool) return res.status(503).json({success:false,message:'Account storage unavailable'});
+  const customerId=await getVerifiedCustomerId(req);
+  if (!customerId) return res.status(401).json({success:false,message:'Подтвердите номер телефона'});
+  const result=await pool.query('DELETE FROM shop_customer_addresses WHERE id=$1 AND customer_id=$2 RETURNING id',[req.params.id,customerId]);
+  if (!result.rowCount) return res.status(404).json({success:false,message:'Адрес не найден'});
+  return res.json({success:true});
+});
+
+p3Router.post('/api/shop/account/favorites', async (req,res) => {
+  if (!pool) return res.status(503).json({success:false,message:'Account storage unavailable'});
+  const customerId=await getVerifiedCustomerId(req);
+  if (!customerId) return res.status(401).json({success:false,message:'Подтвердите номер телефона'});
+  const key=clean(req.body?.productId||req.body?.slug||req.body?.sku,180);
+  if (!key) return res.status(400).json({success:false,message:'Укажите товар'});
+  const product=await pool.query(
+    `SELECT id,title,slug,sku FROM shop_products WHERE is_active=true AND is_demo=false
+     AND COALESCE(publication_status,'published')='published'
+     AND (id=$1 OR slug=$1 OR sku=$1) LIMIT 1`,[key]
+  );
+  if (!product.rows[0]) return res.status(404).json({success:false,message:'Товар не найден'});
+  const result=await pool.query(
+    `INSERT INTO shop_customer_favorites(id,customer_id,product_id) VALUES($1,$2,$3)
+     ON CONFLICT(customer_id,product_id) DO UPDATE SET product_id=EXCLUDED.product_id
+     RETURNING id,product_id`,[id('favorite'),customerId,product.rows[0].id]
+  );
+  return res.status(201).json({success:true,favorite:{...result.rows[0],title:product.rows[0].title,slug:product.rows[0].slug,sku:product.rows[0].sku}});
+});
+
+p3Router.delete('/api/shop/account/favorites/:id', async (req,res) => {
+  if (!pool) return res.status(503).json({success:false,message:'Account storage unavailable'});
+  const customerId=await getVerifiedCustomerId(req);
+  if (!customerId) return res.status(401).json({success:false,message:'Подтвердите номер телефона'});
+  const result=await pool.query('DELETE FROM shop_customer_favorites WHERE id=$1 AND customer_id=$2 RETURNING id',[req.params.id,customerId]);
+  if (!result.rowCount) return res.status(404).json({success:false,message:'Избранное не найдено'});
+  return res.json({success:true});
 });
 
 p3Router.get('/api/shop/account/orders', async (req,res) => {
