@@ -276,3 +276,5 @@ The daily `/api/internal/cron/shop-automation` job:
 - Does not send marketing SMS or Telegram messages automatically. The current implementation creates manager follow-up tasks only; direct campaigns require a selected SMS provider, compliance review and delivery/opt-out handling.
 
 Admin API and UI expose customer segments (new, repeat, VIP by lifetime spend, dormant 90+ days), task queues and task status updates. The isolated E2E journey covers explicit consent, OTP verification, cart recovery and task creation. Migration 012 is committed only and has not been applied to Preview or Production.
+
+Cart activity timestamps are refreshed by a database trigger on cart-line insert/update/delete, so the 24-hour inactivity window starts from the latest actual cart change, not from the original session creation. The isolated test stack can set `SHOP_CART_ABANDONED_HOURS=0` to test the scheduler immediately; outside the isolated environment the code always uses 24 hours. The initial VIP segment threshold is 100,000 ₸ lifetime spend and should be tuned against real sales data.
