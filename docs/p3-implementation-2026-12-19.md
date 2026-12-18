@@ -278,3 +278,10 @@ The daily `/api/internal/cron/shop-automation` job:
 Admin API and UI expose customer segments (new, repeat, VIP by lifetime spend, dormant 90+ days), task queues and task status updates. The isolated E2E journey covers explicit consent, OTP verification, cart recovery and task creation. Migration 012 is committed only and has not been applied to Preview or Production.
 
 Cart activity timestamps are refreshed by a database trigger on cart-line insert/update/delete, so the 24-hour inactivity window starts from the latest actual cart change, not from the original session creation. The isolated test stack can set `SHOP_CART_ABANDONED_HOURS=0` to test the scheduler immediately; outside the isolated environment the code always uses 24 hours. The initial VIP segment threshold is 100,000 ₸ lifetime spend and should be tuned against real sales data.
+
+
+## Branch status correction — 2026-12-19
+
+This document is an implementation checkpoint and retains its original branch/deployment notes as historical context. The canonical project branch is now `main`; the P2–P3 QA snapshot was promoted there at `fc7cacb6412d006d57e58e577feb5e099de202d8`. Any statement above that new changes must remain only on `rezo-market` is superseded.
+
+The promotion does not mean the P3 runtime acceptance is complete. The latest isolated commerce E2E run failed at catalog provider selection (`neon` returned instead of `opensearch`), with dependent checkout/account test failures. Production, live database migrations and real external side effects remain outside this promotion. Current policy: [branching-and-release.md](branching-and-release.md).
