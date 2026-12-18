@@ -25,5 +25,5 @@ fi
 
 for migration in "${migration_files[@]}"; do
   echo "Applying isolated migration: $(basename "$migration")"
-  psql --username "$POSTGRES_USER" --dbname "$SVET_DB_NAME" -v ON_ERROR_STOP=1 --file "$migration"
+  psql --username "$SVET_DB_USER" --dbname "$SVET_DB_NAME" -v ON_ERROR_STOP=1 --file "$migration"
 done
