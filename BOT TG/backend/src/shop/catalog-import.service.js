@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { pool } from '../../shop/db.js';
+import { pool } from './db.js';
 
 const normalizeKey = (value) => String(value || '').trim().toLocaleLowerCase('ru-RU');
 const parseJsonObject = (value) => {
