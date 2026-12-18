@@ -2180,3 +2180,29 @@ body{
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+/* REZO MARKET 1.4 — home banner and About page */
+.rezo-home-banner{position:relative;display:grid;grid-template-columns:1.02fr .98fr;min-height:510px;margin:30px 0 26px;overflow:hidden;border-radius:34px;background:linear-gradient(115deg,#0d1d34 0%,#153c67 48%,#245a91 100%);color:#f5f9ff;box-shadow:0 30px 80px rgba(15,42,76,.23);isolation:isolate}
+.rezo-home-banner:before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 78% 48%,rgba(80,175,255,.32),transparent 36%),linear-gradient(90deg,rgba(7,19,35,.24),transparent 72%)}
+.rezo-banner-content{position:relative;z-index:2;display:flex;flex-direction:column;align-items:flex-start;padding:clamp(34px,5vw,68px)}
+.rezo-banner-kicker{font-size:.7rem;font-weight:800;letter-spacing:.24em;color:#8bc5ff}
+.rezo-banner-content h1{margin:30px 0 18px;font-size:clamp(3.3rem,6.4vw,6.2rem);line-height:.91;letter-spacing:-.08em;color:#fff}
+.rezo-banner-content h1 em{font-style:normal;color:#83c5ff}
+.rezo-banner-content>p{max-width:480px;margin:0;color:rgba(232,242,255,.72);font-size:1.04rem;line-height:1.75}
+.rezo-banner-actions{display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin-top:32px}
+.rezo-banner-cta{padding:16px 22px;border-radius:15px;background:linear-gradient(135deg,#72c8ff,#377ce6);color:#081c36;box-shadow:0 12px 30px rgba(55,124,230,.3);font-weight:850}
+.rezo-banner-cta span{margin-left:16px}.rezo-banner-about{font-size:.84rem;font-weight:700;color:#d9eaff}
+.rezo-banner-foot{display:flex;justify-content:space-between;gap:20px;width:100%;margin-top:auto;padding-top:40px;color:rgba(220,238,255,.48);font-size:.65rem;letter-spacing:.15em;text-transform:uppercase}
+.rezo-banner-art{position:relative;min-height:460px;overflow:hidden}
+.rezo-art-ring{position:absolute;left:50%;top:50%;border:1px solid rgba(180,224,255,.26);border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 28px rgba(180,224,255,.035),0 0 0 58px rgba(180,224,255,.025)}
+.ring-a{width:360px;height:360px}.ring-b{width:250px;height:250px;border-style:dashed;animation:rezo-spin 42s linear infinite}
+.rezo-art-orb{position:absolute;border-radius:50%;filter:blur(1px)}.orb-a{width:220px;height:220px;left:50%;top:50%;transform:translate(-50%,-50%);background:radial-gradient(circle at 32% 28%,#c6edff 0,#65b6ee 18%,#2b70b4 48%,rgba(25,64,111,.12) 72%);box-shadow:inset -20px -24px 45px rgba(5,24,48,.5),0 20px 80px rgba(68,164,240,.28)}
+.orb-b{width:90px;height:90px;right:12%;top:18%;background:radial-gradient(circle at 30% 25%,#fff,#8ed7ff 25%,#3a83cb 68%,transparent 72%);opacity:.8}
+.rezo-art-glass{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-9deg);display:flex;flex-direction:column;align-items:center;justify-content:center;width:245px;height:150px;border:1px solid rgba(255,255,255,.48);border-radius:22px;background:linear-gradient(135deg,rgba(255,255,255,.23),rgba(255,255,255,.045));box-shadow:0 25px 65px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.5);backdrop-filter:blur(20px)}
+.rezo-art-glass span{font-size:1rem;letter-spacing:.34em;color:#b9e4ff}.rezo-art-glass strong{font-size:2.25rem;letter-spacing:.05em;color:white}.rezo-art-glass small{margin-top:8px;font-size:.52rem;letter-spacing:.2em;color:rgba(235,247,255,.72)}
+.rezo-art-tag{position:absolute;padding:9px 13px;border:1px solid rgba(255,255,255,.2);border-radius:99px;background:rgba(255,255,255,.09);color:#d9edff;font-size:.58rem;letter-spacing:.13em;backdrop-filter:blur(12px)}.tag-a{left:10%;top:22%}.tag-b{right:8%;bottom:22%}
+.rezo-about-page{margin-top:30px}.rezo-about-hero{padding:clamp(28px,5vw,64px);border-radius:28px;background:linear-gradient(135deg,#142e4e,#245b91);color:#fff;box-shadow:0 25px 65px rgba(20,48,82,.17)}
+.rezo-about-hero .kicker{color:#91caff}.rezo-about-hero h1{max-width:850px;font-size:clamp(2.3rem,5vw,4.5rem);line-height:1.02;letter-spacing:-.065em;color:#fff}.rezo-about-hero p{max-width:780px;color:rgba(235,245,255,.76);font-size:1.02rem;line-height:1.8}
+.rezo-about-values{margin:22px 0}.rezo-about-info{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0}.rezo-about-info>div{padding:28px;border-radius:22px;background:rgba(255,255,255,.72);border:1px solid white;box-shadow:0 15px 40px rgba(29,53,87,.06)}
+.rezo-about-info .kicker{font-size:.68rem;letter-spacing:.16em;color:#3972cf;font-weight:800}.rezo-about-info h2{margin:10px 0;font-size:1.55rem;letter-spacing:-.04em}.rezo-about-info p{color:#718198;line-height:1.65}
+.rezo-about-bottom{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:26px 30px;border-radius:22px;background:rgba(36,89,214,.08);border:1px solid rgba(36,89,214,.12)}.rezo-about-bottom h2{margin:8px 0 0;font-size:1.55rem;letter-spacing:-.04em}
+@media(max-width:820px){.rezo-home-banner{grid-template-columns:1fr;min-height:0;margin:16px 0;border-radius:25px}.rezo-banner-content{padding:30px 23px 20px}.rezo-banner-content h1{font-size:clamp(3rem,13vw,4.7rem);margin:24px 0 14px}.rezo-banner-content>p{font-size:.92rem}.rezo-banner-actions{gap:16px;margin-top:24px}.rezo-banner-foot{padding-top:32px;font-size:.55rem}.rezo-banner-art{min-height:260px}.ring-a{width:240px;height:240px}.ring-b{width:170px;height:170px}.orb-a{width:145px;height:145px}.orb-b{width:58px;height:58px}.rezo-art-glass{width:190px;height:112px;border-radius:17px}.rezo-art-glass strong{font-size:1.7rem}.rezo-art-tag{font-size:.48rem;padding:7px 10px}.rezo-about-info{grid-template-columns:1fr}.rezo-about-bottom{align-items:flex-start;flex-direction:column;padding:22px}}
