@@ -9,6 +9,12 @@ import { quoteVendureCheckout, createVendureDraftOrderFromShopOrder } from './mo
 export const p3Router = Router();
 const id = (prefix) => `${prefix}_${Date.now()}_${randomBytes(5).toString('hex')}`;
 const normalizePhone = (value) => String(value || '').replace(/[^0-9]/g, '');
+const isValidPhone = (value) => {
+  const phone = String(value || '').trim();
+  if (!phone || phone.length > 24 || !/^\+?[0-9\s().-]+$/.test(phone)) return false;
+  const digits = normalizePhone(phone);
+  return digits.length >= 8 && digits.length <= 15;
+};
 const hashToken = (value) => createHash('sha256').update(value).digest('hex');
 
 const otpHash = (phoneNormalized, code) => {
@@ -148,12 +154,19 @@ p3Router.post('/api/shop/cart/recovery-contact', async (req,res) => {
 p3Router.post('/api/shop/orders', async (req, res) => {
   if (!pool) return res.status(503).json({ success:false, message:'Order database is not configured' });
   const body = req.body || {};
-  const customerName = clean(body.customerName, 160);
-  const phone = clean(body.phone, 40);
+  const customerName = clean(body.customerName, 80);
+  const phone = String(body.phone ?? '').trim();
   const phoneNormalized = normalizePhone(phone);
+  const email = String(body.email ?? '').trim();
+  const city = String(body.city ?? '').trim();
+  const address = String(body.address ?? '').trim();
+  const comment = String(body.comment ?? '').trim();
   const items = Array.isArray(body.items) ? body.items : [];
-  if (!customerName || phoneNormalized.length < 7 || !items.length) {
-    return res.status(400).json({ success:false, message:'Укажите имя, корректный телефон и товары в корзине' });
+  if (customerName.length < 2 || String(body.customerName ?? '').trim().length > 80
+      || !isValidPhone(phone) || email.length > 254
+      || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      || city.length > 100 || address.length > 250 || comment.length > 1000 || !items.length) {
+    return res.status(400).json({ success:false, message:'Проверьте имя, телефон, email и длину адресных полей' });
   }
   const idempotencyKey = clean(req.headers['idempotency-key'] || body.idempotencyKey, 128) || id('checkout');
   let quote;
@@ -248,8 +261,8 @@ p3Router.post('/api/shop/orders', async (req, res) => {
        total_orders=shop_customers.total_orders+1,total_spent=shop_customers.total_spent+EXCLUDED.total_spent,
        last_order_at=now(),updated_at=now()
        RETURNING id`,
-      [customerId, customerName, phone, phoneNormalized, clean(body.email, 254) || null,
-       clean(body.city, 120) || null, clean(body.contactMethod, 30) || null, total]
+      [customerId, customerName, phone, phoneNormalized, email || null,
+       clean(city, 100) || null, clean(body.contactMethod, 30) || null, total]
     );
     const actualCustomerId = customer.rows[0].id;
     if (body.marketingConsent === true) {
@@ -266,9 +279,9 @@ p3Router.post('/api/shop/orders', async (req, res) => {
     await client.query(
       `INSERT INTO shop_orders(id,customer_id,customer_name,phone,email,city,address,contact_method,delivery_method,delivery,comment,status,currency,total_amount,source,metadata,idempotency_key,tracking_token_hash)
        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9,$10,'new',$11,$12,$13,$14::jsonb,$15,$16)`,
-      [orderId, actualCustomerId, customerName, phone, clean(body.email,254)||null,
-       clean(body.city,120)||null, clean(body.address,500)||null, clean(body.contactMethod,30)||null,
-       clean(body.deliveryMethod,50)||'manager', clean(body.comment,2000)||null,
+      [orderId, actualCustomerId, customerName, phone, email||null,
+       clean(city,100)||null, clean(address,250)||null, clean(body.contactMethod,30)||null,
+       clean(body.deliveryMethod,50)||'manager', clean(comment,1000)||null,
        quote.currencyCode || 'KZT', total, clean(body.source,80)||'website',
        JSON.stringify({ sessionId:clean(body.sessionId,160)||null, checkoutSource:'p3', quoteSource:quote.source }),
        idempotencyKey, accessTokenHash]
@@ -290,10 +303,10 @@ p3Router.post('/api/shop/orders', async (req, res) => {
       `Клиент: ${customerName}`,
       `Телефон: ${phone}`,
       `Получение: ${clean(body.deliveryMethod,50)||'уточнить'}`,
-      `Город: ${clean(body.city,120)||'не указан'}`,
+      `Город: ${clean(city,100)||'не указан'}`,
       ...quotedItems.map(item => `• ${item.title} × ${item.quantity} — ${item.price.toLocaleString('ru-RU')} ₸`),
       `Итого: ${total.toLocaleString('ru-RU')} ${quote.currencyCode || 'KZT'}`,
-      clean(body.comment,1000) ? `Комментарий: ${clean(body.comment,1000)}` : '',
+      clean(comment,1000) ? `Комментарий: ${clean(comment,1000)}` : '',
     ].filter(Boolean).join('\n');
     await enqueue(client, 'order.created', orderId, { text:notificationText, replyMarkup:shopOrderKeyboard(orderId) });
     order = await loadOrder(client, orderId);
@@ -344,9 +357,12 @@ p3Router.post('/api/shop/orders', async (req, res) => {
 p3Router.post('/api/shop/selection-request', async (req,res) => {
   if (!pool) return res.status(503).json({success:false,message:'Selection request storage unavailable'});
   const body=req.body||{};
-  const name=clean(body.name,160), phone=clean(body.phone,40), message=clean(body.message,2000);
+  const name=clean(body.name,80), phone=String(body.phone ?? '').trim(), message=clean(body.message,2000);
   const applianceModel=clean(body.applianceModel,200), partSize=clean(body.partSize,200), comment=clean(body.comment,1000);
-  if (!name || normalizePhone(phone).length<7 || !(message||applianceModel||partSize)) {
+  if (name.length < 2 || String(body.name ?? '').trim().length > 80 || !isValidPhone(phone)
+      || String(body.message ?? '').length > 2000 || String(body.applianceModel ?? '').length > 200
+      || String(body.partSize ?? '').length > 200 || String(body.comment ?? '').length > 1000
+      || !(message||applianceModel||partSize)) {
     return res.status(400).json({success:false,message:'Укажите имя, корректный телефон и параметры для подбора'});
   }
   const requestId=id('selection');
@@ -382,9 +398,9 @@ p3Router.post('/api/shop/selection-request', async (req,res) => {
 
 p3Router.post('/api/shop/account/request-otp', async (req,res) => {
   if (!pool) return res.status(503).json({success:false,message:'Account verification unavailable'});
-  const phone = clean(req.body?.phone,40);
+  const phone = String(req.body?.phone ?? '').trim();
   const phoneNormalized = normalizePhone(phone);
-  if (phoneNormalized.length < 7 || phoneNormalized.length > 15) return res.status(400).json({success:false,message:'Укажите корректный номер телефона'});
+  if (!isValidPhone(phone)) return res.status(400).json({success:false,message:'Укажите корректный номер телефона (от 8 до 15 цифр)'});
   const secret = String(process.env.OTP_SECRET || '');
   if (secret.length < 32) return res.status(503).json({success:false,message:'Phone verification is not configured'});
   const smsDryRun = process.env.INTEGRATION_ENVIRONMENT === 'isolated' && process.env.SMS_DRY_RUN === 'true' && process.env.INTEGRATION_DATABASE_ISOLATED === 'true';
@@ -432,9 +448,10 @@ p3Router.post('/api/shop/account/request-otp', async (req,res) => {
 
 p3Router.post('/api/shop/account/verify-otp', async (req,res) => {
   if (!pool) return res.status(503).json({success:false,message:'Account verification unavailable'});
-  const phoneNormalized = normalizePhone(req.body?.phone);
+  const phone = String(req.body?.phone ?? '').trim();
+  const phoneNormalized = normalizePhone(phone);
   const code = clean(req.body?.code,6);
-  if (phoneNormalized.length < 7 || !/^\d{6}$/.test(code)) return res.status(400).json({success:false,message:'Проверьте номер и шестизначный код'});
+  if (!isValidPhone(phone) || !/^\d{6}$/.test(code)) return res.status(400).json({success:false,message:'Проверьте номер и шестизначный код'});
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -501,9 +518,13 @@ p3Router.post('/api/shop/account/addresses', async (req,res) => {
   const customerId = await getVerifiedCustomerId(req);
   if (!customerId) return res.status(401).json({success:false,message:'Подтвердите номер телефона'});
   const body=req.body||{};
-  const recipientName=clean(body.recipientName,160), phone=clean(body.phone,40);
-  const city=clean(body.city,120), address=clean(body.address,500);
-  if (!recipientName || normalizePhone(phone).length<7 || !city || !address) return res.status(400).json({success:false,message:'Заполните получателя, телефон, город и адрес'});
+  const recipientName=clean(body.recipientName,80), phone=String(body.phone ?? '').trim();
+  const city=clean(body.city,100), address=clean(body.address,250);
+  if (recipientName.length < 2 || String(body.recipientName ?? '').trim().length > 80
+      || !isValidPhone(phone) || String(body.city ?? '').trim().length < 2 || String(body.city ?? '').trim().length > 100
+      || String(body.address ?? '').trim().length < 5 || String(body.address ?? '').trim().length > 250) {
+    return res.status(400).json({success:false,message:'Проверьте получателя, телефон, город и адрес'});
+  }
   const client=await pool.connect();
   try {
     await client.query('BEGIN');
