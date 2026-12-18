@@ -241,11 +241,13 @@ export const saveAdminProduct = async (payload = {}, productId = null) => {
           publication_status,no_image_approved,is_demo)
          VALUES($24,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11::jsonb,$12::jsonb,$13::jsonb,$14::jsonb,
           $15,$16,$17,$18,$19,$20,$21,$22,$23)`,
-        fields
+        [...fields, id]
       );
     }
     if (Array.isArray(payload.channelListings)) {
       for (const listing of payload.channelListings) {
+        const hasListingData = [listing.price, listing.stockQty, listing.externalUrl, listing.externalProductId, listing.externalSku, listing.title, listing.description].some(value => value !== '' && value != null);
+        if (!hasListingData) continue;
         const channel = String(listing.channelId || '').toLowerCase();
         if (!['website','kaspi','halyk','forte'].includes(channel)) continue;
         const channelRow = await client.query('SELECT id FROM sales_channels WHERE code=$1 AND is_active=true LIMIT 1', [channel]);
