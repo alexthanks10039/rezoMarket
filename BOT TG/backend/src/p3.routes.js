@@ -22,7 +22,12 @@ const mapOrder = (row, items = []) => ({
 const loadOrder = async (client, orderId) => {
   const result = await client.query('SELECT * FROM shop_orders WHERE id=$1', [orderId]);
   if (!result.rows[0]) return null;
-  const items = await client.query('SELECT id,product_id AS "productId",title,sku,unit_price AS "unitPrice",quantity,metadata FROM shop_order_items WHERE order_id=$1 ORDER BY id', [orderId]);
+  const items = await client.query(
+    `SELECT i.id,i.product_id AS "productId",i.title,i.sku,i.unit_price AS "unitPrice",i.quantity,i.metadata,p.slug
+     FROM shop_order_items i LEFT JOIN shop_products p ON p.id=i.product_id
+     WHERE i.order_id=$1 ORDER BY i.id`,
+    [orderId]
+  );
   return mapOrder(result.rows[0], items.rows.map(x => ({ ...x, unitPrice: Number(x.unitPrice), quantity: Number(x.quantity) })));
 };
 
