@@ -1409,7 +1409,7 @@ const bindAdminCms = () => {
       categoryId:value('[data-product-category]'), brand:value('[data-product-brand]').trim(), productType:value('[data-product-type]').trim(),
       description:value('[data-product-description]').trim(), size:value('[data-product-size]').trim(), material:value('[data-product-material]').trim(),
       compatibility:value('[data-product-compatibility]').split(',').map(item=>item.trim()).filter(Boolean),
-      images:value('[data-product-images]').split('\n').map(item=>item.trim()).filter(Boolean).map(url=>({url})),
+      images:value('[data-product-images]').split('\n').map(item=>item.trim()).filter(Boolean),
       publicationStatus:value('[data-product-status]'), isActive:productForm.querySelector('[data-product-active]').checked,
       noImageApproved:productForm.querySelector('[data-product-no-image]').checked, channelListings,
     };
