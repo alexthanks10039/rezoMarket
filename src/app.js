@@ -375,7 +375,7 @@ const renderProductCard = (product) => {
       </div>
     </div>
   `;
-  card.querySelector('[data-action="add-to-cart"]').addEventListener('click', async () => {
+  card.querySelector('[data-action="add-to-cart"]')?.addEventListener('click', async () => {
     await handleAddToCart(product.id);
   });
   return card;
@@ -571,7 +571,7 @@ const renderProduct = async ({ params }) => {
       <div class="product-info-grid">
         <article class="product-info-card">
           <h3>Описание</h3>
-          <p>${product.description}</p>
+          <p>${escapeHtml(product.description || 'Описание и параметры уточняются. Свяжитесь с менеджером для проверки совместимости.')}</p>
         </article>
         <article class="product-info-card">
           <h3>Характеристики</h3>
@@ -590,7 +590,7 @@ const renderProduct = async ({ params }) => {
       </section>
     `;
 
-    section.querySelector('[data-add-product]').addEventListener('click', async () => {
+    section.querySelector('[data-add-product]')?.addEventListener('click', async () => {
       await handleAddToCart(product.id);
     });
 
