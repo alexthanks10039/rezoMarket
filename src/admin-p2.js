@@ -109,7 +109,7 @@ export const mountAdminP2 = async (body, adminRequest) => {
     const target=panel.querySelector('[data-admin-analytics]');
     const result=await adminRequest('/api/admin/shop/analytics');
     const t=result.totals||{};
-    target.innerHTML=`<div class="admin-inline"><div><strong>${Number(t.events||0).toLocaleString('ru-RU')}</strong><small>Событий</small></div><div><strong>${Number(t.product_views||0).toLocaleString('ru-RU')}</strong><small>Просмотров товаров</small></div><div><strong>${Number(t.outbound_clicks||0).toLocaleString('ru-RU')}</strong><small>Переходов наружу</small></div><div><strong>${Number(t.sessions||0).toLocaleString('ru-RU')}</strong><small>Сессий</small></div></div>
+    target.innerHTML=`<div class="admin-inline"><div><strong>${Number(t.events||0).toLocaleString('ru-RU')}</strong><small>Событий</small></div><div><strong>${Number(t.product_views||0).toLocaleString('ru-RU')}</strong><small>Просмотров товаров</small></div><div><strong>${Number(t.add_to_cart||0).toLocaleString('ru-RU')}</strong><small>Добавлений в корзину</small></div><div><strong>${Number(t.selection_requests||0).toLocaleString('ru-RU')}</strong><small>Заявок на подбор</small></div><div><strong>${Number(t.sessions||0).toLocaleString('ru-RU')}</strong><small>Сессий</small></div></div>
       <div class="admin-history-list">${(result.events||[]).map(e=>`<div class="admin-history-item"><span>${escapeHtml(e.event_type)}</span><strong>${Number(e.total).toLocaleString('ru-RU')}</strong></div>`).join('')}</div>`;
   };
 
