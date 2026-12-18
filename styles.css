@@ -3015,3 +3015,48 @@ img, video, iframe, canvas, input, select, textarea, button {
   .selection-field input,
   .selection-field textarea { transition: none; }
 }
+
+
+/* Customer form constraints and native city suggestions */
+.checkout-form label small,
+.selection-field small {
+  display: block;
+  color: var(--muted);
+  font-size: .82rem;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.checkout-form input:focus-visible,
+.checkout-form textarea:focus-visible,
+[data-address-form] input:focus-visible {
+  outline: 3px solid rgba(33, 85, 255, .16);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}
+
+[data-address-form] {
+  display: grid;
+  gap: 12px;
+}
+
+[data-address-form] > input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+[data-address-form] > input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.checkout-form input:invalid:not(:placeholder-shown),
+[data-address-form] input:invalid:not(:placeholder-shown) {
+  border-color: rgba(190, 54, 54, .55);
+}
