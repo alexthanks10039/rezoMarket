@@ -69,7 +69,7 @@ export const mountAdminP2 = async (body, adminRequest) => {
     const result=await adminRequest('/api/admin/shop/pages');
     const items=result.items||[];
     target.innerHTML=items.map(page=>`
-      <div class="admin-history-item"><span><strong>${escapeHtml(page.title)}</strong><small>/${escapeHtml(page.slug)} · ${escapeHtml(page.publication_status)}</small>${page.publication_status==='published'?'<a data-link href="/page/'+encodeURIComponent(page.slug)+'">Открыть страницу</a>':''}</span><div class="admin-actions"><button class="button button-secondary" type="button" data-page-edit="${escapeHtml(page.id)}">Изменить</button><button class="button button-ghost" type="button" data-page-archive="${escapeHtml(page.id)}">В архив</button></div></div>`).join('')||'<p>Страниц пока нет.</p>';
+      <div class="admin-history-item"><span><strong>${escapeHtml(page.title)}</strong><small>/${escapeHtml(page.slug)} · ${escapeHtml(page.publication_status)}</small>${page.publication_status==='published'?'<a data-link href="/page/'+encodeURIComponent(page.slug)+'">Открыть страницу</a>':''}</span><div class="admin-actions"><button class="button button-secondary" type="button" data-page-edit="${escapeHtml(page.id)}">Изменить</button>${role !== 'editor' ? '<button class="button button-ghost" type="button" data-page-archive="'+escapeHtml(page.id)+'">В архив</button>' : ''}</div></div>`).join('')||'<p>Страниц пока нет.</p>';
     target.querySelectorAll('[data-page-edit]').forEach(button=>button.addEventListener('click',()=>{
       const page=items.find(item=>item.id===button.dataset.pageEdit); if(!page)return;
       const form=panel.querySelector('[data-page-form]');
