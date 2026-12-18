@@ -565,7 +565,6 @@ const renderCatalog = async () => {
 
 const renderCategory = async ({ params }) => {
   const slug = params[1];
-  setPageTitle(`Категория ${slug} - купить в Алматы`);
   addAnalytics({ eventType: 'category_view', categoryId: slug, source: 'frontend' });
 
   const page = document.createElement('div');
@@ -577,9 +576,11 @@ const renderCategory = async ({ params }) => {
       setAppContent(renderEmptyState('Категория не найдена', 'Этот раздел пока не входит в актуальный каталог REZO MARKET.', 'Открыть каталог', '/catalog'));
       return;
     }
+    const categoryInfo = state.categories.find(item => item.slug === slug);
+    setPageTitle(`${categoryInfo.title} — REZO MARKET, Алматы`, `Каталог ${categoryInfo.title.toLowerCase()} в REZO MARKET. Сравните товары, цены и характеристики.`);
     const response = state.hasRealCatalogProducts
       ? await api.fetchCategory(slug)
-      : { category: state.categories.find(item => item.slug === slug), products: [] };
+      : { category: categoryInfo, products: [] };
     const categoryQuery = getQueryParams();
     const categoryFilters = {
       brand: categoryQuery.brand || '',
@@ -596,8 +597,8 @@ const renderCategory = async ({ params }) => {
     section.className = 'section';
     section.innerHTML = `
       <div class="section-heading">
-        <span class="kicker">${response.category.title}</span>
-        <h2>${response.category.title} - купить в Алматы</h2>
+        <span class="kicker">${escapeHtml(response.category.title)}</span>
+        <h1>${escapeHtml(response.category.title)} — товары в Алматы</h1>
         <p>${escapeHtml(response.category.description || 'Товары категории REZO MARKET.')}</p>
       </div>
       <form class="catalog-filter-panel glass-card category-filter-panel" data-category-filter>
@@ -1515,7 +1516,7 @@ export const initApp = async () => {
     ]);
     state.hasRealCatalogProducts = (productsResponse.items || []).some(product => !isDemoProduct(product));
     const visibleCategoryIds = new Set((productsResponse.items || []).filter(product => !isDemoProduct(product)).map(product => product.categoryId).filter(Boolean));
-    const activeCategories = (categoriesResponse.items || []).filter(category => Number(category.productsCount || 0) > 0 && (visibleCategoryIds.size === 0 || visibleCategoryIds.has(category.id)));
+    const activeCategories = (categoriesResponse.items || []).filter(category => Number(category.productsCount || 0) > 0);
     state.categories = state.hasRealCatalogProducts
       ? activeCategories
       : DEMO_CATEGORIES.map(category => ({ ...category, productsCount: DEMO_PRODUCTS.filter(product => product.category?.slug === category.slug).length }));
