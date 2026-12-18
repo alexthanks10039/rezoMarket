@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { requireAdminKey, getAdminPermissions } from '../modules/shared/admin-auth.js';
 import { pool } from './db.js';
+import { notifyOrderStatusChange } from '../p3.routes.js';
 
 export const adminP2Router = Router();
 adminP2Router.use('/api/admin/shop', requireAdminKey);
@@ -99,10 +100,14 @@ adminP2Router.patch('/api/admin/shop/orders/:id/status', async (req, res) => {
   if (!ORDER_STATUSES.has(status)) return res.status(400).json({ success:false,message:'Invalid order status' });
   try {
     const result = await pool.query(
-      'UPDATE shop_orders SET status=$1,metadata=metadata || $2::jsonb,updated_at=now() WHERE id=$3 RETURNING *',
+      'UPDATE shop_orders SET status=$1,metadata=metadata || $2::jsonb,updated_at=now() WHERE id=$3 AND status IS DISTINCT FROM $1 RETURNING *',
       [status, JSON.stringify({ adminNote:clean(req.body?.note,2000) || null }), req.params.id]
     );
-    if (!result.rowCount) return res.status(404).json({ success:false,message:'Order not found' });
+    if (!result.rowCount) {
+      const existing = await pool.query('SELECT * FROM shop_orders WHERE id=$1',[req.params.id]);
+      if (!existing.rowCount) return res.status(404).json({ success:false,message:'Order not found' });
+      return res.json({ success:true, order:existing.rows[0], unchanged:true, notification:{sent:false,reason:'status_unchanged'} });
+    }
     const notification = await notifyOrderStatusChange(result.rows[0]).catch(error => ({ sent:false,error:error.message }));
     return res.json({ success:true, order:result.rows[0], notification });
   } catch (error) { return fail(res,error,'Order status update failed'); }
