@@ -171,3 +171,24 @@ Migration 009 is committed only; it has not been applied to any database. No Pre
 - Telegram owner order/selection notifications support an explicit `TELEGRAM_DRY_RUN=true` mode, but only when `INTEGRATION_ENVIRONMENT=isolated`. In this mode no Telegram HTTP request is made.
 - The integration suite now additionally requires explicit `INTEGRATION_VENDURE_ISOLATED=true`, `INTEGRATION_OPENSEARCH_ISOLATED=true`, and `TELEGRAM_DRY_RUN=true`, alongside the existing disposable-database and side-effect acknowledgements.
 - These are fail-closed test prerequisites, not proof that an isolated stack exists. The suite has not been run; no environment variables or running services were changed.
+
+
+## Disposable integration stack
+
+A dedicated Docker Compose overlay now exists at `infra/docker-compose.integration.yml`. It overrides fixed container names, published ports and persistent volumes from the normal development stack, so integration data is isolated from the normal local stack. It runs only when explicitly requested.
+
+Setup:
+1. Copy `infra/.env.integration.example` to `infra/.env.integration`.
+2. Replace every `REPLACE_WITH_RANDOM_SECRET` with a unique random secret. Do not reuse any development, Preview or Production credentials.
+3. Start only the integration dependencies and application services:
+   `docker compose -p rezo-market-integration -f infra/docker-compose.yml -f infra/docker-compose.integration.yml --env-file infra/.env.integration up -d postgres redis opensearch backend-svet vendure-server`
+4. Inspect health before tests:
+   `docker compose -p rezo-market-integration -f infra/docker-compose.yml -f infra/docker-compose.integration.yml --env-file infra/.env.integration ps`
+5. Run the suite inside the isolated backend container:
+   `docker compose -p rezo-market-integration -f infra/docker-compose.yml -f infra/docker-compose.integration.yml --env-file infra/.env.integration exec backend-svet npm run test:integration`
+6. Tear down and delete only disposable integration volumes after reviewing test artifacts:
+   `docker compose -p rezo-market-integration -f infra/docker-compose.yml -f infra/docker-compose.integration.yml --env-file infra/.env.integration down -v`
+
+The overlay uses separate host ports (PostgreSQL 15433, Redis 16380, OpenSearch 19201/19601, Vendure 13002, backend 13000), separate named volumes, no Telegram credentials and Telegram dry-run. Vendure schema synchronization is enabled only against the disposable integration database. The regular compose file and all Preview/Production resources remain unchanged.
+
+Important: this is a reproducible isolation recipe, not a claim that the stack has been started or tested. The overlay still needs a Docker Compose config validation and an actual isolated run on a machine with Docker.
