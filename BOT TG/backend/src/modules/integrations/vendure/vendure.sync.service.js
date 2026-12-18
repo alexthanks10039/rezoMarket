@@ -86,7 +86,7 @@ const syncVendureProductsToDatabase = async (products) => {
   let skipped = 0;
 
   for (const product of products) {
-    const variant = product.variants?.[0];
+    const variant = product.variants?.find((item) => item.enabled !== false);
     if (!product.slug || !variant?.sku) {
       skipped += 1;
       continue;
@@ -189,13 +189,14 @@ export const syncProductsFromVendure = async () => {
     products.push(...getFallbackProducts());
   }
 
-  for (const product of products) {
+  const activeProducts = products.filter((product) => product.enabled !== false);
+  for (const product of activeProducts) {
     upsertProductKnowledgeSnapshot(product);
   }
   const databaseResult = hasVendureAdmin
-    ? await syncVendureProductsToDatabase(products)
-    : { persisted: 0, skipped: products.length, reason: 'fallback_catalog' };
-  const indexResult = await rebuildCatalogIndex(products);
+    ? await syncVendureProductsToDatabase(activeProducts)
+    : { persisted: 0, skipped: activeProducts.length, reason: 'fallback_catalog' };
+  const indexResult = await rebuildCatalogIndex(activeProducts);
 
   logVendureSync({
     eventType: 'manual.product.sync',
