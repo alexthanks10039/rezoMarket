@@ -178,7 +178,8 @@ adminP2Router.get('/api/admin/shop/analytics', async (_req, res) => {
     const [totals, events, topProducts] = await Promise.all([
       pool.query(`SELECT count(*)::int AS events,
         count(*) FILTER (WHERE event_type='product_view')::int AS product_views,
-        count(*) FILTER (WHERE event_type IN ('kaspi_click','external_click'))::int AS outbound_clicks,
+        count(*) FILTER (WHERE event_type='add_to_cart')::int AS add_to_cart,
+        count(*) FILTER (WHERE event_type='selection_form_submitted')::int AS selection_requests,
         count(DISTINCT session_id)::int AS sessions
         FROM shop_analytics_events WHERE created_at >= now()-interval '30 days'`),
       pool.query(`SELECT event_type,count(*)::int AS total FROM shop_analytics_events
