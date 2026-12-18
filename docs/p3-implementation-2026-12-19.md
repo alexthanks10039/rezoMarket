@@ -239,3 +239,8 @@ The integration env template includes a separate `OTP_SECRET`; use a unique URL-
 
 
 OTP request creation serializes per normalized phone number with a PostgreSQL advisory transaction lock, so concurrent requests cannot bypass the three-per-15-minute limit. Challenge verification locks the selected challenge row; successful codes are consumed exactly once.
+
+
+### Verified customer token scope hardening
+
+Migration 010 also adds an explicit access-token `scope` (`order` by default, or `customer` only after OTP). Cabinet lookup requires either a non-null order binding or a `customer` scope joined to a CRM profile with `phone_verified_at`. Legacy tokens with a null order binding are therefore not silently upgraded into customer-wide access. Per-order checkout tokens remain limited to one order.
