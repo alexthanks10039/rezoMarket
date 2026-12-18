@@ -133,8 +133,10 @@ p3Router.post('/api/shop/orders', async (req, res) => {
 
   const customerId = id('customer');
   const orderId = id('order');
-  const suppliedAccessToken = clean(body.customerAccessToken, 256);
-  const accessToken = suppliedAccessToken.length >= 32 ? suppliedAccessToken : randomBytes(32).toString('base64url');
+  // Never accept a caller-supplied bearer token: checkout is public and phone ownership
+  // is not verified yet. A fresh unguessable token grants access to this order only.
+  const suppliedAccessToken = '';
+  const accessToken = randomBytes(32).toString('base64url');
   const accessTokenHash = hashToken(accessToken);
   const outboxId = id('notify');
   const total = Number(quote.totalWithTax);
@@ -164,11 +166,6 @@ p3Router.post('/api/shop/orders', async (req, res) => {
     );
     const actualCustomerId = customer.rows[0].id;
     await client.query(
-      `INSERT INTO shop_customer_access_tokens(id,customer_id,token_hash,expires_at)
-       VALUES($1,$2,$3,now()+interval '180 days')`,
-      [id('access'), actualCustomerId, accessTokenHash]
-    );
-    await client.query(
       `INSERT INTO shop_orders(id,customer_id,customer_name,phone,email,city,address,contact_method,delivery_method,delivery,comment,status,currency,total_amount,source,metadata,idempotency_key,tracking_token_hash)
        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9,$10,'new',$11,$12,$13,$14::jsonb,$15,$16)`,
       [orderId, actualCustomerId, customerName, phone, clean(body.email,254)||null,
@@ -176,7 +173,12 @@ p3Router.post('/api/shop/orders', async (req, res) => {
        clean(body.deliveryMethod,50)||'manager', clean(body.comment,2000)||null,
        quote.currencyCode || 'KZT', total, clean(body.source,80)||'website',
        JSON.stringify({ sessionId:clean(body.sessionId,160)||null, checkoutSource:'p3', quoteSource:quote.source }),
-       idempotencyKey, hashToken(accessToken)]
+       idempotencyKey, accessTokenHash]
+    );
+    await client.query(
+      `INSERT INTO shop_customer_access_tokens(id,customer_id,order_id,token_hash,expires_at)
+       VALUES($1,$2,$3,$4,now()+interval '180 days')`,
+      [id('access'), actualCustomerId, orderId, accessTokenHash]
     );
     for (const item of quotedItems) {
       await client.query(
@@ -283,23 +285,27 @@ p3Router.get('/api/shop/account/orders', async (req,res) => {
   const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i,'').trim();
   if (token.length < 32) return res.status(401).json({ success:false,message:'Account token required' });
   const customer = await pool.query(
-    `SELECT c.id,c.full_name,c.phone,c.email,c.city FROM shop_customer_access_tokens t
+    `SELECT c.id,c.full_name,c.phone,c.email,c.city,t.order_id
+     FROM shop_customer_access_tokens t
      JOIN shop_customers c ON c.id=t.customer_id
-     WHERE t.token_hash=$1 AND t.revoked_at IS NULL AND t.expires_at>now()
+     WHERE t.token_hash=$1 AND t.order_id IS NOT NULL
+       AND t.revoked_at IS NULL AND t.expires_at>now()
      ORDER BY t.created_at DESC LIMIT 1`, [hashToken(token)]
   );
   if (!customer.rows[0]) return res.status(401).json({ success:false,message:'Account token is invalid or expired' });
+  // Until phone/email OTP verification exists, a bearer token is scoped to the
+  // single order created with it. Do not expose other orders grouped by phone.
   const orders = await pool.query(
-    'SELECT * FROM shop_orders WHERE customer_id=$1 ORDER BY created_at DESC LIMIT 100',
-    [customer.rows[0].id]
+    'SELECT * FROM shop_orders WHERE id=$1 AND customer_id=$2 LIMIT 1',
+    [customer.rows[0].order_id, customer.rows[0].id]
   );
   const items = await pool.query(
     `SELECT i.order_id,i.product_id,i.title,i.sku,i.unit_price,i.quantity,i.metadata,p.slug AS product_slug
      FROM shop_order_items i
      JOIN shop_orders o ON o.id=i.order_id
      LEFT JOIN shop_products p ON p.id=i.product_id
-     WHERE o.customer_id=$1 ORDER BY i.id`,
-    [customer.rows[0].id]
+     WHERE o.id=$1 AND o.customer_id=$2 ORDER BY i.id`,
+    [customer.rows[0].order_id, customer.rows[0].id]
   );
   const byOrder = new Map();
   for (const item of items.rows) {
