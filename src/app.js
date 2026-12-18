@@ -5,6 +5,7 @@ import { REZO_MARKET_PRODUCTS } from './rezo-market-products.js?v=1.5.0';
 
 const appRoot = document.querySelector('#app');
 const APP_BASE_PATH = window.location.hostname === 'alexthanks10039.github.io' ? '/rezoMarket' : '';
+const IS_LOCAL_ADMIN_PREVIEW = window.location.protocol === 'file:' || ['localhost', '127.0.0.1'].includes(window.location.hostname);
 const stripAppBasePath = (path) => APP_BASE_PATH && (path === APP_BASE_PATH || path.startsWith(APP_BASE_PATH + '/'))
   ? (path.slice(APP_BASE_PATH.length) || '/')
   : path;
@@ -16,8 +17,38 @@ const DEMO_CATEGORIES = [
   { id: 'demo-beauty', slug: 'krasota-i-uhod', title: 'Красота и уход', description: 'Средства для ежедневного ухода.' },
   { id: 'demo-interior', slug: 'dom-i-interer', title: 'Дом и интерьер', description: 'Аксессуары для уютного пространства.' },
   { id: 'demo-clothes', slug: 'odezhda', title: 'Одежда', description: 'Повседневные вещи и базовый гардероб.' },
+  { id: 'demo-land', slug: 'zemelnye-uchastki', title: 'Земельные участки', description: 'Пять демонстрационных участков с разными площадями, назначением и характеристиками.' },
 ];
-const DEMO_PRODUCTS = REZO_MARKET_PRODUCTS.map(item => ({ ...item, id: 'demo-' + item.id, isDemo: true, inStock: true, categoryTitle: item.category, category: DEMO_CATEGORIES.find(c => c.title === item.category) || null, images: [], specs: { Артикул: item.sku, Статус: 'Демо' } }));
+
+const DEMO_ARTWORK = (item) => {
+  const isLand = item.kind === 'land';
+  const palettes = [['#dcebd8','#9fbd91'],['#e8e1cf','#b7a47c'],['#d9e7ef','#8faec1'],['#e8dfd7','#bd9b83'],['#e2e4d5','#aab28a']];
+  const palette = isLand ? palettes[item.artIndex || 0] : ['#f2e8df','#d7e4ef'];
+  const art = isLand
+    ? '<path d="M72 82 L410 55 L456 260 L105 300 Z" fill="#fff" fill-opacity=".24" stroke="#fff" stroke-width="5"/><path d="M72 82 L410 55 L456 260 L105 300 Z" fill="none" stroke="#526f54" stroke-width="2" stroke-dasharray="8 7"/><path d="M110 105 L405 83 L430 237 L132 267 Z" fill="#8aa77d" fill-opacity=".24"/><path d="M80 190 L445 155" stroke="#fff" stroke-width="13" stroke-linecap="round" opacity=".75"/><path d="M245 70 L270 285" stroke="#fff" stroke-width="5" stroke-dasharray="8 8"/><circle cx="245" cy="177" r="13" fill="#fff" stroke="#526f54" stroke-width="4"/>'
+    : '<rect x="175" y="66" width="170" height="210" rx="28" fill="#fff" fill-opacity=".72"/><rect x="205" y="94" width="110" height="130" rx="18" fill="#fff" stroke="#aab5c6" stroke-width="3"/><path d="M230 125h60M230 148h60M230 171h42" stroke="#8796a8" stroke-width="7" stroke-linecap="round"/><circle cx="260" cy="248" r="10" fill="#7d92ac"/>';
+  const label = isLand ? 'ЗЕМЕЛЬНЫЙ УЧАСТОК' : 'REZO MARKET';
+  const detail = String(item.artLabel || item.category || 'DEMO').replace(/[&<>]/g,' ');
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="520" height="420" viewBox="0 0 520 420"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="' + palette[0] + '"/><stop offset="1" stop-color="' + palette[1] + '"/></linearGradient></defs><rect width="520" height="420" rx="28" fill="url(#g)"/><circle cx="430" cy="70" r="100" fill="#fff" opacity=".18"/>' + art + '<text x="32" y="360" fill="#24364b" font-family="Arial,sans-serif" font-size="17" font-weight="700" letter-spacing="2">' + label + '</text><text x="32" y="388" fill="#24364b" font-family="Arial,sans-serif" font-size="13" opacity=".75">' + detail + '</text></svg>';
+  return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+};
+const LAND_DEMO_PRODUCTS = [
+  { id:'land-001', slug:'zemlya-almaty-talgar-12', kind:'land', artIndex:0, title:'Земельный участок · Талгар, 12 соток', subtitle:'ИЖС · ровный рельеф · тихая улица', sku:'LAND-DEMO-001', brand:'REZO Land Residence', category:'Земельные участки', price:4800000, description:'Демонстрационный участок под индивидуальное жилищное строительство. Ровная площадка, прямоугольная форма и подъезд по грунтовой дороге. Все сведения, цена и параметры условные.', specs:{'Площадь':'12 соток','Местоположение':'Алматинская область, Талгар','Назначение':'ИЖС','Форма участка':'Прямоугольная, 30 × 40 м','Рельеф':'Ровный','Коммуникации':'Электричество по улице, вода рядом','Подъезд':'Грунтовая дорога','Документы':'Макет: кадастровый номер не присвоен','Окружение':'Частная застройка','Цена за сотку':'400 000 ₸'}, inStock:false },
+  { id:'land-002', slug:'zemlya-kaskelen-8', kind:'land', artIndex:1, title:'Земельный участок · Каскелен, 8 соток', subtitle:'Садоводство · склон · вид на горы', sku:'LAND-DEMO-002', brand:'REZO Land Garden', category:'Земельные участки', price:3360000, description:'Демонстрационный участок для дачного и садового использования. Участок расположен на небольшом уклоне, имеет трапециевидную форму и панорамный вид. Все параметры условные.', specs:{'Площадь':'8 соток','Местоположение':'Алматинская область, Каскелен','Назначение':'Садоводство','Форма участка':'Трапеция, 22 × 38 м','Рельеф':'Уклон около 6°','Коммуникации':'Электричество рядом, центральной воды нет','Подъезд':'Асфальт до квартала, далее щебень','Документы':'Макет: эскизный план, без регистрации','Окружение':'Дачный массив','Особенность':'Открытый вид на горы','Цена за сотку':'400 000 ₸'}, inStock:false },
+  { id:'land-003', slug:'zemlya-konaev-15', kind:'land', artIndex:2, title:'Земельный участок · Конаев, 15 соток', subtitle:'Коммерческое назначение · первая линия', sku:'LAND-DEMO-003', brand:'REZO Land Business', category:'Земельные участки', price:11250000, description:'Демонстрационный участок под коммерческий проект с фасадом на оживлённую улицу. Условная площадка подходит для изучения карточки участка с коммерческими параметрами.', specs:{'Площадь':'15 соток','Местоположение':'Конаев, условный городской район','Назначение':'Коммерческое','Форма участка':'Почти квадратная, 39 × 39 м','Рельеф':'Ровный, подготовленная площадка','Коммуникации':'Электричество 3 фазы, вода и канализация по границе','Подъезд':'Асфальт, первая линия','Документы':'Макет: коммерческое зонирование требует проверки','Окружение':'Смешанная коммерческая застройка','Фасад':'39 м','Цена за сотку':'750 000 ₸'}, inStock:false },
+  { id:'land-004', slug:'zemlya-uzynagash-20', kind:'land', artIndex:3, title:'Земельный участок · Ұзынағаш, 20 соток', subtitle:'ЛПХ · просторный участок · хозяйственная зона', sku:'LAND-DEMO-004', brand:'REZO Land Farm', category:'Земельные участки', price:5600000, description:'Демонстрационный участок увеличенной площади для хозяйственных задач. Есть место для дома, сада и вспомогательных построек. Цена и описание условные.', specs:{'Площадь':'20 соток','Местоположение':'Алматинская область, Ұзынағаш','Назначение':'Личное подсобное хозяйство (ЛПХ)','Форма участка':'Удлинённая, 20 × 100 м','Рельеф':'Слабоволнистый','Коммуникации':'Электричество подключено, скважина (пример)','Подъезд':'Асфальтированная улица','Документы':'Макет: условный акт на землю, не действителен','Окружение':'Частные дома и хозяйственные участки','Дополнительно':'Условная хозпостройка','Цена за сотку':'280 000 ₸'}, inStock:false },
+  { id:'land-005', slug:'zemlya-besagash-10', kind:'land', artIndex:4, title:'Земельный участок · Бесагаш, 10 соток', subtitle:'ИЖС · угловой · коммуникации по границе', sku:'LAND-DEMO-005', brand:'REZO Land Corner', category:'Земельные участки', price:6900000, description:'Демонстрационный угловой участок в условном коттеджном квартале. Два фасада и инженерные сети вдоль границ участка. Все характеристики вымышлены для тестирования каталога.', specs:{'Площадь':'10 соток','Местоположение':'Алматинская область, Бесагаш','Назначение':'Смешанное: ИЖС / садоводство (пример)','Форма участка':'Угловой, Г-образный, 25 × 42 м','Рельеф':'Небольшой уклон к улице','Коммуникации':'Газ, вода и электричество по границе','Подъезд':'Две асфальтированные улицы','Документы':'Макет: выписка ЕГРН отсутствует','Окружение':'Коттеджная застройка','Фасад':'25 м + 18 м','Цена за сотку':'690 000 ₸'}, inStock:false }
+];
+const EXTRA_DEMO_PRODUCTS = [
+  { id:'demo-kitchen-storage-001', slug:'kitchen-storage-set', title:'Набор герметичных контейнеров для кухни', subtitle:'6 предметов · прозрачный пластик · крышки', sku:'RM-HOME-006', brand:'HomeLine', category:'Дом и уход', price:4290, description:'Набор контейнеров для хранения круп, макарон и других сыпучих продуктов. Демонстрационная позиция с условной ценой.', specs:{'Количество':'6 контейнеров','Материал':'Пищевой пластик','Крышка':'Герметичная, защёлкивающаяся','Объём':'0,5–2,0 л','Цвет':'Прозрачный / белый','Уход':'Ручная мойка'}, artLabel:'HOME STORAGE' }
+];
+const DEMO_PRODUCTS = [...REZO_MARKET_PRODUCTS, ...EXTRA_DEMO_PRODUCTS, ...LAND_DEMO_PRODUCTS].map(item => {
+  const categoryTitle = item.category;
+  const category = DEMO_CATEGORIES.find(c => c.title === categoryTitle) || (categoryTitle === 'Земельные участки' ? DEMO_CATEGORIES.find(c => c.slug === 'zemelnye-uchastki') : null);
+  const product = { ...item, id: 'demo-' + item.id, isDemo: true, inStock: item.inStock ?? true, categoryTitle, category, images: item.images || [], specs: item.specs || { Артикул: item.sku, Статус: 'Демо' } };
+  product.images = product.images.length ? product.images : [DEMO_ARTWORK({ ...product, artLabel: product.artLabel || product.categoryTitle })];
+  return product;
+});
 
 const state = {
   categories: [],
@@ -178,13 +209,20 @@ const getRouteHref = (path) => {
 };
 
 const getAdminBackdrop = () => document.querySelector('[data-admin-backdrop]');
+let adminReturnFocus = null;
 const setAdminModalOpen = (isOpen) => {
   const backdrop = getAdminBackdrop();
   if (!backdrop) return;
+  const wasOpen = backdrop.classList.contains('open');
+  if (isOpen && !wasOpen) adminReturnFocus = document.activeElement;
   backdrop.classList.toggle('open', isOpen);
   if (isOpen) {
     const closeButton = backdrop.querySelector('.admin-close');
     closeButton?.focus();
+  } else if (wasOpen) {
+    const returnTarget = adminReturnFocus;
+    adminReturnFocus = null;
+    if (returnTarget && typeof returnTarget.focus === 'function' && document.contains(returnTarget)) returnTarget.focus();
   }
 };
 
@@ -242,11 +280,27 @@ const renderShell = () => {
   if (backdrop) {
     backdrop.addEventListener('click', (event) => {
       if (event.target === backdrop) {
-        if (window.location.hash === '#/admin') {
-          window.history.back();
-        } else {
-          setAdminModalOpen(false);
-        }
+        if (window.location.hash === '#/admin') window.history.back();
+        else { setAdminModalOpen(false); if (['/admin', '/admin/full'].includes(getCurrentPath())) navigate('/'); }
+      }
+    });
+    document.addEventListener('keydown', (event) => {
+      if (!backdrop.classList.contains('open')) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (window.location.hash === '#/admin') window.history.back();
+        else { setAdminModalOpen(false); if (['/admin', '/admin/full'].includes(getCurrentPath())) navigate('/'); }
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = [...backdrop.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+        .filter(node => node.getClientRects().length > 0 && node.getAttribute('aria-hidden') !== 'true');
+      if (!focusable.length) { event.preventDefault(); return; }
+      const first = focusable[0], last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !backdrop.contains(document.activeElement))) {
+        event.preventDefault(); last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !backdrop.contains(document.activeElement))) {
+        event.preventDefault(); first.focus();
       }
     });
   }
@@ -330,8 +384,8 @@ const renderEmptyState = (title, description, actionLabel, actionHref) => {
   element.className = 'empty-state';
   element.innerHTML = `
     <div class="empty-state-card">
-      <p class="eyebrow">${title}</p>
-      <h2>${description}</h2>
+      <h2>${title}</h2>
+      <p>${description}</p>
       ${actionLabel ? `<a data-link href="${getRouteHref(actionHref || '/')}" class="button button-primary">${actionLabel}</a>` : ''}
     </div>
   `;
@@ -348,8 +402,8 @@ const renderHero = () => {
       <p class="eyebrow">Алматы</p>
       <h1>Товары для дома, работы и повседневных задач</h1>
       <p class="hero-text">Находите товары по названию, категории и характеристикам.</p>
-      <form class="search-row" data-home-search>
-        <input name="q" type="search" placeholder="Введите название товара или категорию" autocomplete="off" />
+      <form class="search-row" data-home-search role="search">
+        <input name="q" type="search" aria-label="Поиск товаров по названию или категории" placeholder="Введите название товара или категорию" autocomplete="off" />
         <button class="button button-primary" type="submit">Найти товар</button>
       </form>
       <div class="hero-actions">
@@ -777,9 +831,10 @@ const renderProduct = async ({ params }) => {
   setAppContent(page);
 
   try {
-    const response = await api.fetchProduct(slug);
+    const demoProduct = DEMO_PRODUCTS.find(item => item.slug === slug);
+    const response = demoProduct ? { product: demoProduct } : await api.fetchProduct(slug);
     const product = response.product || response;
-    if (!product || isDemoProduct(product)) {
+    if (!product || (isDemoProduct(product) && !demoProduct)) {
       setAppContent(renderEmptyState('Товар недоступен', 'Эта демонстрационная позиция не входит в актуальный каталог REZO MARKET.', 'Открыть каталог', '/catalog'));
       return;
     }
@@ -847,7 +902,7 @@ const renderProduct = async ({ params }) => {
     const product = DEMO_PRODUCTS.find(item => item.slug === slug);
     if (!product) { setAppContent(renderEmptyState('Товар не найден', 'Проверьте ссылку или вернитесь в каталог.', 'В каталог', '/catalog')); return; }
     const section = document.createElement('section'); section.className = 'section product-page';
-    section.innerHTML = '<div class="product-header"><div class="product-image demo-product-art"><span>' + escapeHtml(product.categoryTitle) + '</span><strong>' + escapeHtml(product.art || 'DEMO') + '</strong></div><div class="product-details"><span class="badge badge-warning">Демонстрационный товар</span><h1>' + escapeHtml(product.title) + '</h1><p class="product-subtitle">' + escapeHtml(product.subtitle || product.sku) + '</p><div class="product-price-large"><strong>' + formatPrice(product.price) + '</strong></div>' + renderMarketplaceActions(product) + '<p class="demo-order-note">Демонстрационная карточка. Цена и описание приведены для примера и не являются подтверждённым предложением.</p><a class="button button-primary" data-link href="/catalog">Вернуться в каталог</a></div></div><div class="product-info-grid"><article class="product-info-card"><h3>Описание</h3><p>' + escapeHtml(product.description || '') + '</p></article><article class="product-info-card"><h3>Характеристики</h3><ul class="spec-list"><li><strong>Артикул:</strong> ' + escapeHtml(product.sku || 'Демо') + '</li><li><strong>Категория:</strong> ' + escapeHtml(product.categoryTitle || '') + '</li></ul></article></div>';
+    section.innerHTML = '<div class="catalog-breadcrumb"><a data-link href="' + getRouteHref('/catalog') + '">Каталог</a><span>/</span><span>' + escapeHtml(product.categoryTitle) + '</span></div><div class="product-header"><div class="product-image" style="background-image:url(\'' + getImageUrl(product.images?.[0], 'Демо-изображение', 900, 720) + '\')"></div><div class="product-details"><span class="badge badge-warning">Демонстрационный товар · пример</span><h1>' + escapeHtml(product.title) + '</h1><p class="product-subtitle">' + escapeHtml(product.subtitle || product.sku || '') + '</p><div class="product-price-large"><strong>' + formatPrice(product.price) + '</strong></div>' + renderMarketplaceActions(product) + '<p class="demo-order-note">Демонстрационная карточка. Цена, наличие и характеристики условные. Заказ и оплата для этой позиции отключены.</p><a class="button button-primary" data-link href="' + getRouteHref('/catalog') + '">Вернуться в каталог</a></div></div><div class="product-info-grid"><article class="product-info-card"><h3>Описание</h3><p>' + escapeHtml(product.description || '') + '</p></article><article class="product-info-card"><h3>Характеристики</h3><ul class="spec-list">' + Object.entries({Артикул:product.sku || 'Демо',Категория:product.categoryTitle,...(product.specs || {})}).map(([key,value]) => '<li><strong>' + escapeHtml(key) + ':</strong> ' + escapeHtml(value) + '</li>').join('') + '</ul></article></div><p class="demo-disclaimer">Все 10 карточек созданы для тестирования интерфейса REZO MARKET. Это не подтверждённые предложения о продаже.</p>';
     setAppContent(section);
   }
 };
@@ -1241,8 +1296,8 @@ const renderSearch = async () => {
         <span class="kicker">Поиск</span>
         <h2>Найдите товар по названию или категории</h2>
       </div>
-      <form class="search-form" data-search-form>
-        <input name="q" type="search" placeholder="Введите название, бренд или ключевое слово" value="${escapeHtml(searchTerm)}" />
+      <form class="search-form" data-search-form role="search">
+        <input name="q" type="search" aria-label="Поиск по названию, бренду или ключевому слову" placeholder="Введите название, бренд или ключевое слово" value="${escapeHtml(searchTerm)}" />
         <button class="button button-primary" type="submit">Искать</button>
       </form>
       <div class="grid grid-4" data-search-grid></div>
@@ -1263,11 +1318,14 @@ const renderSearch = async () => {
   }
 
   grid.appendChild(renderLoading('Ищем товары...'));
+  const demoItems = state.hasRealCatalogProducts ? [] : DEMO_PRODUCTS.filter(product =>
+    [product.title, product.subtitle, product.categoryTitle, product.sku, product.description]
+      .join(' ').toLowerCase().includes(searchTerm.toLowerCase())
+  );
   try {
     const response = await api.fetchProducts({ search: searchTerm, limit: 24 });
     grid.innerHTML = '';
     const apiItems = (response.items || []).filter(product => !isDemoProduct(product));
-    const demoItems = state.hasRealCatalogProducts ? [] : DEMO_PRODUCTS.filter(product => [product.title, product.subtitle, product.categoryTitle, product.sku, product.description].join(' ').toLowerCase().includes(searchTerm.toLowerCase()));
     const visibleItems = [...apiItems, ...demoItems];
     if (!visibleItems.length) {
       grid.appendChild(renderEmptyState('Мы ничего не нашли', 'Попробуйте другой запрос или напишите менеджеру - подберем аналог.', 'Написать менеджеру', '/selection'));
@@ -1276,7 +1334,16 @@ const renderSearch = async () => {
     }
   } catch (error) {
     grid.innerHTML = '';
-    grid.appendChild(renderEmptyState('Ошибка поиска', 'Не удалось загрузить результаты. Проверьте соединение.', 'Попробовать снова', `/search?q=${encodeURIComponent(searchTerm)}`));
+    if (demoItems.length) {
+      const notice = document.createElement('p');
+      notice.className = 'search-offline-note';
+      notice.setAttribute('role', 'status');
+      notice.textContent = 'Сервер временно недоступен. Показаны демонстрационные товары.';
+      grid.appendChild(notice);
+      demoItems.forEach(product => grid.appendChild(renderProductCard(product)));
+    } else {
+      grid.appendChild(renderEmptyState('Поиск временно недоступен', 'Не удалось подключиться к каталогу. Проверьте соединение и попробуйте снова.', 'Повторить поиск', `/search?q=${encodeURIComponent(searchTerm)}`));
+    }
   }
 };
 
@@ -1303,7 +1370,7 @@ const renderAssistant = () => {
         <button class="button button-secondary" data-suggestion="Найти аналог">Найти аналог</button>
       </div>
       <form class="assistant-form" data-assistant-form>
-        <input name="question" type="text" placeholder="Опишите вашу задачу" autocomplete="off" required />
+        <input name="question" type="text" aria-label="Опишите задачу для AI-помощника" placeholder="Опишите вашу задачу" autocomplete="off" required />
         <button class="button button-primary" type="submit">Спросить AI</button>
       </form>
       <div class="assistant-status" data-assistant-status>AI подключается через Gemini или OpenAI, при отсутствии ключа работает локальная подсказка.</div>
@@ -1685,11 +1752,11 @@ const parseImportCsv = (source) => {
 
 const adminRequest = async (path, options = {}) => {
   const devMode = sessionStorage.getItem('rezo_market_dev_mode') === 'enabled';
-  const key = sessionStorage.getItem('rezo_market_admin_key') || '';
-  if (!devMode && !key) throw new Error('Введите ключ администратора или включите Dev Mode в тестовой среде');
+  const token = sessionStorage.getItem('rezo_market_admin_session') || '';
+  if (!devMode && !token) throw new Error('Войдите по логину и паролю или включите Dev Mode в тестовой среде');
   const response = await fetch(`${api.getApiBase()}${path}`, {
     ...options,
-    headers: { 'Content-Type': 'application/json', ...(devMode ? { 'x-admin-dev-mode': 'true' } : { 'x-admin-key': key }), ...(options.headers || {}) },
+    headers: { 'Content-Type': 'application/json', ...(devMode ? { 'x-admin-dev-mode': 'true' } : { 'x-admin-session': token }), ...(options.headers || {}) },
   });
   const text = await response.text();
   let result = {};
@@ -1963,16 +2030,11 @@ const renderAdminModal = () => {
     <div class="admin-panel">
       <div class="admin-card admin-access-card">
         <h3>Доступ администратора</h3>
-        <p>Dev Mode открывает полный интерфейс без ключа только если backend явно разрешил режим для development / preview. В production он не работает.</p>
-        <div class="admin-actions">
-          <button class="button button-secondary" type="button" data-admin-dev-toggle>Включить Dev Mode</button>
-          <span class="admin-dev-indicator" data-admin-dev-indicator>Dev Mode выключен</span>
+        <p>В локальном предпросмотре вход выполняется автоматически. Сервер разрешает этот режим только при отдельном включении Dev Mode в изолированной среде.</p>
+        <div class="admin-dev-control">
+          <span class="admin-dev-indicator" data-admin-dev-indicator>Проверка локального режима…</span>
         </div>
-        <div class="admin-inline">
-          <input type="password" autocomplete="current-password" placeholder="Ключ владельца / менеджера / редактора" data-admin-key-input />
-          <button class="button button-primary" type="button" data-admin-connect>Подключить по ключу</button>
-        </div>
-        <p data-admin-status>Ключ хранится только в текущей сессии браузера. Dev Mode действует до закрытия вкладки.</p>
+        <p data-admin-status role="status" aria-live="polite">Проверяем доступ к локальному backend…</p>
       </div>
       <div class="admin-card">
         <h3>Импорт каталога Kaspi</h3>
@@ -2069,16 +2131,12 @@ const renderAdminModal = () => {
     </div>
   `;
 
-  const keyInput = body.querySelector('[data-admin-key-input]');
   const status = body.querySelector('[data-admin-status]');
-  const devToggle = body.querySelector('[data-admin-dev-toggle]');
   const devIndicator = body.querySelector('[data-admin-dev-indicator]');
-  keyInput.value = sessionStorage.getItem('rezo_market_admin_key') || '';
-  const devEnabled = sessionStorage.getItem('rezo_market_dev_mode') === 'enabled';
-  if (devEnabled) {
-    devToggle.textContent = 'Выключить Dev Mode';
-    devIndicator.textContent = 'Dev Mode включён';
-  }
+  const devEnabled = IS_LOCAL_ADMIN_PREVIEW;
+  if (devEnabled) sessionStorage.setItem('rezo_market_dev_mode', 'enabled');
+  else sessionStorage.removeItem('rezo_market_dev_mode');
+  devIndicator.textContent = devEnabled ? 'Автовход включён' : 'Только локальный вход';
   const mountAdminWorkspace = async () => {
     const session = await adminRequest('/api/admin/shop/session');
     const role = session.permissions?.role || 'editor';
@@ -2092,41 +2150,15 @@ const renderAdminModal = () => {
     await adminP2.mountAdminP2(body, adminRequest);
     if (status) status.textContent = `Доступ подтверждён. Роль: ${role}.`;
   };
-  devToggle?.addEventListener('click', async () => {
-    const enabling = sessionStorage.getItem('rezo_market_dev_mode') !== 'enabled';
-    if (!enabling) {
+  if (IS_LOCAL_ADMIN_PREVIEW) {
+    mountAdminWorkspace().catch(error => {
       sessionStorage.removeItem('rezo_market_dev_mode');
-      devToggle.textContent = 'Включить Dev Mode';
-      devIndicator.textContent = 'Dev Mode выключен';
-      if (status) status.textContent = 'Dev Mode выключен. Для доступа потребуется ключ администратора.';
-      return;
-    }
-    sessionStorage.setItem('rezo_market_dev_mode', 'enabled');
-    devToggle.disabled = true;
-    try {
-      await mountAdminWorkspace();
-      devToggle.textContent = 'Выключить Dev Mode';
-      devIndicator.textContent = 'Dev Mode включён';
-    } catch (error) {
-      sessionStorage.removeItem('rezo_market_dev_mode');
-      devToggle.textContent = 'Включить Dev Mode';
-      devIndicator.textContent = 'Dev Mode недоступен';
-      if (status) status.textContent = `Backend отклонил Dev Mode: ${error.message}`;
-    } finally {
-      devToggle.disabled = false;
-    }
-  });
-  body.querySelector('[data-admin-connect]')?.addEventListener('click', async () => {
-    sessionStorage.removeItem('rezo_market_dev_mode');
-    devToggle.textContent = 'Включить Dev Mode';
-    devIndicator.textContent = 'Dev Mode выключен';
-    sessionStorage.setItem('rezo_market_admin_key', keyInput.value.trim());
-    try {
-      await mountAdminWorkspace();
-    } catch (error) {
-      if (status) status.textContent = error.message;
-    }
-  });
+      if (devIndicator) devIndicator.textContent = 'Недоступен';
+      if (status) status.textContent = `Автовход не выполнен: ${error.message}. Проверьте локальный backend и REZO_DEV_MODE.`;
+    });
+  } else if (status) {
+    status.textContent = 'Автоматический вход доступен только в локальном предпросмотре. Для удалённого окружения требуется отдельная защищённая авторизация.';
+  }
   body.querySelector('[data-import-file]')?.addEventListener('change', async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
