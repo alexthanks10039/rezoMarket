@@ -20,7 +20,7 @@ test('Dev Mode is denied unless explicitly enabled', () => {
   process.env.REZO_ENVIRONMENT = 'preview';
   const result = runMiddleware({ 'x-admin-dev-mode': 'true' });
   assert.equal(result.nextCalled, false);
-  assert.equal(result.res.statusCode, 403);
+  assert.equal(result.res.statusCode, 401);
 });
 
 test('Dev Mode grants owner access in explicitly enabled preview', () => {
