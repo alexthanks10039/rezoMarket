@@ -344,6 +344,55 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
     assert.equal(replay.response.status,401);
   });
 
+  await t.test('cart recovery consent does not imply marketing consent', async () => {
+    const phone = `7700${String(Date.now()).slice(-7)}`;
+    const accessToken = randomBytes(32).toString('hex');
+    const created = await request('/api/shop/orders', {
+      method: 'POST',
+      headers: { 'idempotency-key': `integration-consent:${randomBytes(12).toString('hex')}` },
+      body: JSON.stringify({
+        customerAccessToken: accessToken,
+        customerName: 'Recovery Consent Test',
+        phone,
+        city: 'Almaty',
+        deliveryMethod: 'pickup',
+        marketingConsent: false,
+        source: 'integration-test',
+        items: [{ productId: selectedProduct.slug, quantity: 1 }],
+      }),
+    });
+    assert.equal(created.body.success, true);
+
+    const otp = await request('/api/shop/account/request-otp', {
+      method: 'POST',
+      body: JSON.stringify({ phone }),
+    });
+    assert.equal(otp.response.status, 202);
+    assert.match(otp.body.debugCode, /^\\d{6}$/);
+    const verified = await request('/api/shop/account/verify-otp', {
+      method: 'POST',
+      body: JSON.stringify({ phone, code: otp.body.debugCode }),
+    });
+    assert.equal(verified.body.success, true);
+    const authHeaders = { Authorization: `Bearer ${verified.body.customerAccessToken}` };
+
+    const sessionId = `integration_consent_${randomBytes(8).toString('hex')}`;
+    await request('/api/shop/cart', { method: 'POST', body: JSON.stringify({ sessionId }) });
+    await request('/api/shop/cart/items', {
+      method: 'POST',
+      body: JSON.stringify({ sessionId, productId: selectedProduct.slug, quantity: 1 }),
+    });
+    const recovery = await request('/api/shop/cart/recovery-contact', {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ sessionId, consent: true }),
+    });
+    assert.equal(recovery.body.success, true);
+
+    const profile = await request('/api/shop/account/profile', { headers: authHeaders });
+    assert.equal(profile.body.customer.marketing_consent, false);
+  });
+
   await t.test('order tracking requires the per-order tracking secret', async () => {
     const valid = await request(`/api/shop/orders/${encodeURIComponent(createdOrder.id)}/track?token=${encodeURIComponent(customerAccessToken)}`);
     assert.equal(valid.body.success, true);
