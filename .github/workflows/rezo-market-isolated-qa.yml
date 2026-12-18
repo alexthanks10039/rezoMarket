@@ -39,6 +39,7 @@ jobs:
           node --check "BOT TG/backend/test/integration/commerce-flow.test.js"
           node --check src/app.js
           node --check src/api.js
+          node --check src/admin-p2.js
       - name: Validate isolated Compose configuration
         run: |
           while IFS= read -r line; do
