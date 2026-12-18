@@ -95,7 +95,7 @@ const setPageTitle = (title, description = 'REZO MARKET — онлайн-кат�
   ensureMeta('meta[property="og:title"]', { property: 'og:title' }, title || document.title);
   ensureMeta('meta[property="og:description"]', { property: 'og:description' }, description);
   const path = getCurrentPath();
-  ensureMeta('meta[name="robots"]', { name: 'robots' }, /^\\/(search|cart|admin|assistant)(\\/|$)/.test(path) ? 'noindex,follow' : 'index,follow');
+  ensureMeta('meta[name="robots"]', { name: 'robots' }, /^\/(search|cart|admin|assistant)(\/|$)/.test(path) ? 'noindex,follow' : 'index,follow');
   let canonical = document.head.querySelector('link[rel="canonical"]');
   if (!canonical) { canonical = document.createElement('link'); canonical.rel = 'canonical'; document.head.appendChild(canonical); }
   canonical.href = window.location.origin + path;
