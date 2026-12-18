@@ -3933,3 +3933,39 @@ body:has(.admin-backdrop.open) .admin-launcher {
     overflow-wrap: anywhere;
   }
 }
+
+
+/* UI/UX audit fixes: accessible controls and compact admin layouts */
+.empty-state-card > p {
+  margin: 10px auto 20px;
+  max-width: 52ch;
+  line-height: 1.6;
+}
+.search-offline-note {
+  grid-column: 1 / -1;
+  padding: 12px 14px;
+  border: 1px solid var(--line, #d8e0ea);
+  border-radius: 12px;
+  color: var(--text-muted, #667085);
+  background: var(--surface-soft, #f5f7fb);
+}
+.admin-modal-header h2 {
+  min-width: 0;
+  max-width: min(42vw, 280px);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 390px) {
+  .admin-modal-header h2 {
+    max-width: min(34vw, 132px);
+    font-size: .9rem;
+  }
+  .admin-header-actions {
+    min-width: 0;
+    gap: 4px;
+  }
+  .admin-expand {
+    max-width: 116px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
