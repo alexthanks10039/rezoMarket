@@ -112,7 +112,7 @@ const openMockedStore = async ({ failFirstOrder = false } = {}) => {
 test('home page renders real catalog data and opens product details', async () => {
   const { context, page } = await openMockedStore();
   try {
-    await page.getByRole('heading', { name: 'Товары для дома, работы и повседневных задач' }).waitFor();
+    await page.getByRole('heading', { name: 'Всё нужное. В одном месте.' }).waitFor();
     await page.getByRole('heading', { name: product.title }).first().waitFor();
     await page.locator('.product-details-link').first().click();
     await page.getByRole('heading', { name: product.title, level: 1 }).waitFor();
