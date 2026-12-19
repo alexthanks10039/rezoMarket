@@ -465,6 +465,33 @@ shopRouter.get('/api/admin/shop/history', requireAdminKey, async (req, res) => {
   }
 });
 
+shopRouter.get('/api/admin/shop/selection-requests', requireAdminKey, async (req, res) => {
+  try {
+    const items = await shopDb.listAdminSelectionRequests({ limit: req.query.limit });
+    return res.json({ success: true, items: items || shopStore.listSelectionRequests() });
+  } catch (error) {
+    console.error('[shop.admin.selection_requests_error]', error);
+    return res.status(503).json({ success: false, message: 'Selection requests unavailable' });
+  }
+});
+
+shopRouter.patch('/api/admin/shop/selection-requests/:id', requireAdminKey, async (req, res) => {
+  const status = String(req.body?.status || '').trim();
+  const allowed = ['new', 'in_progress', 'completed', 'cancelled'];
+  if (!allowed.includes(status)) return res.status(400).json({ success: false, message: 'Invalid selection request status' });
+  try {
+    const saved = await shopDb.updateAdminSelectionRequestStatus(req.params.id, status);
+    if (saved) return res.json({ success: true, item: saved });
+    if (shopDb.isDatabaseConfigured()) return res.status(404).json({ success: false, message: 'Selection request not found' });
+    const item = shopStore.updateSelectionRequestStatus(req.params.id, status);
+    if (!item) return res.status(404).json({ success: false, message: 'Selection request not found' });
+    return res.json({ success: true, item });
+  } catch (error) {
+    console.error('[shop.admin.selection_request_status_error]', error);
+    return res.status(503).json({ success: false, message: 'Selection request status unavailable' });
+  }
+});
+
 shopRouter.get('/api/admin/shop/orders', requireAdminKey, async (req, res) => {
   try {
     const items = await shopDb.listAdminOrders({ status: req.query.status || null, limit: req.query.limit });
