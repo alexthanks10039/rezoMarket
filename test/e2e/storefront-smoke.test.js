@@ -282,9 +282,10 @@ test('cart quantity can be updated and items removed', async () => {
     await page.getByRole('link', { name: 'Корзина' }).first().click();
 
     const quantity = page.locator('.cart-item-quantity');
-    await quantity.getByText('1').waitFor();
+    await quantity.waitFor();
+    assert.equal((await quantity.textContent()).trim(), '1');
     await page.locator('.quantity-button[data-action="increase"]').click();
-    await quantity.getByText('2').waitFor();
+    await page.waitForFunction(() => document.querySelector('.cart-item-quantity')?.textContent.trim() === '2');
 
     await page.locator('.cart-remove-button').click();
     await page.getByText('Корзина пуста').waitFor();
