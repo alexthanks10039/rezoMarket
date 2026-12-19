@@ -15,7 +15,7 @@ const headers = {
   'x-ks-city': CITY_ID,
 };
 
-const retryDelay = (response, attempt) => {
+const retryDelay = (response, attempt, fallbackBaseMs = 1000) => {
   const retryAfter = response.headers.get('retry-after');
   if (retryAfter) {
     const seconds = Number(retryAfter);
@@ -24,7 +24,7 @@ const retryDelay = (response, attempt) => {
       : Math.max(0, Date.parse(retryAfter) - Date.now());
     if (Number.isFinite(parsed)) return Math.max(0, parsed);
   }
-  return 1000 * (2 ** attempt);
+  return fallbackBaseMs * (2 ** attempt);
 };
 
 const requestJson = async (url, options = {}) => {
@@ -42,7 +42,7 @@ const requestJson = async (url, options = {}) => {
     const error = new Error(`Kaspi public endpoint returned HTTP ${response.status}`);
     error.status = response.status;
     if (response.status === 429) {
-      error.retryAfterMs = retryDelay(response, attempt);
+      error.retryAfterMs = retryDelay(response, attempt, 60000);
       error.rateLimited = true;
       throw error;
     }
