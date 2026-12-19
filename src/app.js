@@ -841,7 +841,7 @@ const renderCategory = async ({ params }) => {
     section.querySelector('[data-category-filter]').addEventListener('submit', event => {
       event.preventDefault();
       const values = Object.fromEntries(new FormData(event.currentTarget).entries());
-      navigate(buildUrl(`/catalog/${slug}`, { ...values, page: 1 }));
+      navigate(buildUrl(`/catalog/${encodeURIComponent(slug)}`, { ...values, page: 1 }));
     });
     const pagination = section.querySelector('[data-category-pagination]');
     if (categoryFilters.page > 1) pagination.insertAdjacentHTML('beforeend', `<a class="button button-secondary" data-link href="${getRouteHref(buildUrl(`/catalog/${slug}`, { ...categoryFilters, page: categoryFilters.page - 1 }))}">← Назад</a>`);
@@ -1046,13 +1046,13 @@ const renderCart = async () => {
           <div>
             <h4>${escapeHtml(item.title)}</h4>
             <p>${escapeHtml(item.sku)}</p>
-            <p>${formatPrice(item.price)} × ${item.quantity} = ${formatPrice(item.subtotal)}</p>
+            <p>${formatPrice(item.price)} × ${Number(item.quantity) || 0} = ${formatPrice(item.subtotal)}</p>
           </div>
         </div>
         <div class="cart-item-actions">
           <div class="cart-item-controls" aria-label="Количество товара">
             <button class="button button-sm button-ghost quantity-button" data-action="decrease" data-id="${escapeHtml(item.id)}" aria-label="Уменьшить количество">-</button>
-            <span class="cart-item-quantity">${item.quantity}</span>
+            <span class="cart-item-quantity">${Number(item.quantity) || 0}</span>
             <button class="button button-sm button-ghost quantity-button" data-action="increase" data-id="${escapeHtml(item.id)}" aria-label="Увеличить количество">+</button>
           </div>
           <button class="button button-sm cart-remove-button" data-action="remove" data-id="${escapeHtml(item.id)}">Удалить</button>
@@ -1258,7 +1258,7 @@ const renderAccount = async () => {
       <article class="glass-card" style="padding:20px;margin:12px 0">
         <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><strong>Заказ №${escapeHtml(order.id)}</strong><span>${escapeHtml(order.status)}</span></div>
         <p>${new Date(order.createdAt).toLocaleString('ru-RU')} · ${formatPrice(order.totalAmount)}</p>
-        <ul>${order.items.map(item => `<li>${escapeHtml(item.title)} × ${item.quantity}</li>`).join('')}</ul>
+        <ul>${order.items.map(item => `<li>${escapeHtml(item.title)} × ${Number(item.quantity) || 0}</li>`).join('')}</ul>
         <button class="button button-secondary" type="button" data-reorder="${escapeHtml(order.id)}">Повторить заказ</button>
       </article>`).join('');
     const addresses = (profile.addresses || []).map(address => `
@@ -1446,7 +1446,7 @@ const renderAssistant = () => {
 
   const renderMessages = () => {
     messagesContainer.innerHTML = messages.map((item) => `
-      <div class="assistant-message ${item.role}">
+      <div class="assistant-message ${item.role === 'user' ? 'user' : 'assistant'}">
         <div class="assistant-bubble">
           <p>${formatMessageText(item.text)}</p>
           ${item.meta ? `<span>${escapeHtml(item.meta)}</span>` : ''}
