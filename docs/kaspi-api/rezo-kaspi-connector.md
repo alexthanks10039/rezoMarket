@@ -122,6 +122,15 @@ Preferred offer identity:
 Fallback:
 `(source='kaspi', merchantId, kaspiProductId)` only when the seller SKU is genuinely absent. Such records must be marked as requiring identity reconciliation before publication.
 
+
+
+### P0 safety hardening (2026-12-19)
+- The adapter now accepts seller SKU only from explicit `merchantSku` / `merchant_sku` fields. Generic `sku` and `code` are deliberately not treated as merchant SKU because their semantics are not established by the candidate Actor output contract.
+- Each normalized offer carries `ownershipVerified=true` only after its own offer row explicitly contains the configured merchant ID and passes exact-match filtering.
+- `assertCompleteMerchantSnapshot` remains a pagination/snapshot integrity check. It does not by itself authorize import.
+- New `assertImportableMerchantSnapshot` is the stricter import gate: exact merchant ownership plus non-empty explicit seller `merchantSku` are mandatory. A row with only Kaspi product ID, config SKU, generic SKU, or code is blocked from import.
+- Unit tests were added for missing seller SKU and ambiguous generic `sku` / `code` fields. They have not yet been executed in this environment; do not mark the gate as test-passed until CI or a local Node test run confirms it.
+
 ## Not yet implemented / not claimed
 - No live Kaspi endpoint is wired.
 - No full-catalog completeness is proven.
