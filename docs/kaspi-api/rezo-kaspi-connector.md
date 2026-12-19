@@ -86,11 +86,18 @@ This first implementation is transport-agnostic. It does **not** guess Kaspi's p
 - Expected interpretation: `myPrice != null` is evidence that the Actor sees a REZO offer for this product in Almaty; `myPrice == null` is inconclusive until the Actor's behavior and product/city matching are checked. Neither result establishes the REZO merchant SKU. Save the raw result and inspect whether the actual `merchantId=398005` offer is represented.
 - This one-product test is a schema/ownership smoke test only. It does not test catalog discovery or completeness.
 
+### Third-party SKU enrichment candidate: API Maxxing Product Details Actor
+- The Actor exposes a dedicated `productOffers` operation and its legal/data notes explicitly list `merchantSku` among fields that can occur in public Kaspi seller-offer data. This is the first published schema found in this research that explicitly names `merchantSku`.
+- Its `merchantIds` input is documented for the `productAvailability` stock-check operation, not as a filter for `productOffers`. For the offer test, retrieve the product's seller offers and filter the returned rows by exact `merchantId=398005` locally.
+- Controlled test for the known product: `operation=productOffers`, `productCode=120476063`, `cityId=750000000`, `maxItems=120`, then inspect whether the offer with `merchantId=398005` contains `merchantSku=120476063_201890721`. This tests a known mapping only; it is not a catalog discovery source.
+- The Actor is community-maintained and currently shows zero users/ratings on its public page. Treat it as an experimental field-validation source, not a trusted production dependency. It is also a separate paid Actor from Crawloop.
+- Reference: `https://apify.com/apimaxxing/kaspi-kz-product-details-scraper`.
+
 ### Candidate comparison and experiment order
 1. Test Crawloop first with `merchantIds=["398005"]`, Almaty, `maxItems=20`, `maxPagesPerQuery=2`, details and offers enabled. Inspect run logs/SUMMARY, product rows, seller offers, and whether the exact storefront URL is needed.
-2. Check whether every row is genuinely from REZO and whether the output provides a REZO seller SKU. `configSku` is not an acceptable substitute.
-3. Test Yadroo on the known product `120476063` with `myMerchantId=398005` as a separate seller-presence and data-quality check.
-4. Compare distinct product IDs and verified seller SKUs against an authoritative count/list from the REZO seller cabinet. Repeat the full scan and inspect stable pagination.
+2. Test API Maxxing `productOffers` for the known `productCode=120476063`; filter the result by exact `merchantId=398005` and verify whether `merchantSku=120476063_201890721` is actually returned.
+3. Test Yadroo on the same known product with `myMerchantId=398005` as an independent seller-presence and price check.
+4. Compare distinct product IDs and verified seller SKUs against an authoritative count/list from the REZO seller cabinet. Repeat the Crawloop full scan and inspect stable pagination.
 5. If the actors expose only Kaspi product IDs/config SKUs and no merchant SKU, do not silently use those as a seller SKU. Keep identity provisional and block production publication until a safe reconciliation source is found.
 6. A successful sample run proves connectivity and field shape only. It does not prove complete catalog coverage.
 
