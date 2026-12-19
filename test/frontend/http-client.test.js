@@ -97,18 +97,20 @@ test('client respects caller cancellation', async () => {
   const client = createHttpClient({
     timeoutMs: 1000,
     fetchImpl: async (_url, options) => new Promise((_resolve, reject) => {
+      if (options.signal.aborted) {
+        reject(new Error('aborted'));
+        return;
+      }
       options.signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
     }),
   });
 
-  const pending = client.request('/cancelled');
-  controller.abort();
-  // Caller cancellation is tested through the same external signal path.
-  await assert.rejects(client.request('/cancelled', { signal: controller.signal }), (error) => {
+  const pending = client.request('/cancelled', { signal: controller.signal });
+  setTimeout(() => controller.abort(), 1);
+  await assert.rejects(pending, (error) => {
     assert.ok(error instanceof HttpError);
     assert.equal(error.status, 0);
     assert.match(error.message, /отменён/);
     return true;
   });
-  await pending.catch(() => {});
 });
