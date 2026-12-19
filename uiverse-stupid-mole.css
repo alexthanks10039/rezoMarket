@@ -1,0 +1,71 @@
+/* From Uiverse.io by dylanharriscameron - https://uiverse.io/dylanharriscameron/stupid-mole-90
+ * MIT License, Copyright (c) dylanharriscameron (Dylan)
+ * Adapted for REZO MARKET: scoped animated surface treatment for storefront product cards and Studio/admin cards.
+ */
+@keyframes rezo-mole-blob-bounce {
+  0% { transform: translate(-100%, -100%) translate3d(0, 0, 0); }
+  25% { transform: translate(-100%, -100%) translate3d(100%, 0, 0); }
+  50% { transform: translate(-100%, -100%) translate3d(100%, 100%, 0); }
+  75% { transform: translate(-100%, -100%) translate3d(0, 100%, 0); }
+  100% { transform: translate(-100%, -100%) translate3d(0, 0, 0); }
+}
+
+/* Storefront product cards */
+.uiverse-mole-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.uiverse-mole-card::before,
+.admin-card::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  background: #ff0000;
+  opacity: 1;
+  filter: blur(12px);
+  pointer-events: none;
+  animation: rezo-mole-blob-bounce 5s infinite ease;
+}
+.uiverse-mole-card::after,
+.admin-card::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 5px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .95);
+  backdrop-filter: blur(24px);
+  outline: 2px solid rgba(255, 255, 255, .92);
+  pointer-events: none;
+}
+.uiverse-mole-card > * {
+  position: relative;
+  z-index: 1;
+}
+.uiverse-mole-card {
+  background: transparent;
+}
+
+/* Studio / admin cards use the same animated treatment without changing their content layout. */
+.admin-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.admin-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .uiverse-mole-card::before,
+  .admin-card::before {
+    animation: none;
+  }
+}
