@@ -10,14 +10,19 @@ const SESSION_STORAGE_KEY = 'rezo_market_shop_session';
 const LEGACY_SESSION_STORAGE_KEY = 'mir_salnikov_shop_session';
 
 const readSessionId = () => {
-  const current = localStorage.getItem(SESSION_STORAGE_KEY);
-  if (current) return current;
-  const legacy = localStorage.getItem(LEGACY_SESSION_STORAGE_KEY);
-  if (!legacy) return null;
-  // Preserve an existing server-side cart once; subsequent reads use the REZO key.
-  localStorage.setItem(SESSION_STORAGE_KEY, legacy);
-  localStorage.removeItem(LEGACY_SESSION_STORAGE_KEY);
-  return legacy;
+  try {
+    const current = localStorage.getItem(SESSION_STORAGE_KEY);
+    if (current) return current;
+    const legacy = localStorage.getItem(LEGACY_SESSION_STORAGE_KEY);
+    if (!legacy) return null;
+    // Preserve an existing server-side cart once; subsequent reads use the REZO key.
+    localStorage.setItem(SESSION_STORAGE_KEY, legacy);
+    localStorage.removeItem(LEGACY_SESSION_STORAGE_KEY);
+    return legacy;
+  } catch {
+    // Storage can be disabled by browser privacy settings; keep the session in memory.
+    return null;
+  }
 };
 
 let sessionId = readSessionId();
@@ -27,8 +32,12 @@ const createSessionId = () => `session_${Date.now()}_${Math.random().toString(36
 
 const saveSessionId = (id) => {
   sessionId = id;
-  localStorage.setItem(SESSION_STORAGE_KEY, id);
-  localStorage.removeItem(LEGACY_SESSION_STORAGE_KEY);
+  try {
+    localStorage.setItem(SESSION_STORAGE_KEY, id);
+    localStorage.removeItem(LEGACY_SESSION_STORAGE_KEY);
+  } catch {
+    // The cart remains usable for this tab even when persistent storage is unavailable.
+  }
 };
 
 const ensureSession = async () => {
@@ -42,16 +51,14 @@ const ensureSession = async () => {
 };
 
 export const initCart = async () => {
-  try {
-    const current = sessionId ? await fetchCartSession(sessionId) : null;
-    if (current && current.cart) {
-      currentCart = current.cart;
-      return currentCart;
-    }
-    return await ensureSession();
-  } catch (error) {
-    return await ensureSession();
+  // GET /cart/:sessionId already creates an empty cart when the session is new.
+  // Do not hide network/5xx failures by retrying with a second session.
+  const current = sessionId ? await fetchCartSession(sessionId) : null;
+  if (current?.cart) {
+    currentCart = current.cart;
+    return currentCart;
   }
+  return ensureSession();
 };
 
 export const getCart = () => currentCart || { items: [], totalAmount: 0, itemCount: 0 };
