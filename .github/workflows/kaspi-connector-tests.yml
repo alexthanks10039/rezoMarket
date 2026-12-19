@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/rezo-kaspi-connector-p0
+      - feature/kaspi-single-product-pipeline
     paths:
       - 'BOT TG/backend/src/shop/integrations/kaspi/**'
       - 'BOT TG/backend/test/unit/kaspi-merchant-catalog.test.js'
@@ -12,18 +13,24 @@ on:
       - 'BOT TG/backend/test/unit/kaspi-product-page.test.js'
       - 'BOT TG/backend/src/shop/routes.js'
       - 'BOT TG/backend/src/shop/catalog-import.service.js'
+      - 'BOT TG/backend/src/shop/kaspi-single-product-import.service.js'
+      - 'database/migrations/014_kaspi_product_media.sql'
       - 'BOT TG/backend/package.json'
       - 'BOT TG/backend/package-lock.json'
       - '.github/workflows/kaspi-connector-tests.yml'
   pull_request:
     branches:
       - main
+      - feature/rezo-kaspi-connector-p0
     paths:
       - 'BOT TG/backend/src/shop/integrations/kaspi/**'
       - 'BOT TG/backend/test/unit/kaspi-merchant-catalog.test.js'
       - 'BOT TG/backend/test/unit/kaspi-import-guard.test.js'
       - 'BOT TG/backend/test/unit/kaspi-public-client.test.js'
       - 'BOT TG/backend/src/shop/catalog-import.service.js'
+      - 'BOT TG/backend/src/shop/kaspi-single-product-import.service.js'
+      - 'database/migrations/014_kaspi_product_media.sql'
+      - 'BOT TG/backend/test/unit/kaspi-product-page.test.js'
       - 'BOT TG/backend/src/shop/routes.js'
       - 'BOT TG/backend/package.json'
       - 'BOT TG/backend/package-lock.json'
@@ -58,6 +65,7 @@ jobs:
         run: |
           node --check src/shop/integrations/kaspi/merchant-catalog.js
           node --check src/shop/catalog-import.service.js
+          node --check src/shop/kaspi-single-product-import.service.js
           node --check src/shop/routes.js
           node --check src/shop/integrations/kaspi/public-client.js
           node --check src/shop/integrations/kaspi/product-page.js

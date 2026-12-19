@@ -6,7 +6,7 @@ const decodeHtml = (value) => String(value || '')
   .replace(/&quot;/gi, '"')
   .replace(/&#39;|&apos;/gi, "'")
   .replace(/&lt;/gi, '<')
-  .replace(/&gt;/gi, ' ')
+  .replace(/&gt;/gi, '>')
   .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
   .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)));
 
@@ -68,22 +68,36 @@ export const parseKaspiProductPage = ({ html, expectedProductId, sourceUrl } = {
   if (!product || !productId) throw new Error('Kaspi Product JSON-LD was not found');
   if (expectedId && productId !== expectedId) throw new Error('Kaspi product page ID mismatch');
 
-  const description = plainText(product.description || '');
+  const description = plainText(product.description || '') || plainText(String(html).match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i)?.[1] || '');
   const attributes = parseAttributes(html);
+  const images = [];
+  const addImage = (candidate) => {
+    const raw = typeof candidate === 'string' ? candidate : candidate?.url || candidate?.contentUrl || candidate?.src;
+    if (!raw) return;
+    try { const parsed = new URL(raw, sourceUrl || 'https://kaspi.kz'); if (parsed.protocol === 'https:') images.push(parsed.href); } catch {}
+  };
+  const imageCandidates = Array.isArray(product.image) ? product.image : [product.image];
+  imageCandidates.forEach(addImage);
+  for (const match of String(html).matchAll(/<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]+content=["']([^"']+)["'][^>]*>/gi)) addImage(match[1]);
+  for (const match of String(html).matchAll(/<img\b[^>]*>/gi)) {
+    const tag = match[0];
+    const attrs = Object.fromEntries([...tag.matchAll(/([\w:-]+)=["']([^"']*)["']/g)].map((item) => [item[1].toLowerCase(), item[2]]));
+    for (const key of ['src','data-src','data-original','data-lazy-src']) addImage(attrs[key]);
+    for (const candidate of String(attrs.srcset || attrs['data-srcset'] || '').split(',')) addImage(candidate.trim().split(/\s+/)[0]);
+  }
+  const uniqueImages = [...new Set(images)];
   return {
     productId,
     title: plainText(product.name || ''),
     brand: plainText(typeof product.brand === 'string' ? product.brand : product.brand?.name || ''),
     description,
     attributes,
-    image: typeof product.image === 'string'
-      ? product.image
-      : Array.isArray(product.image)
-        ? (typeof product.image[0] === 'string' ? product.image[0] : product.image[0]?.url || null)
-        : product.image?.url || null,
+    images: uniqueImages,
+    image: uniqueImages[0] || null,
     sourceUrl: sourceUrl || null,
     descriptionFound: Boolean(description),
     attributesFound: Object.keys(attributes).length > 0,
+    imagesFound: uniqueImages.length > 0,
   };
 };
 

@@ -33,3 +33,15 @@ test('supports Kaspi /p/ links and Product entries inside JSON-LD @graph', () =>
   assert.equal(result.image, 'https://resources.cdn-kaspi.kz/img/tesori.jpg');
   assert.equal(result.descriptionFound, true);
 });
+
+test('extracts all Kaspi gallery images from JSON-LD and lazy-loaded HTML images', () => {
+  const galleryHtml = `<html><head><script type="application/ld+json">{"@type":"Product","productID":"120475999","name":"Tesori","description":"Полное описание","image":["https://resources.cdn-kaspi.kz/img/1.jpg","https://resources.cdn-kaspi.kz/img/2.jpg"]}</script><meta property="og:image" content="https://resources.cdn-kaspi.kz/img/3.jpg"></head><body><img data-src="https://resources.cdn-kaspi.kz/img/4.jpg"></body></html>`;
+  const result = parseKaspiProductPage({
+    html: galleryHtml,
+    expectedProductId: '120475999',
+    sourceUrl: 'https://kaspi.kz/p/tesori-120475999/',
+  });
+  assert.equal(result.images.length, 4);
+  assert.equal(result.imagesFound, true);
+  assert.equal(result.image, 'https://resources.cdn-kaspi.kz/img/1.jpg');
+});

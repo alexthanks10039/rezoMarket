@@ -13,6 +13,7 @@ import { sendOwnerLeadNotification } from '../telegram.service.js';
 import * as shopStore from './store.js';
 import * as shopDb from './db.js';
 import * as catalogImport from './catalog-import.service.js';
+import { importKaspiSingleProduct, getKaspiProductMedia } from './kaspi-single-product-import.service.js';
 import { requireAdminKey } from '../modules/shared/admin-auth.js';
 
 export const shopRouter = Router();
@@ -85,6 +86,24 @@ shopRouter.get('/api/shop/categories/:slug', async (req, res) => {
   } catch (error) {
     console.error('[shop.category.db_error]', error);
     return res.status(503).json({ success: false, message: 'Catalog database unavailable' });
+  }
+});
+
+
+shopRouter.get('/api/shop/media/:id', async (req, res) => {
+  try {
+    const media = await getKaspiProductMedia(req.params.id);
+    if (!media) return res.status(404).end();
+    res.set({
+      'Content-Type': media.mime_type,
+      'Content-Length': String(media.byte_size),
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    return res.status(200).send(media.content);
+  } catch (error) {
+    console.error('[shop.media.error]', error);
+    return res.status(503).end();
   }
 });
 
@@ -571,6 +590,26 @@ shopRouter.put('/api/admin/shop/imports/category-mappings', requireAdminKey, asy
     res.status(200).json({ success: true, mapping });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message || 'Category mapping failed' });
+  }
+});
+
+
+shopRouter.post('/api/admin/shop/imports/kaspi/single-product', requireAdminKey, async (req, res) => {
+  if (req.body?.confirm !== true) {
+    return res.status(400).json({ success: false, message: 'Explicit confirm=true is required to save and publish this product' });
+  }
+  try {
+    const product = await importKaspiSingleProduct(req.body || {});
+    return res.status(201).json({ success: true, product });
+  } catch (error) {
+    const status = /required|does not exist|did not extract|not allowed|unsupported|exceeds|mismatch|invalid/i.test(error.message) ? 422
+      : error.status === 429 ? 429 : 503;
+    return res.status(status).json({
+      success: false,
+      message: error.message || 'Kaspi single-product import failed',
+      rateLimited: error.rateLimited === true,
+      retryAfter: error.retryAfter || null,
+    });
   }
 });
 
