@@ -34,7 +34,8 @@ This first implementation is transport-agnostic. It does **not** guess Kaspi's p
 
 ### Strongest public-source candidate: Crawloop actor
 - The public `crawloop/kaspi-scraper` description says it accepts `merchantIds` and merchant URLs, reads public Kaspi catalog JSON endpoints, supports product details/specifications/gallery and seller offers, and paginates listings at 12 products per page with a configurable page cap.
-- Its current Actor page explicitly lists “Merchant catalog — All public listings for a Kaspi shop ID” and accepts `merchantIds`, `startUrls`, `productIds`, `scrapeProductDetails`, `scrapeOffers`, `maxOffersPerProduct` (up to 64), and `maxPagesPerQuery` (`0` means until empty). This makes it the first candidate for the full-storefront experiment, ahead of category-only search.
+- Its current Actor page explicitly lists “Merchant catalog — All public listings for a Kaspi shop ID” and accepts `merchantIds`, `startUrls`, `productIds`, `scrapeProductDetails`, `scrapeOffers`, `maxOffersPerProduct` (up to 500), and `maxPagesPerQuery` (`0` means until empty). This makes it the first candidate for the full-storefront experiment, ahead of category-only search.
+- The separate Input schema confirms `merchantIds` is specifically described as scraping that seller's public catalog; `startUrls` supports merchant profile URLs under `/shop/info/merchant/{id}/`. `maxItems` can be set up to 100,000; `maxPagesPerQuery` supports 0–200, where 0 means paginate until empty or the max-items cap.
 - The published output schema exposes product `id`, `configSku`, `url`, `title`, `brand`, `images`, `description`, `specifications`, `offers`, and `offersCount`. It does not document a seller-specific `merchantSku` field. `configSku` is a Kaspi configuration/variant identifier and must not be mistaken for REZO's seller SKU.
 - The actor page is explicit that it is unofficial, reads publicly accessible pages, and provides no warranty. Its visible community metrics are still very small (zero rating/reviews and two monthly active users at the time checked); this is an unverified dependency, not a production-grade SLA.
 - Candidate smoke input for REZO's storefront (one run, bounded output, details and offers enabled):
@@ -46,10 +47,10 @@ This first implementation is transport-agnostic. It does **not** guess Kaspi's p
   "maxPagesPerQuery": 2,
   "scrapeProductDetails": true,
   "scrapeOffers": true,
-  "maxOffersPerProduct": 64
+  "maxOffersPerProduct": 500
 }
 \`\`\`
-- This input is an experiment template taken from the documented fields, not a completed run. If the Actor ignores `merchantIds` unless a merchant URL is also supplied, the fallback is `startUrls` with the exact public storefront URL `https://kaspi.kz/shop/m/398005/products` and the same low caps. Confirm the run's SUMMARY/log and every returned product/offer before trusting the filter.
+- This input is an experiment template taken from the documented fields, not a completed run. If the Actor ignores `merchantIds` unless a merchant URL is also supplied, the documented merchant-profile URL shape is `https://kaspi.kz/shop/info/merchant/398005/address-tab/?merchantId=398005` (not the `/shop/m/{id}/products` storefront route) and can be passed in `startUrls` with the same low caps. Confirm the run's SUMMARY/log and every returned product/offer before trusting the filter.
 - This is a useful implementation reference and a candidate for a controlled coverage experiment, not a production dependency or a verified completeness guarantee. Its page describes a public-data scraper, not a Kaspi-supported seller-catalog API.
 - Acceptance experiment for merchant `398005`: run the merchant-specific input and compare the returned distinct product IDs + merchant SKUs against an authoritative REZO seller-cabinet export/count; sample-check product details and images; confirm every offer has `merchantId=398005`; repeat the scan to test stable pagination and disappearance handling. A capped/failed scan must never mark unseen products as removed.
 - Prefer implementing our own adapter/transport after observing and validating the public response contract. Do not copy third-party source code or depend on undocumented behavior without a separate license and operational review.
