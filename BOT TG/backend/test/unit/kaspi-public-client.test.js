@@ -156,3 +156,20 @@ test('resumes within the same Kaspi page from the supplied product offset', asyn
     assert.equal(result.offers[0].merchantSku, 'SKU-resume-here');
   } finally { globalThis.fetch = originalFetch; }
 });
+
+
+test('uses a conservative one-minute cooldown when Kaspi omits Retry-After', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const value = String(url);
+    if (value.includes('/pl/filters?')) return json({ data: { total: 12, limit: 12 } });
+    if (value.includes('/pl/results?')) return json({ data: [{ id: 'limited', title: 'Limited', shopLink: '/p/limited/' }] });
+    if (value.includes('/offer-view/offers/')) return json({ error: 'rate limited' }, 429);
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+  try {
+    const result = await discoverKaspiMerchantOffers({ limit: 1 });
+    assert.equal(result.rateLimited, true);
+    assert.equal(result.retryAfterMs, 60000);
+  } finally { globalThis.fetch = originalFetch; }
+});
