@@ -7,6 +7,7 @@ on:
     paths:
       - 'BOT TG/backend/src/shop/integrations/kaspi/**'
       - 'BOT TG/backend/test/unit/kaspi-merchant-catalog.test.js'
+      - 'BOT TG/backend/test/unit/kaspi-import-job-id.test.js'
       - 'BOT TG/backend/test/unit/kaspi-import-guard.test.js'
       - 'BOT TG/backend/test/unit/admin-auth.test.js'
       - 'BOT TG/backend/test/unit/kaspi-public-client.test.js'
