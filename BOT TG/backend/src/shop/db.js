@@ -61,7 +61,17 @@ export const getCategoryBySlug = async (slug) => {
 
 export const getCatalogFilters = async () => {
   if (databaseUnavailable()) return null;
-  const r = await pool.query("SELECT p.brand,p.material,p.appliance_type,p.compatibility,l.price FROM shop_products p LEFT JOIN LATERAL (SELECT pcl.price FROM product_channel_listings pcl WHERE pcl.product_id=p.id AND pcl.channel_id IN ('website','kaspi') ORDER BY CASE WHEN pcl.channel_id='website' THEN 0 ELSE 1 END LIMIT 1) l ON true WHERE p.is_active=true AND p.is_demo=false AND COALESCE(p.publication_status,'published')='published'");
+  const r = await pool.query(`SELECT p.brand,p.material,p.appliance_type,p.compatibility,l.price
+    FROM shop_products p
+    LEFT JOIN LATERAL (
+      SELECT pcl.price,pcl.external_url,pcl.channel_id
+      FROM product_channel_listings pcl
+      WHERE pcl.product_id=p.id AND pcl.channel_id IN ('website','kaspi')
+      ORDER BY ${catalogListingOrder}
+      LIMIT 1
+    ) l ON true
+    WHERE p.is_active=true AND p.is_demo=false
+      AND COALESCE(p.publication_status,'published')='published'`);
   if (!r.rows.length) return { brands: [], materials: [], applianceTypes: [], compatibility: [], minPrice: 0, maxPrice: 0 };
   const unique = a => [...new Set(a.flat().filter(Boolean).map(String))].sort((a,b)=>a.localeCompare(b,'ru'));
   const prices = r.rows.filter(x=>x.price != null).map(x=>Number(x.price)).filter(Number.isFinite);
@@ -97,7 +107,20 @@ export const getProductBySlug = async (slug) => {
 const loadCart = async (sessionId) => {
   const cartResult = await pool.query('SELECT * FROM shop_carts WHERE session_id=$1', [sessionId]);
   if (!cartResult.rows[0]) return null;
-  const itemsResult = await pool.query("SELECT ci.id,ci.product_id,ci.quantity,p.title,p.slug,p.sku,l.price,l.currency FROM shop_cart_items ci JOIN shop_products p ON p.id=ci.product_id LEFT JOIN product_channel_listings l ON l.product_id=p.id AND l.channel_id='website' WHERE ci.session_id=$1 AND p.is_active=true AND p.is_demo=false AND COALESCE(p.publication_status,'published')='published' ORDER BY ci.created_at", [sessionId]);
+  const itemsResult = await pool.query(`SELECT ci.id,ci.product_id,ci.quantity,p.title,p.slug,p.sku,
+      l.price,l.currency,l.channel_id AS purchase_channel
+    FROM shop_cart_items ci
+    JOIN shop_products p ON p.id=ci.product_id
+    LEFT JOIN LATERAL (
+      SELECT pcl.price,pcl.currency,pcl.channel_id,pcl.external_url
+      FROM product_channel_listings pcl
+      WHERE pcl.product_id=p.id AND pcl.channel_id IN ('website','kaspi')
+      ORDER BY ${catalogListingOrder}
+      LIMIT 1
+    ) l ON true
+    WHERE ci.session_id=$1 AND p.is_active=true AND p.is_demo=false
+      AND COALESCE(p.publication_status,'published')='published'
+    ORDER BY ci.created_at`, [sessionId]);
   const items = itemsResult.rows.map(x => ({ id:x.id, productId:x.product_id, title:x.title, slug:x.slug, sku:x.sku, price:Number(x.price||0), quantity:Number(x.quantity), currency:x.currency||'KZT' }));
   return { id:cartResult.rows[0].id, sessionId, items, itemCount:items.reduce((s,x)=>s+x.quantity,0), totalAmount:items.reduce((s,x)=>s+x.price*x.quantity,0) };
 };
