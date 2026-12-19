@@ -65,3 +65,34 @@ test('does not accept an offer with missing seller SKU', async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test('continues to the next catalog page to fill a verified sample', async () => {
+  const originalFetch = globalThis.fetch;
+  const seenPages = [];
+  globalThis.fetch = async (url) => {
+    const value = String(url);
+    if (value.includes('/pl/filters?')) return json({ data: { total: 13, limit: 12 } });
+    if (value.includes('/pl/results?')) {
+      const page = new URL(value).searchParams.get('page');
+      seenPages.push(page);
+      return page === '0'
+        ? json({ data: [{ id: 'empty-offer', title: 'No offer', shopLink: '/p/no-offer/' }] })
+        : json({ data: [{ id: 'valid-next-page', title: 'Verified offer', shopLink: '/p/verified-next-page/' }] });
+    }
+    if (value.includes('/offer-view/offers/empty-offer')) return json({ offers: [] });
+    if (value.includes('/offer-view/offers/valid-next-page')) return json({
+      offers: [{ merchantId: '398005', merchantSku: 'SKU-NEXT', price: 150 }],
+    });
+    throw new Error(`Unexpected URL: ${value}`);
+  };
+  try {
+    const result = await discoverKaspiMerchantOffers({ limit: 1 });
+    assert.deepEqual(seenPages, ['0', '1']);
+    assert.equal(result.offers.length, 1);
+    assert.equal(result.offers[0].merchantSku, 'SKU-NEXT');
+    assert.equal(result.pagesFetched, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
