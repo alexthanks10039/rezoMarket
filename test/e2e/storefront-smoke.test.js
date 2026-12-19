@@ -305,7 +305,10 @@ test('untrusted product titles render as text in cards and cart', async () => {
     productOverride: { ...product, title: maliciousTitle },
   });
   try {
-    const cardTitle = page.locator('.product-card h3').first();
+    await page.waitForFunction((expectedTitle) => (
+      Array.from(document.querySelectorAll('.product-card h3')).some(node => node.textContent === expectedTitle)
+    ), maliciousTitle);
+    const cardTitle = page.locator('.product-card h3').filter({ hasText: '<img src=x' }).first();
     await cardTitle.waitFor();
     assert.equal(await cardTitle.textContent(), maliciousTitle);
     assert.equal(await page.locator('.product-card img').count(), 0);
