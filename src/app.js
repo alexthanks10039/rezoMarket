@@ -575,7 +575,7 @@ const renderProductCard = (product) => {
       </div>
       ${marketplaceLinks.length ? renderMarketplaceActions(product, true) : ''}
       <div class="product-actions">
-        ${product.isDemo ? '<span class="demo-order-note">Демонстрационная позиция</span>' : kaspiOnly ? '<span class="demo-order-note">Покупка через Kaspi</span>' : '<button class="button button-sm button-secondary" data-action="add-to-cart" data-product-id="' + escapeHtml(product.id) + '"'>В корзину</button>'}
+        ${product.isDemo ? '<span class="demo-order-note">Демонстрационная позиция</span>' : kaspiOnly ? '<span class="demo-order-note">Покупка через Kaspi</span>' : '<button class="button button-sm button-secondary" data-action="add-to-cart" data-product-id="' + escapeHtml(product.id) + '">В корзину</button>'}
         ${product.isDemo ? '' : '<button class="button button-sm button-ghost" data-action="add-favorite" data-product-id="' + escapeHtml(product.id) + '" aria-label="Добавить в избранное">♡</button>'}
         <a class="product-details-link" data-link href="${escapeHtml(getRouteHref(`/product/${encodeURIComponent(product.slug)}`))}">Подробнее</a>
       </div>
