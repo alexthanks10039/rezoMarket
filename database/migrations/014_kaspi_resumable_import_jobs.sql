@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS kaspi_catalog_import_jobs (
   sample_limit integer NOT NULL DEFAULT 10 CHECK (sample_limit BETWEEN 1 AND 12),
   include_details boolean NOT NULL DEFAULT true,
   retry_at timestamptz,
+  lease_expires_at timestamptz,
   last_batch_id text REFERENCES catalog_import_batches(id) ON DELETE SET NULL,
   stats jsonb NOT NULL DEFAULT '{}'::jsonb,
   last_error text,
@@ -21,5 +22,7 @@ CREATE TABLE IF NOT EXISTS kaspi_catalog_import_jobs (
 
 CREATE INDEX IF NOT EXISTS idx_kaspi_import_jobs_status_retry
   ON kaspi_catalog_import_jobs(status, retry_at);
+CREATE INDEX IF NOT EXISTS idx_kaspi_import_jobs_lease
+  ON kaspi_catalog_import_jobs(status, lease_expires_at);
 CREATE INDEX IF NOT EXISTS idx_kaspi_import_jobs_updated
   ON kaspi_catalog_import_jobs(updated_at DESC);
