@@ -198,7 +198,11 @@ export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0, produc
       if (currentPage === page && productIndex < productOffset) continue;
       const product = products[productIndex];
       const productId = String(product?.id || '');
-      if (!productId || seenProductIds.has(productId)) continue;
+      if (!productId || seenProductIds.has(productId)) {
+        resumePage = currentPage;
+        resumeProductOffset = productIndex + 1;
+        continue;
+      }
       seenProductIds.add(productId);
       try {
         const offerPayload = {
