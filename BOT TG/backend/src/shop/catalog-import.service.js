@@ -483,7 +483,8 @@ const approveKaspiXmlImportBatch = async (client, batch, rowResult, operator) =>
       );
       imported += 1;
     } else {
-      // Only feed-owned price/stock/availability fields change for an existing product.
+      // A SKU present again in the full feed is active again. Curated content stays untouched.
+      await client.query('UPDATE shop_products SET is_active=true,updated_at=now() WHERE id=$1', [productId]);
       updated += 1;
     }
     const listing = await client.query(
