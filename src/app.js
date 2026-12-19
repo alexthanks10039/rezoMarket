@@ -473,7 +473,7 @@ const renderProductCard = (product) => {
   const card = document.createElement('article');
   const marketplaceLinks = getMarketplaceLinks(product);
   const kaspiOnly = product.purchaseChannel === 'kaspi';
-  card.className = 'product-card';
+  card.className = 'product-card uiverse-mole-card';
   card.innerHTML = `
     <a class="product-card-link" data-link href="${getRouteHref(`/product/${product.slug}`)}" aria-label="Подробнее: ${escapeHtml(product.title)}"></a>
     <div class="product-card-visual">
