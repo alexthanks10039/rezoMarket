@@ -602,7 +602,7 @@ shopRouter.post('/api/admin/shop/imports/kaspi/single-product', requireAdminKey,
     const product = await importKaspiSingleProduct(req.body || {});
     return res.status(201).json({ success: true, product });
   } catch (error) {
-    const status = /required|does not exist|did not extract|not allowed|unsupported|exceeds|mismatch|invalid/i.test(error.message) ? 422
+    const status = /required|missing|does not exist|did not extract|not allowed|unsupported|exceeds|mismatch|invalid/i.test(error.message) ? 422
       : error.status === 429 ? 429 : 503;
     return res.status(status).json({
       success: false,
