@@ -86,7 +86,8 @@ const formatItemsCount = (count) => {
 };
 
 const makePlaceholderImage = (label = 'Фото нет', width = 520, height = 360) => {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="#eef2fb"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#667085" font-family="Inter, sans-serif" font-size="24">${label}</text></svg>`;
+  const safeLabel = escapeHtml(label);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="#eef2fb"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#667085" font-family="Inter, sans-serif" font-size="24">${safeLabel}</text></svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 };
 
@@ -99,11 +100,14 @@ const isExternalPlaceholder = (url) => {
 };
 
 const getImageUrl = (url, label, width = 520, height = 360) => {
-  if (!url || isExternalPlaceholder(url)) {
-    return makePlaceholderImage(label, width, height);
-  }
-
-  return url;
+  if (typeof url !== 'string' || !url.trim() || isExternalPlaceholder(url)) return makePlaceholderImage(label, width, height);
+  const candidate = url.trim();
+  if (/^data:image\/(?:png|jpe?g|gif|webp|svg\+xml);/i.test(candidate)) return candidate;
+  try {
+    const parsed = new URL(candidate, window.location.origin);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.href;
+  } catch {}
+  return makePlaceholderImage(label, width, height);
 };
 
 
@@ -393,7 +397,7 @@ const renderEmptyState = (title, description, actionLabel, actionHref) => {
 };
 
 const renderHero = () => {
-  const categoriesHtml = state.categories.filter((category) => true).slice(0, 5).map((category) => `<a class="chip" data-link href="${getRouteHref(`/catalog/${category.slug}`)}">${category.title}</a>`).join('');
+  const categoriesHtml = state.categories.slice(0, 5).map((category) => `<a class="chip" data-link href="${escapeHtml(getRouteHref(`/catalog/${encodeURIComponent(category.slug)}`))}">${escapeHtml(category.title)}</a>`).join('');
 
   const hero = document.createElement('section');
   hero.className = 'hero-section';
@@ -442,7 +446,7 @@ const renderHero = () => {
 };
 
 const renderCategoryChips = () => {
-  const categoriesHtml = state.categories.filter((category) => true).slice(0, 5).map((category) => `<a class="chip" data-link href="${getRouteHref(`/catalog/${category.slug}`)}">${category.title}</a>`).join('');
+  const categoriesHtml = state.categories.slice(0, 5).map((category) => `<a class="chip" data-link href="${escapeHtml(getRouteHref(`/catalog/${encodeURIComponent(category.slug)}`))}">${escapeHtml(category.title)}</a>`).join('');
   const section = document.createElement('section');
   section.className = 'section section-chip-band';
   section.innerHTML = `
@@ -991,20 +995,20 @@ const renderCart = async () => {
       itemCard.className = 'cart-item';
       itemCard.innerHTML = `
         <div class="cart-item-info">
-          <div class="cart-item-image" style="background-image:url('${getImageUrl(item.image, 'Фото', 160, 120)}')"></div>
+          <div class="cart-item-image" style="background-image:url('${escapeHtml(getImageUrl(item.image, 'Фото', 160, 120))}')"></div>
           <div>
-            <h4>${item.title}</h4>
-            <p>${item.sku}</p>
+            <h4>${escapeHtml(item.title)}</h4>
+            <p>${escapeHtml(item.sku)}</p>
             <p>${formatPrice(item.price)} × ${item.quantity} = ${formatPrice(item.subtotal)}</p>
           </div>
         </div>
         <div class="cart-item-actions">
           <div class="cart-item-controls" aria-label="Количество товара">
-            <button class="button button-sm button-ghost quantity-button" data-action="decrease" data-id="${item.id}" aria-label="Уменьшить количество">-</button>
+            <button class="button button-sm button-ghost quantity-button" data-action="decrease" data-id="${escapeHtml(item.id)}" aria-label="Уменьшить количество">-</button>
             <span class="cart-item-quantity">${item.quantity}</span>
-            <button class="button button-sm button-ghost quantity-button" data-action="increase" data-id="${item.id}" aria-label="Увеличить количество">+</button>
+            <button class="button button-sm button-ghost quantity-button" data-action="increase" data-id="${escapeHtml(item.id)}" aria-label="Увеличить количество">+</button>
           </div>
-          <button class="button button-sm cart-remove-button" data-action="remove" data-id="${item.id}">Удалить</button>
+          <button class="button button-sm cart-remove-button" data-action="remove" data-id="${escapeHtml(item.id)}">Удалить</button>
         </div>
       `;
       itemsContainer.appendChild(itemCard);
