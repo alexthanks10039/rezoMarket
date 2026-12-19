@@ -7,7 +7,8 @@ test('CSS URL value remains quoted when URL contains CSS delimiters', () => {
   const value = cssUrl(payload);
   assert.equal(value, `url(${JSON.stringify(payload)})`);
   assert.match(value, /^url\("https:\/\//);
-  assert.equal((value.match(/url\(/g) || []).length, 1);
+  assert.ok(value.startsWith('url("'));
+  assert.ok(value.endsWith('")'));
 });
 
 test('CSS URL serialization escapes quotes and line breaks', () => {
