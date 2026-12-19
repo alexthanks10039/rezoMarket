@@ -27,7 +27,7 @@ jobs:
       - name: Check frontend JavaScript syntax and run unit tests
         run: npm test
       - name: Install Playwright
-        run: npm install --no-save --no-package-lock playwright@1.57.0
+        run: npm install --no-save --no-package-lock playwright@1.57.0 axe-core@4.10.3
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Start static storefront
