@@ -21,7 +21,7 @@ This checklist is the acceptance contract for storefront frontend completion. A 
 - [x] Automated viewport overflow check on home at 390, 360, 320 px.
 - [ ] Manual mobile review: 390, 360, 320 px; no clipped controls on every key page.
 - [ ] Keyboard-only navigation, visible focus, skip link, dialog focus/escape behaviour.
-- [x] Automated axe-core WCAG 2.1 A/AA scan on home page.
+- [x] Automated axe-core WCAG 2.1 A/AA scan on home, catalog, category, product, cart, selection, account and admin editor.
 - [ ] Manual screen reader review: landmarks, labels, status announcements and form errors.
 - [ ] `prefers-reduced-motion` respected; no essential information conveyed only by animation.
 - [ ] Header/footer/mobile navigation, direct URL open, back/forward, reload on nested routes.
