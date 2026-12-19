@@ -171,3 +171,29 @@ This integration must use **zero-cost components and execution paths only**. Do 
 5. Only after the free discovery path proves completeness and identity, connect it to preview-only import. Synchronization is a later stage and must not infer deletions from partial scans.
 
 No free public source has yet been proven to provide a complete REZO merchant catalog plus seller SKU. This remains the primary P0.1 research blocker.
+
+### Free open-source implementation audit (2026-12-19)
+
+The free-only requirement was applied to candidate code as well as hosted services. No external parser has been copied into REZO.
+
+| Repository | What the public code documents | Reuse decision |
+|---|---|---|
+| mkhamzanov/kaspi-parsing-examples | Python example for category-tree discovery through public /yml/main-navigation/.../desktop-menu and /yml/product-view/pl/filters. Root README declares MIT. Helper code sets verify=False and disables SSL warnings. It is a category parser, not a merchant inventory or seller-SKU importer. | Research reference only. Do not copy the insecure TLS setting. Category discovery alone cannot enumerate REZO offers. |
+| sup1p/kaspi-parse-product | Separate Python 3.13+/FastAPI/Playwright/PostgreSQL service. README claims product details and seller offers, but the repository root listing reviewed here does not expose a LICENSE file. | Do not copy or add as a second service. License is unverified; architecture duplicates existing Node/PostgreSQL backend. Its README does not establish full merchant-catalog discovery or seller SKU completeness. |
+| alrvmi/kaspi-parser | Small Go service retrieves seller offers for a known product/article ID and can paginate offers. README response example documents merchant name and price. Root listing reviewed here does not expose a LICENSE file. | Not a full catalog solution; merchant ID and merchant SKU are not documented in its output contract. Do not copy without license verification. |
+| abdymazhit/kaspi-analyser | Go-based Kaspi parser with more repository activity than the tiny examples; public root listing reviewed here does not expose a LICENSE file. | Candidate for further source review only. No evidence yet that it enumerates one merchant's full catalog or returns seller SKU. |
+
+### REZO runtime fit
+
+- Existing backend package declares Node.js 22 and already uses native platform APIs plus Express/PostgreSQL. Node 22 provides built-in fetch; the Kaspi connector should not add Python, Go, Playwright, Docker services, or paid infrastructure unless a proven technical need appears.
+- The existing backend dependency manifest does not list a dedicated scraping client. The preferred first experiment is a small isolated Node transport using built-in fetch, bounded timeouts, low concurrency, explicit response validation, and fixture-based tests. It must be enabled only for public, accessible endpoints whose terms and behavior have been reviewed.
+- The category-tree example suggests public catalog navigation data exists, but category discovery is not the same as merchant-filtered product discovery. The :allMerchants:398005 facet appears in third-party scraper documentation; it still needs direct, free verification against Kaspi's public response and cannot be treated as a complete inventory feed.
+- A public offers endpoint for a known product may reveal merchant IDs, names, and prices, but unless it returns a seller-scoped SKU, it cannot satisfy the strict REZO identity gate. The known 120476063 / 120476063_201890721 pair remains the control sample.
+
+### Updated free-only decision
+
+1. Do not use any hosted scraping Actor or metered third-party API.
+2. Do not import third-party code without a verified permissive license and a code/security review.
+3. Continue with the existing Node 22 backend and zero new runtime dependencies.
+4. First validate public category/search discovery and seller-offer response shapes using a small read-only experiment. No CAPTCHA bypass, private endpoints, cookies, or access-control circumvention.
+5. Until the response contains an exact seller identity and seller SKU, keep the connector in research/fixture mode. Do not claim full catalog coverage or enable publication.
