@@ -580,10 +580,9 @@ shopRouter.post('/api/admin/shop/imports/xml-preview', requireAdminKey,
   async (req, res) => {
     try {
       const parsed = catalogImport.parseKaspiXmlFeed(req.body);
-      const batch = await catalogImport.createCatalogImportPreview({
-        sourcePlatform: 'kaspi',
+      const batch = await catalogImport.createKaspiXmlImportPreview({
+        parsed,
         sourceUrl: `kaspi-feed://${parsed.merchantId}/${parsed.feedDate || 'undated'}`,
-        rows: parsed.rows,
         operator: 'admin',
       });
       return res.status(201).json({
