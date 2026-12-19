@@ -326,10 +326,11 @@ export const approveCatalogImportBatch = async (batchId, { operator = 'admin' } 
  * Server-side only entry point: data is fetched from Kaspi here, never accepted
  * from a browser payload. The public preview endpoint must call this function.
  */
-export const createKaspiCatalogImportPreview = async ({ limit = 12, page = 0, operator = 'admin' } = {}) => {
-  if (!Number.isInteger(limit) || limit < 1 || limit > 12) throw new Error('limit must be between 1 and 12 for resumable Kaspi page previews');
+export const createKaspiCatalogImportPreview = async ({ limit = 10, page = 0, operator = 'admin', includeDetails = true } = {}) => {
+  const maxLimit = includeDetails ? 10 : 12;
+  if (!Number.isInteger(limit) || limit < 1 || limit > maxLimit) throw new Error('limit must be between 1 and ' + maxLimit + ' for resumable Kaspi page previews');
   if (!Number.isInteger(page) || page < 0 || page > 1000) throw new Error('page must be between 0 and 1000');
-  const snapshot = await discoverKaspiMerchantOffers({ limit, page });
+  const snapshot = await discoverKaspiMerchantOffers({ limit, page, includeDetails });
   if (!snapshot.offers.length) throw new Error('Kaspi returned no verified REZO offers for this preview');
   for (const row of snapshot.offers) {
     if (row.merchantId !== '398005' || row.ownershipVerified !== true
@@ -357,6 +358,9 @@ export const createKaspiCatalogImportPreview = async ({ limit = 12, page = 0, op
       productsSeen: snapshot.productsSeen,
       verifiedOffers: snapshot.offers.length,
       rejected: snapshot.rejected,
+      detailsEnriched: snapshot.detailsEnriched || 0,
+      detailErrors: snapshot.detailErrors || [],
+      rateLimited: snapshot.rateLimited,
       completeCatalog: false,
     },
   };
