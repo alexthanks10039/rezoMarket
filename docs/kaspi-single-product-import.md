@@ -7,7 +7,7 @@ This is the first complete product-card pipeline. It uses the seller's own ACTIV
 1. Validates a Kaspi product URL and seller SKU/price/stock supplied from ACTIVE.xml.
 2. Fetches the public Kaspi product page without browser automation, CAPTCHA workarounds or redirect tricks.
 3. Extracts the title, brand, description, product characteristics and all discovered gallery image URLs.
-4. Downloads up to 8 original Kaspi images (maximum 5 MB each; only Kaspi image hosts and image MIME types).
+4. Downloads every discovered original Kaspi gallery image (maximum 5 MB each; only Kaspi image hosts and image MIME types).
 5. Writes image bytes into `shop_product_media` in Neon, not as hotlinks. Product cards receive stable same-site URLs at `/api/shop/media/:id`.
 6. Saves/updates the product and Kaspi channel listing in one database transaction.
 
