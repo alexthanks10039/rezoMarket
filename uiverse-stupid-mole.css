@@ -45,7 +45,6 @@
   pointer-events: none;
 }
 .uiverse-mole-card > * {
-  position: relative;
   z-index: 1;
 }
 .uiverse-mole-card {
@@ -59,7 +58,6 @@
   overflow: hidden;
 }
 .admin-card > * {
-  position: relative;
   z-index: 1;
 }
 
