@@ -28,7 +28,7 @@ export const canAccess=(role,method,path)=>{
   const route=String(path||'').split('?')[0].replace(/\/+$/,'')||'/'; const verb=String(method||'GET').toUpperCase();
   if(role==='owner') return true;
   if(role==='manager'){ if(/^\/api\/admin\/shop\/(?:settings|channels|imports|history)(?:\/|$)/.test(route)||verb==='DELETE') return false; const allowed=/^\/api\/admin\/shop\/(?:session|orders|products|categories|selection-requests|pages|media|analytics|customers|automation|notifications)(?:\/|$)/.test(route); return allowed&&isMethod(verb,['GET','POST','PUT','PATCH']); }
-  if(role==='editor'){ if(route==='/api/admin/shop/session') return isRead(verb); if(route==='/api/admin/shop/pages') return isMethod(verb,['GET','POST']); if(/^\/api\/admin\/shop\/pages\/[^/]+$/.test(route)) return isMethod(verb,['GET','PATCH']); if(route==='/api/admin/shop/media') return verb==='POST'; }
+  if(role==='editor'){ if(route==='/api/admin/shop/session') return isRead(verb); if(route==='/api/admin/shop/pages') return isMethod(verb,['GET','POST']); if(/^\\/api\\/admin\\/shop\\/pages\\/[^/]+(?:\\/versions)?$/.test(route)) return isMethod(verb,['GET','PATCH']); if(route==='/api/admin/shop/media') return verb==='POST'; }
   return false;
 };
 const isDevModeAllowed=()=>process.env.REZO_DEV_MODE==='true'&&['development','test','preview'].includes(String(process.env.REZO_ENVIRONMENT||'').toLowerCase());
