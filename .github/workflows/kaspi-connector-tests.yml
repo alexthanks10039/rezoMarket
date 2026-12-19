@@ -70,4 +70,3 @@ jobs:
           node --check src/shop/routes.js
           node --check src/shop/integrations/kaspi/public-client.js
           node --check src/shop/integrations/kaspi/product-page.js
-          node --check src/shop/integrations/kaspi/xml-offer.js
