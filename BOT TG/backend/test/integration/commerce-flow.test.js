@@ -169,6 +169,8 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
     assert.equal(authorizedRetry.response.status, 200);
     assert.equal(authorizedRetry.body.duplicate, true);
     assert.equal(authorizedRetry.body.order.id, createdOrder.id);
+    assert.equal(authorizedRetry.body.order.vendureOrderId, createdOrder.vendureOrderId);
+    assert.equal(authorizedRetry.body.order.vendureCurrencyCode, 'KZT');
     assert.equal(authorizedRetry.body.customerAccessToken, customerAccessToken);
   });
 
