@@ -64,9 +64,28 @@ jobs:
         run: bash infra/postgres/initdb/02-apply-shop-migrations.sh
       - name: Verify migration rerun and checksum protection
         run: bash infra/postgres/initdb/02-apply-shop-migrations.sh
+      - name: Verify applied migration checksums are immutable
+        run: |
+          altered_dir="$(mktemp -d)"
+          cp -R database/migrations/. "$altered_dir/"
+          printf '\\n-- intentional checksum mismatch test\\n' >> "$altered_dir/001_initial_commerce.sql"
+          if SHOP_MIGRATIONS_DIR="$altered_dir" bash infra/postgres/initdb/02-apply-shop-migrations.sh; then
+            echo "Expected migration checksum mismatch to stop deployment." >&2
+            exit 1
+          fi
+          rm -rf "$altered_dir"
       - name: Run live PostgreSQL schema and integrity tests
         working-directory: BOT TG/backend
         run: node --test test/integration/database-schema.test.js
+      - name: Verify PostgreSQL backup and restore
+        run: |
+          backup_file="$(mktemp)"
+          pg_dump --format=custom --file="$backup_file" "$DATABASE_URL"
+          createdb rezo_market_restore_test
+          pg_restore --no-owner --dbname=postgresql://postgres:postgres@127.0.0.1:5432/rezo_market_restore_test "$backup_file"
+          restored_count="$(psql postgresql://postgres:postgres@127.0.0.1:5432/rezo_market_restore_test -Atc 'SELECT count(*) FROM public.shop_schema_migrations')"
+          test "$restored_count" = "14"
+          rm -f "$backup_file"
       - name: Run backend unit regression tests
         working-directory: BOT TG/backend
         run: npm run test:unit
