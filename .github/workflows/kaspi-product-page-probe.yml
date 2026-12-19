@@ -2,16 +2,6 @@ name: Kaspi product detail dry run
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - feature/rezo-kaspi-connector-p0
-    paths:
-      - 'BOT TG/backend/src/shop/integrations/kaspi/product-page.js'
-      - 'BOT TG/backend/scripts/kaspi-product-detail-dry-run.mjs'
-      - 'BOT TG/backend/scripts/kaspi-enriched-sample-dry-run.mjs'
-      - 'BOT TG/backend/src/shop/integrations/kaspi/public-client.js'
-      - 'BOT TG/backend/test/unit/kaspi-product-page.test.js'
-      - '.github/workflows/kaspi-product-page-probe.yml'
 
 permissions:
   contents: read
@@ -19,9 +9,11 @@ permissions:
 jobs:
   product-detail-dry-run:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: feature/rezo-kaspi-connector-p0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
