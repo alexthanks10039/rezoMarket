@@ -197,3 +197,21 @@ The free-only requirement was applied to candidate code as well as hosted servic
 3. Continue with the existing Node 22 backend and zero new runtime dependencies.
 4. First validate public category/search discovery and seller-offer response shapes using a small read-only experiment. No CAPTCHA bypass, private endpoints, cookies, or access-control circumvention.
 5. Until the response contains an exact seller identity and seller SKU, keep the connector in research/fixture mode. Do not claim full catalog coverage or enable publication.
+### Additional free technical lead: public offers request contract
+
+Source reviewed: alrvmi/kaspi-parser, files internal/kaspi/client.go and models.go (source review only; repository root listing has no LICENSE file, so no code reuse).
+
+- The repository calls `POST https://kaspi.kz/yml/offer-view/offers/{productId}` with a JSON body containing `cityId`, `id`, `limit`, `page`, `sortOption`, and `merchantUID` (array).
+- Its response model includes `offersCount` and offer fields `merchantId`, `merchantName`, `merchantRating`, `merchantReviewsQty`, `price`, and delivery fields.
+- This is materially useful: the request contract includes a seller-filter parameter named `merchantUID`, and the response includes seller `merchantId`. It suggests a free, direct, read-only validation route for the already-known product `120476063` with the REZO merchant filter, if Kaspi currently accepts the documented-by-code request shape.
+- It does not expose `merchantSku` in the inspected response model and requires a known product ID. It therefore cannot discover the full REZO catalog or prove seller SKU mapping by itself.
+- The third-party implementation has reliability defects for production use: it hard-caps pages at 100, uses only 5 offers per page, continues after page failures (which can silently produce incomplete data), and its public output strips merchantId even though the internal response model has it. These behaviors must not be copied.
+- The source also sends a storefront city cookie and browser-like headers. Do not copy cookies or emulate browser identity automatically; first validate the current public contract and Kaspi access rules. No authentication or anti-bot bypass is permitted.
+
+### Next zero-cost validation sequence
+
+1. Use the known product `120476063` and city `750000000` to inspect whether the public offers request accepts `merchantUID=["398005"]` and returns an offer whose response `merchantId` is exactly `398005`.
+2. Compare that response against the known storefront pair and check whether any seller SKU is actually present in the raw offer JSON. Do not infer `merchantSku` from the product ID.
+3. If this succeeds, implement only a narrow Node 22 read-only offer lookup with strict timeout, response schema validation, and no retries that amplify load. Add fixtures from the observed response before enabling it.
+4. Separately investigate product discovery through Kaspi's public search/category results with the `:allMerchants:398005` facet. The offer endpoint alone is not a catalog enumerator.
+5. If either endpoint requires login, CAPTCHA, private credentials, or bypassing a block, stop and mark the route unsupported.
