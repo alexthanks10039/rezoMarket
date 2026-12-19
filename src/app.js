@@ -3,6 +3,7 @@ import { showGlobalLoader, hideGlobalLoader, mountLoader } from './uiverse-loade
 import * as adminP2 from './admin-p2.js?v=2.2.0';
 import * as cartStore from './cart-store.js?v=1.5.0';
 import { REZO_MARKET_PRODUCTS } from './rezo-market-products.js?v=1.5.0';
+import { observeCheckboxes } from './uiverse-checkbox.js?v=1.0.0';
 
 const appRoot = document.querySelector('#app');
 const APP_BASE_PATH = window.location.hostname === 'alexthanks10039.github.io' ? '/rezoMarket' : '';
@@ -2328,6 +2329,7 @@ const initRouter = () => {
 };
 
 export const initApp = async () => {
+  observeCheckboxes(document.documentElement);
   showGlobalLoader('Загружаем магазин…');
   syncViewportWidth();
   renderShell();
