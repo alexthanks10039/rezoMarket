@@ -36,7 +36,7 @@ test.after(async () => {
   await browser?.close();
 });
 
-const openMockedStore = async ({ failFirstOrder = false, productOverride = product } = {}) => {
+const openMockedStore = async ({ failFirstOrder = false, productOverride = product, categoryOverride = category } = {}) => {
   const context = await browser.newContext();
   const page = await context.newPage();
   const pageErrors = [];
@@ -70,7 +70,7 @@ const openMockedStore = async ({ failFirstOrder = false, productOverride = produ
     });
 
     if (path === '/api/shop/categories' && method === 'GET') {
-      return json({ items: [category] });
+      return json({ items: [categoryOverride] });
     }
     if (path === '/api/shop/products' && method === 'GET') {
       return json({ items: [productOverride], total: 1, page: 1, limit: 24 });
@@ -79,7 +79,7 @@ const openMockedStore = async ({ failFirstOrder = false, productOverride = produ
       return json({ product: productOverride });
     }
     if (path === '/api/shop/categories/test-category' && method === 'GET') {
-      return json({ category, products: [productOverride] });
+      return json({ category: categoryOverride, products: [productOverride] });
     }
     if (path === '/api/shop/filters' && method === 'GET') {
       return json({ brands: [] });
@@ -445,6 +445,30 @@ test('admin editor session exposes only permitted CMS module', async () => {
     assert.equal(await pageTitle.textContent(), '<img src=x onerror="window.__rezoAdminXss=true">');
     assert.equal(await page.locator('[data-admin-pages] img').count(), 0);
     assert.equal(await page.evaluate(() => window.__rezoAdminXss), undefined);
+    assert.deepEqual(pageErrors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('untrusted category titles render as text in catalog and category page', async () => {
+  const maliciousTitle = '<img src=x onerror="window.__rezoCategoryXss=true">';
+  const { context, page, pageErrors } = await openMockedStore({
+    categoryOverride: { ...category, title: maliciousTitle },
+  });
+  try {
+    await page.getByRole('link', { name: 'Каталог' }).first().click();
+    const categoryLink = page.locator('.catalog-sidebar').getByRole('link', { name: maliciousTitle });
+    await categoryLink.waitFor();
+    assert.equal(await categoryLink.textContent(), maliciousTitle);
+    assert.equal(await page.locator('.catalog-sidebar img').count(), 0);
+
+    await categoryLink.click();
+    const heading = page.locator('h1').first();
+    await heading.waitFor();
+    assert.equal(await heading.textContent(), maliciousTitle);
+    assert.equal(await page.locator('h1 img').count(), 0);
+    assert.equal(await page.evaluate(() => window.__rezoCategoryXss), undefined);
     assert.deepEqual(pageErrors, []);
   } finally {
     await context.close();
