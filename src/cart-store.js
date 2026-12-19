@@ -76,6 +76,7 @@ export const createCartStore = ({
   sessionId = readStoredSessionId();
 
   const ensureSession = async () => {
+    if (sessionId && currentCart) return currentCart;
     if (sessionPromise) return sessionPromise;
     sessionPromise = (async () => {
       if (!sessionId) persistSessionId(createId());
