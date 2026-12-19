@@ -1,7 +1,8 @@
 import { createHttpClient, HttpError } from './http-client.js';
 
-const metaApiBase = document.querySelector('meta[name="api-base"]')?.content?.trim();
-const API_BASE = metaApiBase || (window.location.protocol.startsWith('http') ? window.location.origin : 'http://127.0.0.1:3000');
+const metaApiBase = globalThis.document?.querySelector('meta[name="api-base"]')?.content?.trim();
+const browserLocation = globalThis.window?.location || globalThis.location;
+const API_BASE = metaApiBase || (browserLocation?.protocol?.startsWith('http') ? browserLocation.origin : 'http://127.0.0.1:3000');
 const { request } = createHttpClient({ baseUrl: API_BASE });
 
 const secureRandomHex = (byteLength = 32) => {
