@@ -255,6 +255,7 @@ const updateCartBadge = () => {
   const count = state.currentCart?.itemCount || 0;
   document.querySelectorAll('[data-cart-count]').forEach((badge) => {
     badge.textContent = count > 0 ? String(count) : '';
+    badge.setAttribute('aria-label', count > 0 ? `В корзине ${count} товаров` : 'Корзина пуста');
   });
 };
 
@@ -269,13 +270,14 @@ const setAppContent = (content) => {
 
 const renderShell = () => {
   appRoot.innerHTML = `
+    <a class="skip-link" href="#main-content">Перейти к содержимому</a>
     <header class="app-header">
       <div class="app-header-inner" data-app-header></div>
     </header>
     <div class="app-frame">
-      <main class="app-main" data-app-content></main>
+      <main id="main-content" class="app-main" data-app-content tabindex="-1"></main>
       <footer class="app-footer"></footer>
-      <nav class="mobile-nav" data-mobile-nav></nav>
+      <nav class="mobile-nav" data-mobile-nav aria-label="Навигация по сайту"></nav>
     </div>
     <button class="admin-launcher" type="button" aria-label="Открыть админ-панель">⚙</button>
     <div class="admin-backdrop" data-admin-backdrop>
@@ -399,7 +401,7 @@ const renderLoading = (message = 'Загрузка...') => {
     <div class="loading-dot-grid">
       <span></span><span></span><span></span>
     </div>
-    <p>${message}</p>
+    <p>${escapeHtml(message)}</p>
   `;
   return element;
 };
@@ -2384,6 +2386,8 @@ const handleAddToCart = async (productId) => {
 const showToast = (message, type = 'success') => {
   const toast = document.createElement('div');
   toast.className = `toast toast-${type}`;
+  toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+  toast.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite');
   toast.textContent = message;
   document.body.appendChild(toast);
   setTimeout(() => toast.remove(), 3200);
