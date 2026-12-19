@@ -106,3 +106,53 @@ test('stops immediately on 429 and exposes the server retry delay', async () => 
     assert.equal(result.rejected.length, 1);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+
+test('returns a resumable product cursor after 429 without retrying the blocked request', async () => {
+  const originalFetch = globalThis.fetch;
+  const requestedOffers = [];
+  globalThis.fetch = async (url) => {
+    const value = String(url);
+    if (value.includes('/pl/filters?')) return json({ data: { total: 24, limit: 12 } });
+    if (value.includes('/pl/results?')) return json({ data: [
+      { id: 'first', title: 'First', shopLink: '/p/first/' },
+      { id: 'second', title: 'Second', shopLink: '/p/second/' },
+    ] });
+    if (value.includes('/offer-view/offers/')) {
+      requestedOffers.push(value.split('/').pop());
+      return json({ error: 'rate limited' }, 429, { 'retry-after': '1800' });
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+  try {
+    const result = await discoverKaspiMerchantOffers({ limit: 2 });
+    assert.deepEqual(requestedOffers, ['first']);
+    assert.deepEqual(result.resume, { page: 0, productOffset: 0 });
+    assert.equal(result.retryAfterMs, 1800000);
+    assert.equal(result.retryAt !== null, true);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('resumes within the same Kaspi page from the supplied product offset', async () => {
+  const originalFetch = globalThis.fetch;
+  const requestedOffers = [];
+  globalThis.fetch = async (url) => {
+    const value = String(url);
+    if (value.includes('/pl/filters?')) return json({ data: { total: 24, limit: 12 } });
+    if (value.includes('/pl/results?')) return json({ data: [
+      { id: 'already-processed', title: 'First', shopLink: '/p/first/' },
+      { id: 'resume-here', title: 'Second', shopLink: '/p/second/' },
+    ] });
+    if (value.includes('/offer-view/offers/')) {
+      const id = value.split('/').pop();
+      requestedOffers.push(id);
+      return json({ offers: [{ merchantId: '398005', merchantSku: `SKU-${id}`, price: 100 }] });
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+  try {
+    const result = await discoverKaspiMerchantOffers({ limit: 1, page: 0, productOffset: 1 });
+    assert.deepEqual(requestedOffers, ['resume-here']);
+    assert.equal(result.offers[0].merchantSku, 'SKU-resume-here');
+  } finally { globalThis.fetch = originalFetch; }
+});
