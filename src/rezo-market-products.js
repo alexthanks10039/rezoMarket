@@ -51,5 +51,47 @@ export const REZO_MARKET_PRODUCTS = [
     "description": "Базовая юбка-трапеция миди с эластичной посадкой. Производство: Турция.",
     "url": "https://kaspi.kz/shop/p/jubka-trapetsija-mzr-collection-044478-chernyi-m-117651691/",
     "art": "skirt"
+  },
+  {
+    "id": "120475999_939488747",
+    "slug": "tesori-thalassotherapy-fabric-conditioner-760",
+    "title": "Tesori d’Oriente кондиционер Талассотерапия 760 мл",
+    "subtitle": "Кондиционер для белья · 760 мл",
+    "price": 3100,
+    "sku": "120475999_939488747",
+    "brand": "tesori-1",
+    "category": "Дом и уход",
+    "description": "Товар импортирован из фида Kaspi. Название, цена и остаток взяты из предоставленного XML.",
+    "inStock": true,
+    "stockCount": 2,
+    "kaspiFeed": {"merchantId":"398005","storeId":"398005_PP1","cityId":"750000000","preOrder":0,"available":"yes"},
+    "art": "bottle"
+  },
+  {
+    "id": "711425753",
+    "slug": "bella-roza-smooth-white-85b",
+    "title": "Bella Roza гладкий белый 85B",
+    "subtitle": "Бельё · размер 85B · белый",
+    "price": 3500,
+    "sku": "711425753",
+    "brand": "bella-roza",
+    "category": "Одежда",
+    "description": "Товар импортирован из фида Kaspi. Название, цена и остаток взяты из предоставленного XML.",
+    "inStock": true,
+    "stockCount": 2,
+    "kaspiFeed": {"merchantId":"398005","storeId":"398005_PP1","cityId":"750000000","preOrder":0,"available":"yes"}
+  },
+  {
+    "id": "114527112_615108946",
+    "slug": "sneznoe-kruzevo-cap-universal",
+    "title": "Колпак Колпак, шапка размер универсальный, 1 шт",
+    "subtitle": "Головной убор · универсальный размер",
+    "price": null,
+    "sku": "114527112_615108946",
+    "brand": "sneznoe-kruzevo",
+    "category": "Одежда",
+    "description": "Карточка добавлена по неполному фрагменту XML. Цена и наличие пока не указаны.",
+    "inStock": false,
+    "kaspiFeed": {"merchantId":"398005","cityId":"750000000","available":null,"stockCount":null,"preOrder":null}
   }
 ];
