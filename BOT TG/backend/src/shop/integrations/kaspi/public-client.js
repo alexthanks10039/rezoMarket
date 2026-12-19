@@ -123,7 +123,8 @@ export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0 } = {})
   let productsSeen = 0;
   let pagesFetched = 0;
   let rateLimited = false;
-  const remainingPages = Math.max(0, Math.ceil(total / pageSize) - page);\n  const maxDiscoveryPages = Math.min(remainingPages, Math.max(5, Math.ceil(limit / pageSize)));
+  const remainingPages = Math.max(0, Math.ceil(total / pageSize) - page);
+  const maxDiscoveryPages = Math.min(remainingPages, Math.max(5, Math.ceil(limit / pageSize)));
 
   for (let currentPage = page; currentPage < page + maxDiscoveryPages && result.length < limit && !rateLimited; currentPage += 1) {
     const searchUrl = new URL(SEARCH_URL);
