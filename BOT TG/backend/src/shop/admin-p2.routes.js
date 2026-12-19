@@ -120,7 +120,10 @@ adminP2Router.patch('/api/admin/shop/orders/:id/status', async (req, res) => {
       if (!existing.rowCount) return res.status(404).json({ success:false,message:'Order not found' });
       return res.json({ success:true, order:existing.rows[0], unchanged:true, notification:{sent:false,reason:'status_unchanged'} });
     }
-    const notification = await notifyOrderStatusChange(result.rows[0]).catch(error => ({ sent:false,error:error.message }));
+    const notification = await notifyOrderStatusChange(result.rows[0]).catch(error => {
+      console.error('[shop.order.status_notification]', error);
+      return { sent:false, error:'Notification failed' };
+    });
     return res.json({ success:true, order:result.rows[0], notification });
   } catch (error) { return fail(res,error,'Order status update failed'); }
 });
