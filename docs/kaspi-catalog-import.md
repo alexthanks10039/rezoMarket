@@ -84,6 +84,8 @@ API contracts:
 
 ## P0 implementation status
 
+Validation is run in CI for the PR head; the isolated Neon Preview DB remains the only permitted import target.
+
 - [x] Import CSV/JSON payload from the admin UI.
 - [x] Dry-run preview with counts and row-level errors.
 - [x] Persistent Kaspi-to-store category mapping.
