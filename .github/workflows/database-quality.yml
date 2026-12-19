@@ -68,7 +68,7 @@ jobs:
         run: |
           altered_dir="$(mktemp -d)"
           cp -R database/migrations/. "$altered_dir/"
-          printf '\\n-- intentional checksum mismatch test\\n' >> "$altered_dir/001_initial_commerce.sql"
+          printf '\n-- intentional checksum mismatch test\n' >> "$altered_dir/001_initial_commerce.sql"
           if SHOP_MIGRATIONS_DIR="$altered_dir" bash infra/postgres/initdb/02-apply-shop-migrations.sh; then
             echo "Expected migration checksum mismatch to stop deployment." >&2
             exit 1
