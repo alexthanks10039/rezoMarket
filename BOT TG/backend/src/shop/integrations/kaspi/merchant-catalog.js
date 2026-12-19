@@ -26,7 +26,8 @@ const normalizeOffer = (offer, product, merchantId) => {
   if (!actualMerchantId || actualMerchantId !== merchantId) return null;
 
   const productId = text(first(product?.id, product?.productId, product?.product_id, offer?.productId, offer?.product_id));
-  const merchantSku = text(first(offer?.merchantSku, offer?.merchant_sku, offer?.sku, offer?.code));
+  // Only accept explicitly seller-scoped SKU fields. Generic sku/code can be a Kaspi product/config code.
+  const merchantSku = text(first(offer?.merchantSku, offer?.merchant_sku));
   const title = text(first(product?.title, product?.name, offer?.title, offer?.name));
   const images = asArray(first(product?.images, product?.imageUrls, product?.image_urls))
     .map((image) => typeof image === 'string' ? image : first(image?.url, image?.src))
@@ -35,6 +36,7 @@ const normalizeOffer = (offer, product, merchantId) => {
   return {
     source: 'kaspi',
     merchantId: actualMerchantId,
+    ownershipVerified: true,
     merchantSku: merchantSku || null,
     kaspiProductId: productId || null,
     configSku: text(first(product?.configSku, product?.config_sku)) || null,
@@ -143,6 +145,24 @@ export const assertCompleteMerchantSnapshot = (snapshot, expectedMerchantId) => 
   for (const offer of snapshot.offers) {
     if (text(offer.merchantId) !== text(expectedMerchantId)) throw new Error('Foreign merchant offer detected');
     if (!offer.merchantSku && !offer.kaspiProductId) throw new Error('Offer has no stable identity');
+  }
+  return true;
+};
+
+
+/**
+ * Final safety gate before a REZO offer can enter the import preview.
+ * Product-level IDs/configuration SKUs are not substitutes for seller SKU.
+ */
+export const assertImportableMerchantSnapshot = (snapshot, expectedMerchantId) => {
+  assertCompleteMerchantSnapshot(snapshot, expectedMerchantId);
+  for (const [index, offer] of snapshot.offers.entries()) {
+    if (offer.ownershipVerified !== true || text(offer.merchantId) !== text(expectedMerchantId)) {
+      throw new Error(`Offer ${index + 1} has no verified REZO merchant ownership`);
+    }
+    if (!text(offer.merchantSku)) {
+      throw new Error(`Offer ${index + 1} has no verified merchantSku; import is blocked`);
+    }
   }
   return true;
 };
