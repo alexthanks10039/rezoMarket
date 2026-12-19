@@ -73,7 +73,7 @@ test('continues to the next catalog page to fill a verified sample', async () =>
     throw new Error(`Unexpected URL: ${value}`);
   };
   try {
-    const result = await discoverKaspiMerchantOffers({ limit: 1 });
+    const result = await discoverKaspiMerchantOffers({ limit: 13 });
     assert.deepEqual(seenPages, ['0', '1']);
     assert.equal(result.offers.length, 1);
     assert.equal(result.offers[0].merchantSku, 'SKU-NEXT');
