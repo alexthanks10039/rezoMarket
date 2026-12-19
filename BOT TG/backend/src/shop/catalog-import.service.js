@@ -352,9 +352,11 @@ export const runKaspiCatalogImportJob = async (jobId, { operator = 'admin' } = {
   if (!pool) throw new Error('Catalog database is not configured');
   const claimed = await pool.query(
     `UPDATE kaspi_catalog_import_jobs
-     SET status='running',last_error=NULL,updated_at=now()
-     WHERE id=$1 AND status IN ('ready','waiting_rate_limit')
-       AND (retry_at IS NULL OR retry_at <= now())
+     SET status='running',last_error=NULL,lease_expires_at=now() + interval '15 minutes',updated_at=now()
+     WHERE id=$1 AND (
+       (status IN ('ready','waiting_rate_limit') AND (retry_at IS NULL OR retry_at <= now()))
+       OR (status='running' AND lease_expires_at < now())
+     )
      RETURNING *`,
     [String(jobId || '')],
   );
@@ -390,7 +392,7 @@ export const runKaspiCatalogImportJob = async (jobId, { operator = 'admin' } = {
     const updated = await pool.query(
       `UPDATE kaspi_catalog_import_jobs
        SET status=$2,next_page=$3,product_offset=$4,last_batch_id=$5,
-           retry_at=NULL,stats=$6::jsonb,updated_at=now(),
+           retry_at=NULL,lease_expires_at=NULL,stats=$6::jsonb,updated_at=now(),
            completed_at=CASE WHEN $2='completed' THEN now() ELSE NULL END
        WHERE id=$1 RETURNING *`,
       [job.id, status, cursor.page, cursor.productOffset, batch.id, JSON.stringify({
@@ -408,14 +410,14 @@ export const runKaspiCatalogImportJob = async (jobId, { operator = 'admin' } = {
       await pool.query(
         `UPDATE kaspi_catalog_import_jobs
          SET status='waiting_rate_limit',next_page=$2,product_offset=$3,
-             retry_at=$4,last_error=$5,updated_at=now()
+             retry_at=$4,lease_expires_at=NULL,last_error=$5,updated_at=now()
          WHERE id=$1`,
         [job.id, error.resume.page, error.resume.productOffset, retryAt, error.message],
       );
       error.jobId = job.id;
     } else {
       await pool.query(
-        `UPDATE kaspi_catalog_import_jobs SET status='failed',last_error=$2,updated_at=now() WHERE id=$1`,
+        `UPDATE kaspi_catalog_import_jobs SET status='failed',lease_expires_at=NULL,last_error=$2,updated_at=now() WHERE id=$1`,
         [job.id, String(error.message || 'Kaspi import job failed').slice(0, 1000)],
       );
     }
