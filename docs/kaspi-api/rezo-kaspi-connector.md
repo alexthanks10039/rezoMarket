@@ -215,3 +215,11 @@ Source reviewed: alrvmi/kaspi-parser, files internal/kaspi/client.go and models.
 3. If this succeeds, implement only a narrow Node 22 read-only offer lookup with strict timeout, response schema validation, and no retries that amplify load. Add fixtures from the observed response before enabling it.
 4. Separately investigate product discovery through Kaspi's public search/category results with the `:allMerchants:398005` facet. The offer endpoint alone is not a catalog enumerator.
 5. If either endpoint requires login, CAPTCHA, private credentials, or bypassing a block, stop and mark the route unsupported.
+
+### P0.2 — import-boundary hardening (2026-12-19)
+- The catalog import normalizer now rejects Kaspi rows unless merchant ID is exactly the REZO merchant `398005`, `ownershipVerified=true`, a seller `merchantSku` exists, and a raw seller-offer object independently carries the same merchant ID and SKU.
+- Generic `sku` / `code` fields remain insufficient. The Kaspi seller SKU is mapped to the internal product SKU and channel `external_sku`; the Kaspi product ID remains a separate external product identifier.
+- Approval repeats the ownership/SKU checks immediately before database writes. A malformed or edited preview row is skipped rather than published.
+- Existing-product matching is now seller-scoped: it requires `last_source_snapshot.merchantId=398005` and matches by product ID, URL, or seller SKU. Shared Kaspi product IDs can no longer cause a cross-seller update.
+- Added unit tests for exact merchant match, foreign seller, missing ownership proof, generic SKU ambiguity, missing product ID, raw-offer mismatch, and missing raw-offer evidence.
+- These checks harden the import boundary; they do not create a live Kaspi transport or prove that Kaspi returns the raw seller SKU. Live import remains blocked until a real public response is independently validated.
