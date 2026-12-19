@@ -1041,29 +1041,28 @@ const renderCart = async () => {
 
     itemsContainer.addEventListener('click', async (event) => {
       const button = event.target.closest('button');
-      if (!button) return;
+      if (!button || button.disabled) return;
       const action = button.dataset.action;
       const itemId = button.dataset.id;
-      if (action === 'decrease') {
-        const item = cart.items.find((item) => item.id === itemId);
-        if (item && item.quantity > 1) {
-          await cartStore.updateItem(itemId, item.quantity - 1);
-          await refreshCart();
-          renderCart();
+      const item = cart.items.find((entry) => entry.id === itemId);
+      if (!item || !['decrease', 'increase', 'remove'].includes(action)) return;
+      if (action === 'decrease' && item.quantity <= 1) return;
+
+      button.disabled = true;
+      try {
+        if (action === 'decrease') await cartStore.updateItem(itemId, item.quantity - 1);
+        if (action === 'increase') await cartStore.updateItem(itemId, item.quantity + 1);
+        if (action === 'remove') await cartStore.removeItem(itemId);
+        const loaded = await refreshCart();
+        if (!loaded) {
+          showToast('Не удалось обновить корзину. Повторите попытку.', 'error');
+          button.disabled = false;
+          return;
         }
-      }
-      if (action === 'increase') {
-        const item = cart.items.find((item) => item.id === itemId);
-        if (item) {
-          await cartStore.updateItem(itemId, item.quantity + 1);
-          await refreshCart();
-          renderCart();
-        }
-      }
-      if (action === 'remove') {
-        await cartStore.removeItem(itemId);
-        await refreshCart();
-        renderCart();
+        await renderCart();
+      } catch (error) {
+        button.disabled = false;
+        showToast(error.message || 'Не удалось обновить корзину', 'error');
       }
     });
   }
@@ -1086,9 +1085,14 @@ const renderCart = async () => {
   const orderForm = section.querySelector('[data-order-form]');
   bindPhoneValidation(orderForm);
   orderForm.addEventListener('submit', async (event) => {
-    if (!orderForm.reportValidity()) { event.preventDefault(); return; }
     event.preventDefault();
+    const submitButton = orderForm.querySelector('button[type="submit"]');
+    if (submitButton?.disabled || !orderForm.reportValidity()) return;
     if (!cart.items.length) return;
+    if (submitButton) {
+      submitButton.disabled = true;
+      submitButton.textContent = 'Отправляем заказ…';
+    }
     const form = event.target;
     const formData = new FormData(form);
     const payload = {
@@ -1122,8 +1126,11 @@ const renderCart = async () => {
       setAppContent(renderOrderSuccess(response.order));
       updateCartBadge();
     } catch (error) {
-      const errorCard = renderEmptyState('Не удалось оформить заказ', error.message, 'Попробовать снова', '/cart');
-      setAppContent(errorCard);
+      if (submitButton) {
+        submitButton.disabled = false;
+        submitButton.textContent = 'Оформить заказ без оплаты';
+      }
+      showToast(error.message || 'Не удалось оформить заказ. Проверьте соединение и повторите попытку.', 'error');
     }
   });
 };
@@ -1779,17 +1786,23 @@ const parseImportCsv = (source) => {
 };
 
 const adminRequest = async (path, options = {}) => {
-  const devMode = sessionStorage.getItem('rezo_market_dev_mode') === 'enabled';
-  const token = sessionStorage.getItem('rezo_market_admin_session') || '';
+  let devMode = false;
+  let token = '';
+  try {
+    devMode = sessionStorage.getItem('rezo_market_dev_mode') === 'enabled';
+    token = sessionStorage.getItem('rezo_market_admin_session') || '';
+  } catch {
+    throw new Error('Хранилище браузера недоступно. Разрешите его для входа в админ-панель.');
+  }
   if (!devMode && !token) throw new Error('Войдите по логину и паролю или включите Dev Mode в тестовой среде');
-  const response = await fetch(`${api.getApiBase()}${path}`, {
+  const result = await api.request(path, {
     ...options,
-    headers: { 'Content-Type': 'application/json', ...(devMode ? { 'x-admin-dev-mode': 'true' } : { 'x-admin-session': token }), ...(options.headers || {}) },
+    headers: {
+      ...(options.headers || {}),
+      ...(devMode ? { 'x-admin-dev-mode': 'true' } : { 'x-admin-session': token }),
+    },
   });
-  const text = await response.text();
-  let result = {};
-  try { result = JSON.parse(text || '{}'); } catch { result = { message: text }; }
-  if (!response.ok || result.success === false) throw new Error(result.message || 'Ошибка запроса');
+  if (result?.success === false) throw new Error(result.message || 'Ошибка запроса');
   return result;
 };
 
