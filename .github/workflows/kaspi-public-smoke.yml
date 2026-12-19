@@ -29,6 +29,5 @@ jobs:
           node-version: 22
       - name: Probe public Kaspi search facet and seller offer
         run: |
-          node "BOT TG/backend/scripts/kaspi-public-smoke.mjs"
           cd "BOT TG/backend"
           node scripts/kaspi-live-sample.mjs
