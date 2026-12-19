@@ -1,0 +1,20 @@
+name: Kaspi product page probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  product-page-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Probe one public product page (read-only)
+        working-directory: BOT TG/backend
+        run: node scripts/kaspi-product-page-probe.mjs
