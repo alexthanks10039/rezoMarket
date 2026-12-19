@@ -45,3 +45,13 @@ test('extracts all Kaspi gallery images from JSON-LD and lazy-loaded HTML images
   assert.equal(result.imagesFound, true);
   assert.equal(result.image, 'https://resources.cdn-kaspi.kz/img/1.jpg');
 });
+
+test('extracts category from Kaspi BreadcrumbList JSON-LD', () => {
+  const categoryHtml = `<script type="application/ld+json">{"@graph":[{"@type":"BreadcrumbList","itemListElement":[{"position":1,"name":"Главная"},{"position":2,"name":"Бытовая химия"}]},{"@type":"Product","productID":"120475999","name":"Tesori","description":"Описание","image":"https://resources.cdn-kaspi.kz/img/tesori.jpg"}]}</script>`;
+  const result = parseKaspiProductPage({
+    html: categoryHtml,
+    expectedProductId: '120475999',
+    sourceUrl: 'https://kaspi.kz/p/tesori-120475999/',
+  });
+  assert.equal(result.category, 'Бытовая химия');
+});
