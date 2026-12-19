@@ -41,30 +41,30 @@ for migration in "${migration_files[@]}"; do
   checksum="$(sha256sum "$migration" | awk '{print $1}')"
 
   cat > "$runner_file" <<SQL
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 SELECT pg_advisory_lock(hashtext('rezo_market_shop_schema_migrations'));
 SELECT EXISTS (
   SELECT 1 FROM public.shop_schema_migrations WHERE name = :'migration_name'
-) AS migration_exists \\gset
-\\if :migration_exists
+) AS migration_exists \gset
+\if :migration_exists
   SELECT rtrim(checksum) AS existing_checksum
   FROM public.shop_schema_migrations
-  WHERE name = :'migration_name' \\gset
-  SELECT (:'existing_checksum' = :'migration_checksum') AS checksum_matches \\gset
-  \\if :checksum_matches
-    \\echo "Skipping already applied migration: $name"
-  \\else
-    \\echo "Checksum mismatch for applied migration: $name"
-    \\quit 1
-  \\endif
-\\else
+  WHERE name = :'migration_name' \gset
+  SELECT (:'existing_checksum' = :'migration_checksum') AS checksum_matches \gset
+  \if :checksum_matches
+    \echo "Skipping already applied migration: $name"
+  \else
+    \echo "Checksum mismatch for applied migration: $name"
+    \quit 1
+  \endif
+\else
   BEGIN;
-  \\i '$migration'
+  \i '$migration'
   INSERT INTO public.shop_schema_migrations(name, checksum)
   VALUES (:'migration_name', :'migration_checksum');
   COMMIT;
-  \\echo "Applied migration: $name"
-\\endif
+  \echo "Applied migration: $name"
+\endif
 SELECT pg_advisory_unlock(hashtext('rezo_market_shop_schema_migrations'));
 SQL
 
