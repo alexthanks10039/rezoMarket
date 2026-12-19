@@ -12,6 +12,8 @@ test('manager can work with commerce, CRM and automation', () => {
   assert.equal(canAccess('manager', 'POST', '/api/admin/shop/customers/customer_1/notes'), true);
   assert.equal(canAccess('manager', 'PATCH', '/api/admin/shop/automation/tasks/task_1'), true);
   assert.equal(canAccess('manager', 'PATCH', '/api/admin/shop/products/product_1'), true);
+  assert.equal(canAccess('manager', 'GET', '/api/admin/shop/pages/page_1/versions'), true);
+  assert.equal(canAccess('manager', 'POST', '/api/admin/shop/pages/page_1/restore/1'), true);
 });
 
 test('manager cannot change owner-only settings, channels, imports or audit history', () => {
@@ -34,6 +36,8 @@ test('editor is limited to content pages, media upload and read-only session', (
   assert.equal(canAccess('editor', 'GET', '/api/admin/shop/pages'), true);
   assert.equal(canAccess('editor', 'POST', '/api/admin/shop/pages'), true);
   assert.equal(canAccess('editor', 'PATCH', '/api/admin/shop/pages/page_1'), true);
+  assert.equal(canAccess('editor', 'GET', '/api/admin/shop/pages/page_1/versions'), true);
+  assert.equal(canAccess('editor', 'POST', '/api/admin/shop/pages/page_1/restore/1'), false);
   assert.equal(canAccess('editor', 'POST', '/api/admin/shop/media'), true);
   assert.equal(canAccess('editor', 'DELETE', '/api/admin/shop/pages/page_1'), false);
   assert.equal(canAccess('editor', 'PATCH', '/api/admin/shop/orders/order_1/status'), false);

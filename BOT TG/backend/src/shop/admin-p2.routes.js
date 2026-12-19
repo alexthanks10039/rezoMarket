@@ -159,44 +159,124 @@ adminP2Router.get('/api/admin/shop/pages', async (_req, res) => {
   } catch (error) { return fail(res,error,'Content pages unavailable'); }
 });
 
+const pageSnapshot = (page) => ({
+  title:page.title, slug:page.slug, content:page.content,
+  seo_title:page.seo_title, seo_description:page.seo_description,
+  publication_status:page.publication_status, is_active:page.is_active,
+  published_at:page.published_at
+});
+
+const savePageRevision = async (client, page, actor, note = null) => {
+  await client.query(
+    `INSERT INTO shop_content_page_versions(page_id,version,snapshot,created_by,note)
+     VALUES($1,$2,$3::jsonb,$4,$5)
+     ON CONFLICT(page_id,version) DO NOTHING`,
+    [page.id,page.version,JSON.stringify(pageSnapshot(page)),actor,note]
+  );
+};
+
+adminP2Router.get('/api/admin/shop/pages/:id/versions', async (req,res) => {
+  if (!pool) return res.status(503).json({success:false,message:'Database unavailable'});
+  try {
+    const result=await pool.query(
+      `SELECT id,page_id,version,created_by,note,created_at
+       FROM shop_content_page_versions WHERE page_id=$1 ORDER BY version DESC LIMIT 100`,
+      [req.params.id]
+    );
+    return res.json({success:true,items:result.rows});
+  } catch(error){return fail(res,error,'Page versions unavailable');}
+});
+
 adminP2Router.post('/api/admin/shop/pages', async (req, res) => {
   if (!pool) return res.status(503).json({ success:false,message:'Database unavailable' });
   const b=req.body||{}, title=clean(b.title,200), slug=clean(b.slug,180).toLowerCase();
   if (!title || !validSlug(slug)) return res.status(400).json({ success:false,message:'Title and valid slug are required' });
   const status=['draft','published','archived'].includes(b.publication_status)?b.publication_status:'draft';
+  const client=await pool.connect();
   try {
-    const result=await pool.query(
-      `INSERT INTO shop_content_pages(id,title,slug,content,seo_title,seo_description,publication_status,is_active,published_at)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,CASE WHEN $7='published' THEN now() ELSE NULL END) RETURNING *`,
+    await client.query('BEGIN');
+    const result=await client.query(
+      `INSERT INTO shop_content_pages(id,title,slug,content,seo_title,seo_description,publication_status,is_active,published_at,version)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,CASE WHEN $7='published' THEN now() ELSE NULL END,1) RETURNING *`,
       [randomUUID(),title,slug,clean(b.content,50000),clean(b.seo_title,200),clean(b.seo_description,500),status,b.is_active!==false]
     );
+    await savePageRevision(client,result.rows[0],req.adminRole||'admin','Создание страницы');
+    await client.query('COMMIT');
     return res.status(201).json({ success:true,page:result.rows[0] });
-  } catch (error) { return res.status(error.code==='23505'?409:503).json({ success:false,message:error.code==='23505'?'This slug is already in use':error.message }); }
+  } catch (error) {
+    await client.query('ROLLBACK');
+    return res.status(error.code==='23505'?409:503).json({ success:false,message:error.code==='23505'?'This slug is already in use':error.message });
+  } finally { client.release(); }
 });
 
 adminP2Router.patch('/api/admin/shop/pages/:id', async (req, res) => {
   if (!pool) return res.status(503).json({ success:false,message:'Database unavailable' });
   const b=req.body||{}, title=clean(b.title,200), slug=clean(b.slug,180).toLowerCase();
+  const expectedVersion=Number(b.expected_version);
   if (!title || !validSlug(slug)) return res.status(400).json({ success:false,message:'Title and valid slug are required' });
+  if (!Number.isInteger(expectedVersion)||expectedVersion<1) return res.status(400).json({success:false,message:'expected_version is required'});
   const status=['draft','published','archived'].includes(b.publication_status)?b.publication_status:'draft';
+  const client=await pool.connect();
   try {
-    const result=await pool.query(
+    await client.query('BEGIN');
+    const current=await client.query('SELECT * FROM shop_content_pages WHERE id=$1 FOR UPDATE',[req.params.id]);
+    if(!current.rowCount){await client.query('ROLLBACK');return res.status(404).json({success:false,message:'Page not found'});}
+    if(Number(current.rows[0].version)!==expectedVersion){
+      await client.query('ROLLBACK');
+      return res.status(409).json({success:false,code:'VERSION_CONFLICT',message:'Страница уже изменена другим пользователем. Обновите данные перед сохранением.',current_version:Number(current.rows[0].version)});
+    }
+    const result=await client.query(
       `UPDATE shop_content_pages SET title=$1,slug=$2,content=$3,seo_title=$4,seo_description=$5,
        publication_status=$6,is_active=$7,published_at=CASE WHEN $6='published' THEN COALESCE(published_at,now()) ELSE NULL END,
-       updated_at=now() WHERE id=$8 RETURNING *`,
-      [title,slug,clean(b.content,50000),clean(b.seo_title,200),clean(b.seo_description,500),status,b.is_active!==false,req.params.id]
+       version=version+1,updated_at=now() WHERE id=$8 AND version=$9 RETURNING *`,
+      [title,slug,clean(b.content,50000),clean(b.seo_title,200),clean(b.seo_description,500),status,b.is_active!==false,req.params.id,expectedVersion]
     );
-    if (!result.rowCount) return res.status(404).json({ success:false,message:'Page not found' });
-    return res.json({ success:true,page:result.rows[0] });
-  } catch (error) { return res.status(error.code==='23505'?409:503).json({ success:false,message:error.code==='23505'?'This slug is already in use':error.message }); }
+    if(!result.rowCount){await client.query('ROLLBACK');return res.status(409).json({success:false,code:'VERSION_CONFLICT',message:'Страница изменилась. Обновите данные.'});}
+    await savePageRevision(client,result.rows[0],req.adminRole||'admin',clean(b.revision_note,500));
+    await client.query('COMMIT');
+    return res.json({success:true,page:result.rows[0]});
+  } catch (error) {
+    await client.query('ROLLBACK');
+    return res.status(error.code==='23505'?409:503).json({success:false,message:error.code==='23505'?'This slug is already in use':error.message});
+  } finally { client.release(); }
+});
+
+adminP2Router.post('/api/admin/shop/pages/:id/restore/:version', async (req,res) => {
+  if (!pool) return res.status(503).json({success:false,message:'Database unavailable'});
+  const version=Number(req.params.version), expectedVersion=Number(req.body?.expected_version);
+  if(!Number.isInteger(version)||version<1||!Number.isInteger(expectedVersion)||expectedVersion<1)
+    return res.status(400).json({success:false,message:'Valid version and expected_version are required'});
+  const client=await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const current=await client.query('SELECT * FROM shop_content_pages WHERE id=$1 FOR UPDATE',[req.params.id]);
+    if(!current.rowCount){await client.query('ROLLBACK');return res.status(404).json({success:false,message:'Page not found'});}
+    if(Number(current.rows[0].version)!==expectedVersion){await client.query('ROLLBACK');return res.status(409).json({success:false,code:'VERSION_CONFLICT',message:'Страница изменилась. Обновите данные перед восстановлением.',current_version:Number(current.rows[0].version)});}
+    const revision=await client.query('SELECT snapshot FROM shop_content_page_versions WHERE page_id=$1 AND version=$2',[req.params.id,version]);
+    if(!revision.rowCount){await client.query('ROLLBACK');return res.status(404).json({success:false,message:'Version not found'});}
+    const s=revision.rows[0].snapshot;
+    const result=await client.query(
+      `UPDATE shop_content_pages SET title=$1,slug=$2,content=$3,seo_title=$4,seo_description=$5,
+       publication_status=$6,is_active=$7,published_at=$8,version=version+1,updated_at=now()
+       WHERE id=$9 AND version=$10 RETURNING *`,
+      [s.title,s.slug,s.content,s.seo_title,s.seo_description,s.publication_status,s.is_active,s.published_at,req.params.id,expectedVersion]
+    );
+    await savePageRevision(client,result.rows[0],req.adminRole||'admin',`Восстановление версии ${version}`);
+    await client.query('COMMIT');
+    return res.json({success:true,page:result.rows[0],restored_version:version});
+  } catch(error){await client.query('ROLLBACK');return res.status(error.code==='23505'?409:503).json({success:false,message:error.code==='23505'?'Cannot restore: slug is already in use':error.message});}
+  finally{client.release();}
 });
 
 adminP2Router.delete('/api/admin/shop/pages/:id', async (req, res) => {
   if (!pool) return res.status(503).json({ success:false,message:'Database unavailable' });
   try {
-    const result=await pool.query("UPDATE shop_content_pages SET publication_status='archived',is_active=false,updated_at=now() WHERE id=$1 RETURNING id", [req.params.id]);
+    const result=await pool.query("UPDATE shop_content_pages SET publication_status='archived',is_active=false,version=version+1,updated_at=now() WHERE id=$1 RETURNING *", [req.params.id]);
     if (!result.rowCount) return res.status(404).json({ success:false,message:'Page not found' });
-    return res.json({ success:true,archived:true });
+    const client=await pool.connect();
+    try { await savePageRevision(client,result.rows[0],req.adminRole||'admin','Архивация страницы'); }
+    finally { client.release(); }
+    return res.json({ success:true,archived:true,page:result.rows[0] });
   } catch (error) { return fail(res,error,'Page archive failed'); }
 });
 

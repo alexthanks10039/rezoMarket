@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feature/admin-cms-p0-adapted
   pull_request:
     branches:
       - main
