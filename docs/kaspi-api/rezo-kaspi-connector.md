@@ -106,6 +106,15 @@ This first implementation is transport-agnostic. It does **not** guess Kaspi's p
 
 Never commit Kaspi API tokens, Apify tokens, cookies, session IDs, or other secrets. The public storefront merchant ID `398005` is not an authentication secret.
 
+## Existing REZO importer integration blocker
+The current `BOT TG/backend/src/shop/catalog-import.service.js` is not yet safe to receive raw Kaspi Actor rows:
+- Preview identity currently matches by Kaspi external product ID or normalized product URL; it does not include `merchantId` or seller SKU in the lookup key.
+- The preview records a missing `sku` as a warning, not a blocking error.
+- The approval path writes the product and channel listing as `published`; it does not independently verify that the raw offer belongs to merchant `398005`.
+- Therefore a raw product row from Crawloop/Yadroo must not be passed directly to the existing preview/approval pipeline. A shared Kaspi product card can otherwise be mistaken for a REZO offer.
+- Before integration, add a Kaspi-specific ownership envelope and validation gate: require exact `merchantId=398005`; require a verified seller offer; retain `kaspiProductId`, `configSku`, and `merchantSku` as distinct fields; reject unresolved ownership/SKU records from publication. The generic importer may continue to handle other supported sources independently.
+- Initial snapshot should enter preview only. Approval must remain an explicit operator action; the connector itself must never call approval or publish automatically.
+
 ## DTO identity
 Preferred offer identity:
 `(source='kaspi', merchantId, merchantSku)`.
