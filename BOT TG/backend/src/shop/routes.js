@@ -574,6 +574,48 @@ shopRouter.put('/api/admin/shop/imports/category-mappings', requireAdminKey, asy
   }
 });
 
+shopRouter.post('/api/admin/shop/imports/kaspi/jobs', requireAdminKey, async (req, res) => {
+  try {
+    const includeDetails = req.body?.includeDetails !== false;
+    const limit = Number(req.body?.limit ?? (includeDetails ? 10 : 12));
+    const job = await catalogImport.createKaspiCatalogImportJob({ limit, includeDetails, operator: 'admin' });
+    return res.status(201).json({ success: true, job });
+  } catch (error) {
+    const status = /limit must/.test(error.message) ? 422 : 503;
+    return res.status(status).json({ success: false, message: error.message || 'Kaspi import job creation failed' });
+  }
+});
+
+shopRouter.get('/api/admin/shop/imports/kaspi/jobs/:id', requireAdminKey, async (req, res) => {
+  try {
+    const job = await catalogImport.getKaspiCatalogImportJob(req.params.id);
+    if (!job) return res.status(404).json({ success: false, message: 'Kaspi import job not found' });
+    return res.json({ success: true, job });
+  } catch (error) {
+    return res.status(503).json({ success: false, message: error.message || 'Kaspi import job unavailable' });
+  }
+});
+
+shopRouter.post('/api/admin/shop/imports/kaspi/jobs/:id/run', requireAdminKey, async (req, res) => {
+  try {
+    const result = await catalogImport.runKaspiCatalogImportJob(req.params.id, { operator: 'admin' });
+    return res.status(200).json({ success: true, ...result });
+  } catch (error) {
+    if (error.status === 429) {
+      return res.status(429).json({
+        success: false,
+        rateLimited: true,
+        jobId: error.jobId || req.params.id,
+        message: error.message,
+        retryAfterMs: error.retryAfterMs ?? null,
+        retryAt: error.retryAt ?? null,
+      });
+    }
+    const status = /not found|already running|already completed|cannot be resumed|cooldown/.test(error.message) ? 409 : 503;
+    return res.status(status).json({ success: false, message: error.message || 'Kaspi import job failed' });
+  }
+});
+
 shopRouter.post('/api/admin/shop/imports/kaspi/discover-preview', requireAdminKey, async (req, res) => {
   try {
     const includeDetails = req.body?.includeDetails !== false;
