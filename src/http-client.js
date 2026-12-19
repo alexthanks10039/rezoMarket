@@ -46,6 +46,7 @@ export const createHttpClient = ({
   baseUrl = '',
   fetchImpl = globalThis.fetch,
   defaultHeaders = { Accept: 'application/json' },
+  timeoutMs = 20000,
 } = {}) => {
   if (typeof fetchImpl !== 'function') {
     throw new TypeError('Для HTTP-клиента необходим fetch');
