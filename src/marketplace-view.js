@@ -2,6 +2,14 @@ import { REZO_KASPI_STORE, REZO_MARKET_PRODUCTS } from './rezo-market-products.j
 
 const escape = (value) => String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 const money = (value) => `${Number(value).toLocaleString('ru-RU')} ₸`;
+const safeExternalUrl = (value) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' ? url.href : REZO_KASPI_STORE;
+  } catch {
+    return REZO_KASPI_STORE;
+  }
+};
 
 const art = {
   bottle: `<svg viewBox="0 0 240 220" role="img" aria-label="Иллюстрация флакона"><defs><linearGradient id="bottleBody" x1="0" x2="1"><stop stop-color="#6b183f"/><stop offset=".55" stop-color="#b44b79"/><stop offset="1" stop-color="#48152f"/></linearGradient></defs><ellipse cx="120" cy="194" rx="66" ry="10" fill="#172554" opacity=".1"/><rect x="99" y="23" width="42" height="24" rx="5" fill="#c8a66b"/><path d="M91 43h58l8 20v105q0 13-13 13H96q-13 0-13-13V63z" fill="url(#bottleBody)" stroke="#fff" stroke-opacity=".45" stroke-width="2"/><path d="M94 82h52v64H94z" fill="#f1dfc5"/><text x="120" y="112" text-anchor="middle" font-size="9" font-weight="700" fill="#54203b">TESORI</text><text x="120" y="124" text-anchor="middle" font-size="7" fill="#54203b">D’ORIENTE</text><text x="120" y="137" text-anchor="middle" font-size="6" fill="#9d345f">PERSIAN DREAM</text></svg>`,
@@ -12,7 +20,7 @@ const art = {
 
 const card = (product) => {
   const node = document.createElement('article');
-  const primaryUrl = product.marketplaces?.[0]?.url || product.url || REZO_KASPI_STORE;
+  const primaryUrl = safeExternalUrl(product.marketplaces?.[0]?.url || product.url || REZO_KASPI_STORE);
   node.className = `market-product-card glass-card art-${escape(product.art)}`;
   node.tabIndex = 0;
   node.setAttribute('role','link');
