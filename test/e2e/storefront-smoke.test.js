@@ -127,7 +127,7 @@ test('home page renders real catalog data and opens product details', async () =
 });
 
 test('category page loads its product list and filter form', async () => {
-  const { context, page } = await openMockedStore();
+  const { context, page, pageErrors } = await openMockedStore();
   try {
     await page.getByRole('link', { name: 'Каталог' }).first().click();
     await page.getByRole('heading', { name: 'Каталог REZO MARKET' }).waitFor();
@@ -143,7 +143,7 @@ test('category page loads its product list and filter form', async () => {
 });
 
 test('product can be added to cart and is visible in checkout', async () => {
-  const { context, page } = await openMockedStore();
+  const { context, page, pageErrors } = await openMockedStore();
   try {
     await page.locator('.product-details-link').first().click();
     await page.getByRole('heading', { name: product.title, level: 1 }).waitFor();
