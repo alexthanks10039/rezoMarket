@@ -121,7 +121,34 @@ export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0, produc
     q: `:allMerchants:${MERCHANT_ID}`, text: '', all: 'false',
     sort: 'relevance', ui: 'd', i: '-1', c: CITY_ID,
   }).toString();
-  const filters = await requestJson(filtersUrl);
+  let filters;
+  try {
+    filters = await requestJson(filtersUrl);
+  } catch (error) {
+    if (error.status === 429 || error.rateLimited) {
+      return {
+        merchantId: MERCHANT_ID,
+        cityId: CITY_ID,
+        catalogTotal: null,
+        pageSize: null,
+        page,
+        productsSeen: 0,
+        pagesFetched: 0,
+        offers: [],
+        rejected: [],
+        rateLimited: true,
+        retryAfterMs: error.retryAfterMs ?? 60000,
+        retryAt: new Date(Date.now() + (error.retryAfterMs ?? 60000)).toISOString(),
+        resume: { page, productOffset },
+        includeDetails,
+        detailsEnriched: 0,
+        detailErrors: [],
+        complete: false,
+        note: 'Kaspi rate limit reached while reading catalog filters. No import preview was created.',
+      };
+    }
+    throw error;
+  }
   const total = Number(filters?.data?.total);
   const pageSize = Number(filters?.data?.limit);
   if (!Number.isFinite(total) || !Number.isFinite(pageSize) || pageSize < 1) {
