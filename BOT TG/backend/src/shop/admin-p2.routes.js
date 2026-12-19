@@ -21,7 +21,7 @@ adminP2Router.use('/api/admin/shop', requireAdminKey);
 
 const fail = (res, error, fallback) => {
   console.error('[shop.admin.p2]', error);
-  return res.status(503).json({ success: false, message: error.message || fallback });
+  return res.status(503).json({ success: false, message: fallback });
 };
 const clean = (value, max = 10000) => String(value ?? '').trim().slice(0, max);
 const validSlug = (value) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
@@ -120,7 +120,10 @@ adminP2Router.patch('/api/admin/shop/orders/:id/status', async (req, res) => {
       if (!existing.rowCount) return res.status(404).json({ success:false,message:'Order not found' });
       return res.json({ success:true, order:existing.rows[0], unchanged:true, notification:{sent:false,reason:'status_unchanged'} });
     }
-    const notification = await notifyOrderStatusChange(result.rows[0]).catch(error => ({ sent:false,error:error.message }));
+    const notification = await notifyOrderStatusChange(result.rows[0]).catch(error => {
+      console.error('[shop.order.status_notification]', error);
+      return { sent:false, error:'Notification failed' };
+    });
     return res.json({ success:true, order:result.rows[0], notification });
   } catch (error) { return fail(res,error,'Order status update failed'); }
 });
@@ -205,7 +208,8 @@ adminP2Router.post('/api/admin/shop/pages', async (req, res) => {
     return res.status(201).json({ success:true,page:result.rows[0] });
   } catch (error) {
     await client.query('ROLLBACK');
-    return res.status(error.code==='23505'?409:503).json({ success:false,message:error.code==='23505'?'This slug is already in use':error.message });
+    console.error('[shop.page.create]', error);
+    return res.status(error.code==='23505'?409:503).json({ success:false,message:error.code==='23505'?'This slug is already in use':'Page creation failed' });
   } finally { client.release(); }
 });
 
@@ -237,7 +241,8 @@ adminP2Router.patch('/api/admin/shop/pages/:id', async (req, res) => {
     return res.json({success:true,page:result.rows[0]});
   } catch (error) {
     await client.query('ROLLBACK');
-    return res.status(error.code==='23505'?409:503).json({success:false,message:error.code==='23505'?'This slug is already in use':error.message});
+    console.error('[shop.page.update]', error);
+    return res.status(error.code==='23505'?409:503).json({success:false,message:error.code==='23505'?'This slug is already in use':'Page update failed'});
   } finally { client.release(); }
 });
 
@@ -264,7 +269,7 @@ adminP2Router.post('/api/admin/shop/pages/:id/restore/:version', async (req,res)
     await savePageRevision(client,result.rows[0],req.adminRole||'admin',`Восстановление версии ${version}`);
     await client.query('COMMIT');
     return res.json({success:true,page:result.rows[0],restored_version:version});
-  } catch(error){await client.query('ROLLBACK');return res.status(error.code==='23505'?409:503).json({success:false,message:error.code==='23505'?'Cannot restore: slug is already in use':error.message});}
+  } catch(error){await client.query('ROLLBACK');console.error('[shop.page.restore]', error);return res.status(error.code==='23505'?409:503).json({success:false,message:error.code==='23505'?'Cannot restore: slug is already in use':'Page restore failed'});}
   finally{client.release();}
 });
 
