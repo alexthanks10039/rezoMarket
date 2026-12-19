@@ -283,13 +283,16 @@ shopRouter.delete('/api/admin/shop/categories/:id', requireAdminKey, async (req,
 
 shopRouter.get('/api/admin/shop/channels', requireAdminKey, async (_req, res) => {
   try {
-    const result = await shopDb.pool?.query('SELECT code,title,is_active,settings FROM sales_channels ORDER BY title');
-    return res.json({ success: true, items: result?.rows || [
-      { code: 'website', title: 'Сайт', is_active: true },
-      { code: 'kaspi', title: 'Kaspi', is_active: true },
-      { code: 'halyk', title: 'Halyk Market', is_active: true },
-      { code: 'forte', title: 'ForteMarket', is_active: true },
-    ] });
+    if (!shopDb.ensureDatabaseConfigured()) {
+      return res.json({ success: true, items: [
+        { code: 'website', title: 'Сайт', is_active: true },
+        { code: 'kaspi', title: 'Kaspi', is_active: true },
+        { code: 'halyk', title: 'Halyk Market', is_active: true },
+        { code: 'forte', title: 'ForteMarket', is_active: true },
+      ] });
+    }
+    const result = await shopDb.pool.query('SELECT code,title,is_active,settings FROM sales_channels ORDER BY title');
+    return res.json({ success: true, items: result.rows });
   } catch (error) {
     return res.status(503).json({ success: false, message: error.message || 'Channels unavailable' });
   }
