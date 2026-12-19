@@ -40,5 +40,5 @@ const report = {
 };
 console.log('KASPI_PRODUCT_PAGE_PROBE');
 console.log(JSON.stringify(report, null, 2));
-if (!response.ok) throw new Error(\`Kaspi product page returned HTTP \${response.status}\`);
+if (!response.ok) throw new Error('Kaspi product page returned HTTP ' + response.status);
 if (report.containsCaptchaOrAccessDenied) throw new Error('Kaspi returned an access challenge; stopping without bypass');
