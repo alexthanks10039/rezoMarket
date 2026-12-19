@@ -30,8 +30,8 @@ This checklist is the acceptance contract for storefront frontend completion. A 
 - [ ] Product detail, missing image, unavailable price/stock, external marketplace links.
 - [ ] Cart add/update/remove, refresh persistence, API outage and retry.
 - [ ] Checkout required fields, phone validation, repeated click, retry after timeout, confirmed order result.
-- [x] Account OTP request/verify and order history browser flow.
-- [ ] Account favorites, address CRUD, expired token and logout.
+- [x] Account OTP request/verify, order history, address create/delete, favorite removal and logout browser flow.
+- [ ] Account expired-token and profile-wide permission edge cases.
 - [x] Selection form successful submission browser flow.
 - [ ] Selection form invalid-field, double-submit and server-failure flows.
 - [ ] Admin login/session expiry, permissions, import preview/confirm, CMS editing and API errors.
