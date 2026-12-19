@@ -55,7 +55,7 @@ SELECT EXISTS (
     \echo "Skipping already applied migration: $name"
   \else
     \echo "Checksum mismatch for applied migration: $name"
-    \quit 1
+    SELECT 1 / 0;
   \endif
 \else
   BEGIN;
