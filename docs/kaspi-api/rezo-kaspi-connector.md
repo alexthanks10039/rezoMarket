@@ -146,3 +146,28 @@ Fallback:
 4. Verify that every returned offer belongs to REZO.
 5. Determine whether seller SKU is exposed. If not, design a safe SKU reconciliation path.
 6. Only then wire the adapter into import preview; never auto-publish the initial snapshot.
+
+
+## Free-only constraint (user decision, 2026-12-19)
+
+This integration must use **zero-cost components and execution paths only**. Do not start paid Apify Actors, paid scraping APIs, paid SaaS trials, or metered services. Do not incur even a small one-off charge without a separate explicit change to this constraint.
+
+### Candidate decision under the free-only constraint
+- Reject Crawloop, Yadroo, and API Maxxing Apify Actors for implementation: they are external hosted Actors with usage-based / paid execution paths. Their public schemas remain useful as research references only; they are not approved runtime dependencies.
+- Prefer a self-hosted adapter in the existing REZO backend using Node.js built-ins / already-installed dependencies, subject to legal and technical review of public Kaspi pages and endpoints. No new paid infrastructure.
+- Public open-source Kaspi parsers may be inspected and selectively adapted, but must be audited for maintenance, license, dependencies, endpoint behavior, merchant ownership fields, and rate-limit handling before any code is copied or used.
+- Candidate research repositories: `mkhamzanov/kaspi-parsing-examples` (category-tree parsing example) and `sup1p/kaspi-parse-product` (product/offer parsing service). Neither is approved as-is: the first is a narrow category example; the second is a separate Python/PostgreSQL service and its merchant-offer coverage and license need verification. Reuse concepts only after review; do not add a second stack unnecessarily.
+
+### Official API boundary
+- Kaspi's published seller API guide says the seller token is generated in the seller cabinet and describes API actions for adding products and processing / retrieving orders. It documents a seller-product lookup from a known order's master product ID, returning seller code, name and brand; it does not document a general endpoint for enumerating the seller's entire catalog.
+- Therefore, the official API remains the preferred authenticated integration where supported, but it is not currently a confirmed solution for the initial full-catalog read. Do not invent undocumented endpoints or treat product-import schema endpoints as catalog-read endpoints.
+- Public page parsing is a fallback research path, not yet approved for production. It must respect access controls, terms, robots/rate limits where applicable, and must stop rather than bypass authentication, CAPTCHA, or anti-bot protections.
+
+### Free implementation plan
+1. Inspect the existing REZO backend dependencies and runtime; avoid adding paid or unnecessary infrastructure.
+2. Build a local fixture-based parser test harness from public page structures and known REZO product URLs. No paid service calls.
+3. Investigate whether the public merchant storefront exposes a complete paginated listing for merchant ID `398005`; verify pages, counts, and seller-specific SKU fields. If it does not, record the blocker rather than infer a complete catalog.
+4. Keep the strict import gate: exact merchant ID and explicit seller `merchantSku` are mandatory for automatic import. Product ID/config SKU alone are insufficient.
+5. Only after the free discovery path proves completeness and identity, connect it to preview-only import. Synchronization is a later stage and must not infer deletions from partial scans.
+
+No free public source has yet been proven to provide a complete REZO merchant catalog plus seller SKU. This remains the primary P0.1 research blocker.
