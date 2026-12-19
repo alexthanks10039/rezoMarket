@@ -81,7 +81,7 @@ test('continues to the next catalog page to fill a verified sample', async () =>
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test('retries 429 only within the bounded policy and stops discovery when still rate limited', async () => {
+test('stops immediately on 429 and exposes the server retry delay', async () => {
   const originalFetch = globalThis.fetch;
   let offerCalls = 0;
   globalThis.fetch = async (url) => {
@@ -93,14 +93,15 @@ test('retries 429 only within the bounded policy and stops discovery when still 
     ] });
     if (value.includes('/offer-view/offers/')) {
       offerCalls += 1;
-      return json({ error: 'rate limited' }, 429, { 'retry-after': '0' });
+      return json({ error: 'rate limited' }, 429, { 'retry-after': '3600' });
     }
     throw new Error(`Unexpected URL: ${value}`);
   };
   try {
     const result = await discoverKaspiMerchantOffers({ limit: 2 });
-    assert.equal(offerCalls, 3);
+    assert.equal(offerCalls, 1);
     assert.equal(result.rateLimited, true);
+    assert.equal(result.retryAfterMs, 3600000);
     assert.equal(result.offers.length, 0);
     assert.equal(result.rejected.length, 1);
   } finally { globalThis.fetch = originalFetch; }
