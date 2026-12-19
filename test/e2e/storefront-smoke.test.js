@@ -303,7 +303,7 @@ test('cart quantity can be updated and items removed', async () => {
 test('selection form validates required fields and submits one request', async () => {
   const { context, page, pageErrors, selectionRequests } = await openMockedStore();
   try {
-    await page.goto(`${baseUrl}/selection`, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('link', { name: 'Помощь с выбором' }).first().click();
     await page.getByRole('heading', { name: 'Не нашли нужный товар?' }).waitFor();
 
     await page.locator('[data-selection-form] input[name="name"]').fill('Тестовый клиент');
