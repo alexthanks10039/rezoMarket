@@ -465,16 +465,31 @@ shopRouter.get('/api/admin/shop/history', requireAdminKey, async (req, res) => {
   }
 });
 
-shopRouter.get('/api/admin/shop/orders', requireAdminKey, (_req, res) => {
-  res.json({ success: true, items: shopStore.listOrders() });
+shopRouter.get('/api/admin/shop/orders', requireAdminKey, async (req, res) => {
+  try {
+    const items = await shopDb.listAdminOrders({ status: req.query.status || null, limit: req.query.limit });
+    return res.json({ success: true, items: items || shopStore.listOrders() });
+  } catch (error) {
+    console.error('[shop.admin.orders_error]', error);
+    return res.status(503).json({ success: false, message: 'Orders unavailable' });
+  }
 });
 
-shopRouter.patch('/api/admin/shop/orders/:id/status', requireAdminKey, (req, res) => {
-  const order = shopStore.updateOrderStatus(req.params.id, req.body.status, req.body.meta);
-  if (!order) {
-    return res.status(404).json({ success: false, message: 'Order not found' });
+shopRouter.patch('/api/admin/shop/orders/:id/status', requireAdminKey, async (req, res) => {
+  const status = String(req.body?.status || '').trim();
+  const allowed = ['new', 'confirmed', 'processing', 'shipped', 'completed', 'cancelled', 'refunded'];
+  if (!allowed.includes(status)) return res.status(400).json({ success: false, message: 'Invalid order status' });
+  try {
+    const saved = await shopDb.updateAdminOrderStatus(req.params.id, status);
+    if (saved) return res.json({ success: true, order: saved });
+    if (shopDb.isDatabaseConfigured()) return res.status(404).json({ success: false, message: 'Order not found' });
+    const order = shopStore.updateOrderStatus(req.params.id, status, req.body?.meta);
+    if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
+    return res.json({ success: true, order });
+  } catch (error) {
+    console.error('[shop.admin.order_status_error]', error);
+    return res.status(503).json({ success: false, message: 'Order status unavailable' });
   }
-  res.json({ success: true, order });
 });
 
 shopRouter.get('/api/admin/shop/orders/:id/commerce', requireAdminKey, async (req, res) => {
@@ -538,8 +553,16 @@ shopRouter.post('/api/admin/shop/orders/:id/commerce/actions', requireAdminKey, 
   }
 });
 
-shopRouter.get('/api/admin/shop/analytics', requireAdminKey, (_req, res) => {
-  res.json({ success: true, items: shopStore.listAnalytics() });
+shopRouter.get('/api/admin/shop/analytics', requireAdminKey, async (_req, res) => {
+  try {
+    const analytics = await shopDb.listAdminAnalytics();
+    if (analytics) return res.json({ success: true, ...analytics });
+    const items = shopStore.listAnalytics();
+    return res.json({ success: true, items, totals: { events: items.length }, events: [] });
+  } catch (error) {
+    console.error('[shop.admin.analytics_error]', error);
+    return res.status(503).json({ success: false, message: 'Analytics unavailable' });
+  }
 });
 
 
