@@ -5,7 +5,6 @@ const FILTERS_URL = 'https://kaspi.kz/yml/product-view/pl/filters';
 const OFFERS_URL = 'https://kaspi.kz/yml/offer-view/offers';
 import { fetchKaspiProductPageDetails } from './product-page.js';
 const MAX_RETRIES = 2;
-const MAX_RETRY_DELAY_MS = 10000;
 
 const headers = {
   accept: 'application/json, text/plain, */*',
@@ -23,9 +22,9 @@ const retryDelay = (response, attempt) => {
     const parsed = Number.isFinite(seconds)
       ? seconds * 1000
       : Math.max(0, Date.parse(retryAfter) - Date.now());
-    if (Number.isFinite(parsed)) return Math.min(MAX_RETRY_DELAY_MS, parsed);
+    if (Number.isFinite(parsed)) return Math.max(0, parsed);
   }
-  return Math.min(MAX_RETRY_DELAY_MS, 1000 * (2 ** attempt));
+  return 1000 * (2 ** attempt);
 };
 
 const requestJson = async (url, options = {}) => {
@@ -42,7 +41,12 @@ const requestJson = async (url, options = {}) => {
     }
     const error = new Error(`Kaspi public endpoint returned HTTP ${response.status}`);
     error.status = response.status;
-    const retryable = response.status === 429 || [500, 502, 503, 504].includes(response.status);
+    if (response.status === 429) {
+      error.retryAfterMs = retryDelay(response, attempt);
+      error.rateLimited = true;
+      throw error;
+    }
+    const retryable = [500, 502, 503, 504].includes(response.status);
     if (!retryable || attempt >= MAX_RETRIES) throw error;
     const delay = retryDelay(response, attempt);
     if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
@@ -75,8 +79,12 @@ const normalizeProduct = (product, offer) => {
   const merchantSku = String(offer?.merchantSku || '').trim();
   const productId = String(product?.id || '').trim();
   if (merchantId !== MERCHANT_ID || !merchantSku || !productId) return null;
-  const images = (Array.isArray(product.previewImages) ? product.previewImages : [])
-    .map(toImageUrl).filter(Boolean);
+  const sourceImages = [
+    ...(Array.isArray(product.previewImages) ? product.previewImages : []),
+    ...(Array.isArray(product.images) ? product.images : []),
+    ...(Array.isArray(product.imageUrls) ? product.imageUrls : []),
+  ];
+  const images = [...new Set(sourceImages.map(toImageUrl).filter(Boolean))];
   const shopLink = String(product.shopLink || '');
   const sourceUrl = shopLink.startsWith('/') ? `https://kaspi.kz${shopLink}` : shopLink;
   if (!/^https:\/\/kaspi\.kz\//i.test(sourceUrl)) return null;
@@ -125,6 +133,7 @@ export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0, includ
   let productsSeen = 0;
   let pagesFetched = 0;
   let rateLimited = false;
+  let retryAfterMs = null;
   let detailsEnriched = 0;
   const detailErrors = [];
   const remainingPages = Math.max(0, Math.ceil(total / pageSize) - page);
@@ -175,7 +184,10 @@ export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0, includ
                 if (item.detailsEnriched) detailsEnriched += 1;
               } catch (detailError) {
                 detailErrors.push({ productId: item.kaspiProductId, reason: detailError.message });
-                if (detailError.message.includes('HTTP 429')) rateLimited = true;
+                if (detailError.status === 429 || detailError.rateLimited) {
+                  rateLimited = true;
+                  retryAfterMs = detailError.retryAfterMs ?? null;
+                }
               }
               if (!rateLimited) await new Promise((resolve) => setTimeout(resolve, 750));
             }
@@ -184,7 +196,10 @@ export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0, includ
         }
       } catch (error) {
         rejected.push({ productId, reason: error.message });
-        if (error.status === 429) rateLimited = true;
+        if (error.status === 429 || error.rateLimited) {
+          rateLimited = true;
+          retryAfterMs = error.retryAfterMs ?? null;
+        }
       }
       if (!rateLimited) await new Promise((resolve) => setTimeout(resolve, 500));
     }
@@ -201,6 +216,7 @@ export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0, includ
     offers: result,
     rejected,
     rateLimited,
+    retryAfterMs,
     includeDetails,
     detailsEnriched,
     detailErrors,
