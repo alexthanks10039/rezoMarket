@@ -46,6 +46,39 @@ const parseJsonLd = (html) => {
   return null;
 };
 
+
+const parseCategory = (html) => {
+  const scripts = [...String(html).matchAll(/<script[^>]+type=["']application\\/ld\\+json["'][^>]*>([\\s\\S]*?)<\\/script>/gi)];
+  for (const match of scripts) {
+    try {
+      const root = JSON.parse(match[1].trim());
+      const nodes = [];
+      const visit = (value) => {
+        if (!value) return;
+        if (Array.isArray(value)) return value.forEach(visit);
+        if (typeof value !== 'object') return;
+        nodes.push(value);
+        if (value['@graph']) visit(value['@graph']);
+      };
+      visit(root);
+      const breadcrumb = nodes.find((node) => {
+        const types = Array.isArray(node['@type']) ? node['@type'] : [node['@type']];
+        return types.includes('BreadcrumbList');
+      });
+      if (breadcrumb && Array.isArray(breadcrumb.itemListElement)) {
+        const names = breadcrumb.itemListElement
+          .slice().sort((a, b) => Number(a.position || 0) - Number(b.position || 0))
+          .map((item) => plainText(item.name || item.item?.name || ''))
+          .filter(Boolean);
+        if (names.length > 1) return names[names.length - 1];
+      }
+    } catch { /* ignore malformed breadcrumb JSON-LD */ }
+  }
+  const crumbs = [...String(html).matchAll(/<(?:a|span)\\b[^>]*class=["'][^"']*breadcrumb[^"']*["'][^>]*>([\\s\\S]*?)<\\/(?:a|span)>/gi)]
+    .map((match) => plainText(match[1])).filter(Boolean);
+  return crumbs.length ? crumbs[crumbs.length - 1] : '';
+};
+
 const parseAttributes = (html) => {
   const attributes = {};
   const blocks = String(html).matchAll(/<dl\b[^>]*class=["'][^"']*\bspecifications-list__spec\b[^"']*["'][^>]*>([\s\S]*?)<\/dl>/gi);
@@ -70,6 +103,7 @@ export const parseKaspiProductPage = ({ html, expectedProductId, sourceUrl } = {
 
   const description = plainText(product.description || '') || plainText(String(html).match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i)?.[1] || '');
   const attributes = parseAttributes(html);
+  const category = parseCategory(html) || plainText(product.category || '');
   const images = [];
   const addImage = (candidate) => {
     const raw = typeof candidate === 'string' ? candidate : candidate?.url || candidate?.contentUrl || candidate?.src;
@@ -90,6 +124,7 @@ export const parseKaspiProductPage = ({ html, expectedProductId, sourceUrl } = {
     productId,
     title: plainText(product.name || ''),
     brand: plainText(typeof product.brand === 'string' ? product.brand : product.brand?.name || ''),
+    category,
     description,
     attributes,
     images: uniqueImages,
