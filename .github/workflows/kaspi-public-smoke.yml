@@ -6,6 +6,8 @@ on:
       - feature/rezo-kaspi-connector-p0
     paths:
       - 'BOT TG/backend/scripts/kaspi-public-smoke.mjs'
+      - 'BOT TG/backend/scripts/kaspi-live-sample.mjs'
+      - 'BOT TG/backend/src/shop/integrations/kaspi/public-client.js'
       - '.github/workflows/kaspi-public-smoke.yml'
   workflow_dispatch:
 
@@ -26,4 +28,7 @@ jobs:
         with:
           node-version: 22
       - name: Probe public Kaspi search facet and seller offer
-        run: node "BOT TG/backend/scripts/kaspi-public-smoke.mjs"
+        run: |
+          node "BOT TG/backend/scripts/kaspi-public-smoke.mjs"
+          cd "BOT TG/backend"
+          node scripts/kaspi-live-sample.mjs
