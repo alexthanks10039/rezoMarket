@@ -44,6 +44,19 @@ const openMockedStore = async ({ failFirstOrder = false, productOverride = produ
   let cart = { sessionId: 'test-session', items: [], totalAmount: 0, itemCount: 0 };
   const checkoutKeys = [];
   const selectionRequests = [];
+  const profile = {
+    customer: { marketing_consent: false },
+    addresses: [{
+      id: 'address-1',
+      label: 'Дом',
+      recipient_name: 'Тестовый клиент',
+      phone: '+7 777 123 45 67',
+      city: 'Алматы',
+      address: 'Абая, 10',
+      is_default: true,
+    }],
+    favorites: [{ id: 'favorite-1', title: 'Тестовый товар', sku: 'TEST-001' }],
+  };
 
   await page.route('**/api/shop/**', async (route) => {
     const request = route.request();
@@ -144,7 +157,31 @@ const openMockedStore = async ({ failFirstOrder = false, productOverride = produ
       });
     }
     if (path === '/api/shop/account/profile' && method === 'GET') {
-      return json({ customer: { marketing_consent: false }, addresses: [], favorites: [] });
+      return json(profile);
+    }
+    if (path === '/api/shop/account/addresses' && method === 'POST') {
+      const input = request.postDataJSON();
+      const address = {
+        id: 'address-2',
+        label: input.label,
+        recipient_name: input.recipientName,
+        phone: input.phone,
+        city: input.city,
+        address: input.address,
+        is_default: input.isDefault === true,
+      };
+      profile.addresses.push(address);
+      return json({ address }, 201);
+    }
+    if (path.startsWith('/api/shop/account/addresses/') && method === 'DELETE') {
+      const id = path.split('/').pop();
+      profile.addresses = profile.addresses.filter(address => address.id !== id);
+      return json({ success: true });
+    }
+    if (path.startsWith('/api/shop/account/favorites/') && method === 'DELETE') {
+      const id = path.split('/').pop();
+      profile.favorites = profile.favorites.filter(item => item.id !== id);
+      return json({ success: true });
     }
     return json({ success: false, message: `Unmocked endpoint: ${method} ${path}` }, 501);
   });
@@ -357,6 +394,22 @@ test('account OTP flow opens the order history after phone verification', async 
 
     await page.getByText('order-42').waitFor();
     await page.getByText('Здравствуйте, Тестовый клиент.').waitFor();
+    await page.getByText('Дом · Основной').waitFor();
+    await page.getByText('TEST-001').waitFor();
+
+    await page.locator('[data-address-form] input[name="label"]').fill('Офис');
+    await page.locator('[data-address-form] input[name="recipientName"]').fill('Тестовый клиент');
+    await page.locator('[data-address-form] input[name="phone"]').fill('+7 777 123 45 67');
+    await page.locator('[data-address-form] input[name="city"]').fill('Алматы');
+    await page.locator('[data-address-form] input[name="address"]').fill('Достык, 20');
+    await page.getByRole('button', { name: 'Сохранить адрес' }).click();
+    await page.locator('[data-address-remove="address-2"]').waitFor();
+
+    await page.locator('[data-address-remove="address-1"]').click();
+    await page.waitForFunction(() => !document.querySelector('[data-address-remove="address-1"]'));
+    await page.locator('[data-favorite-remove="favorite-1"]').click();
+    await page.waitForFunction(() => !document.querySelector('[data-favorite-remove="favorite-1"]'));
+
     assert.equal(await page.evaluate(() => localStorage.getItem('rezo_market_account_token')), 'account-token');
     assert.deepEqual(pageErrors, []);
   } finally {
