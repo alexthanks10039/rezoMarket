@@ -585,21 +585,11 @@ shopRouter.post('/api/admin/shop/imports/kaspi/discover-preview', requireAdminKe
   }
 });
 
-shopRouter.post('/api/admin/shop/imports/preview', requireAdminKey, async (req, res) => {
-  return res.status(410).json({ success: false, message: 'Client-supplied Kaspi rows are disabled. Use /imports/kaspi/discover-preview for server-fetched verified offers.' });
-  try {
-    const batch = await catalogImport.createCatalogImportPreview({
-      sourcePlatform: req.body?.sourcePlatform || 'kaspi',
-      sourceUrl: req.body?.sourceUrl || null,
-      rows: req.body?.rows || [],
-      categoryMappings: req.body?.categoryMappings || {},
-      operator: 'admin',
-    });
-    res.status(201).json({ success: true, batch });
-  } catch (error) {
-    const status = /maximum|non-empty|must be|only Kaspi/i.test(error.message) ? 400 : 503;
-    res.status(status).json({ success: false, message: error.message || 'Import preview failed' });
-  }
+shopRouter.post('/api/admin/shop/imports/preview', requireAdminKey, (_req, res) => {
+  return res.status(410).json({
+    success: false,
+    message: 'Client-supplied Kaspi rows are disabled. Use /imports/kaspi/discover-preview for server-fetched verified offers.',
+  });
 });
 
 shopRouter.get('/api/admin/shop/imports/:id', requireAdminKey, async (req, res) => {
