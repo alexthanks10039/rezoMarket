@@ -125,6 +125,27 @@ const openMockedStore = async ({ failFirstOrder = false, productOverride = produ
       selectionRequests.push(request.postDataJSON());
       return json({ success: true, requestId: 'selection-1' }, 201);
     }
+    if (path === '/api/shop/account/request-otp' && method === 'POST') {
+      return json({ success: true, message: 'Если номер связан с заказами, код отправлен.' });
+    }
+    if (path === '/api/shop/account/verify-otp' && method === 'POST') {
+      return json({ success: true, customerAccessToken: 'account-token' });
+    }
+    if (path === '/api/shop/account/orders' && method === 'GET') {
+      return json({
+        orders: [{
+          id: 'order-42',
+          status: 'new',
+          createdAt: '2026-12-19T10:00:00.000Z',
+          totalAmount: 1200,
+          items: [{ title: 'Тестовый товар', quantity: 1, productId: 'product-1' }],
+        }],
+        customer: { name: 'Тестовый клиент' },
+      });
+    }
+    if (path === '/api/shop/account/profile' && method === 'GET') {
+      return json({ customer: { marketing_consent: false }, addresses: [], favorites: [] });
+    }
     return json({ success: false, message: `Unmocked endpoint: ${method} ${path}` }, 501);
   });
 
@@ -315,6 +336,28 @@ test('selection form validates required fields and submits one request', async (
     assert.equal(selectionRequests.length, 1);
     assert.equal(selectionRequests[0].name, 'Тестовый клиент');
     assert.equal(selectionRequests[0].message, 'Нужен тестовый товар');
+    assert.deepEqual(pageErrors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('account OTP flow opens the order history after phone verification', async () => {
+  const { context, page, pageErrors } = await openMockedStore();
+  try {
+    await page.getByRole('link', { name: /Карта сайта/ }).first().click();
+    await page.getByRole('link', { name: 'Личный кабинет' }).click();
+    await page.getByRole('heading', { name: 'Мои заказы' }).waitFor();
+
+    await page.locator('[data-otp-request] input[name="phone"]').fill('+7 777 123 45 67');
+    await page.getByRole('button', { name: 'Получить код' }).click();
+    await page.locator('[data-otp-verify]').waitFor({ state: 'visible' });
+    await page.locator('[data-otp-verify] input[name="code"]').fill('123456');
+    await page.getByRole('button', { name: 'Подтвердить' }).click();
+
+    await page.getByText('order-42').waitFor();
+    await page.getByText('Здравствуйте, Тестовый клиент.').waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('rezo_market_account_token')), 'account-token');
     assert.deepEqual(pageErrors, []);
   } finally {
     await context.close();
