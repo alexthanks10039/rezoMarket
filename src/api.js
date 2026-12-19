@@ -47,14 +47,8 @@ const getBrowserStorage = (name) => {
   try { return globalThis[name] || null; } catch { return null; }
 };
 
-export const createOrderSubmitter = ({
-  requestImpl = request,
-  sessionStore = getBrowserStorage('sessionStorage'),
-  localStore = getBrowserStorage('localStorage'),
-  randomHex = secureRandomHex,
-  apiBase = API_BASE,
-} = {}) => async (payload) => {
-  const basketKey = JSON.stringify({
+const createCheckoutFingerprint = async (payload) => {
+  const normalized = JSON.stringify({
     sessionId: String(payload?.sessionId || ''),
     items: (Array.isArray(payload?.items) ? payload.items : [])
       .map(item => ({ product: String(item.productId || item.slug || item.sku || ''), quantity: Number(item.quantity) || 0 }))
@@ -69,12 +63,35 @@ export const createOrderSubmitter = ({
     comment: String(payload?.comment || '').trim(),
     marketingConsent: payload?.marketingConsent === true,
   });
+  const bytes = new TextEncoder().encode(normalized);
+  if (globalThis.crypto?.subtle?.digest) {
+    const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+  }
+
+  // Non-cryptographic fallback is used only for change detection; no PII is stored.
+  let hash = 0xcbf29ce484222325n;
+  for (const byte of bytes) {
+    hash ^= BigInt(byte);
+    hash = BigInt.asUintN(64, hash * 0x100000001b3n);
+  }
+  return `fnv64-${hash.toString(16)}`;
+};
+
+export const createOrderSubmitter = ({
+  requestImpl = request,
+  sessionStore = getBrowserStorage('sessionStorage'),
+  localStore = getBrowserStorage('localStorage'),
+  randomHex = secureRandomHex,
+  apiBase = API_BASE,
+} = {}) => async (payload) => {
+  const checkoutFingerprint = await createCheckoutFingerprint(payload);
   let pending = null;
 
   try { pending = JSON.parse(sessionStore?.getItem('rezo_market_checkout_pending') || 'null'); } catch {}
-  if (!pending || pending.basketKey !== basketKey || !pending.idempotencyKey || !pending.accessToken) {
+  if (!pending || pending.checkoutFingerprint !== checkoutFingerprint || !pending.idempotencyKey || !pending.accessToken) {
     pending = {
-      basketKey,
+      checkoutFingerprint,
       idempotencyKey: `checkout:${payload.sessionId || 'guest'}:${randomHex(16)}`,
       accessToken: randomHex(32),
     };
