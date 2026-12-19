@@ -25,6 +25,7 @@ const queryString = (params = {}) => {
 };
 
 export { HttpError };
+export { request };
 export const getApiBase = () => API_BASE;
 export const fetchCategories = () => request('/api/shop/categories');
 export const fetchFilterOptions = () => request('/api/shop/filters');
