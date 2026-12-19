@@ -2,6 +2,12 @@ name: Kaspi product page probe
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/rezo-kaspi-connector-p0
+    paths:
+      - '.github/workflows/kaspi-product-page-probe.yml'
+      - 'BOT TG/backend/scripts/kaspi-product-page-probe.mjs'
 
 permissions:
   contents: read
