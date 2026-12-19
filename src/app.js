@@ -933,6 +933,37 @@ const renderOrderSuccess = (order) => {
 };
 
 
+// From Uiverse.io by PriyanshuGupta28 - https://uiverse.io/PriyanshuGupta28/orange-newt-23
+// MIT License, Copyright (c) PriyanshuGupta28 (Priyanshu Gupta)
+const renderOrderProgress = (order) => {
+  const steps = [
+    { key: 'placed', title: 'Заказ оформлен', description: 'Мы получили ваш заказ.' },
+    { key: 'confirmed', title: 'Заказ подтверждён', description: 'Менеджер подтвердил заказ.' },
+    { key: 'processing', title: 'Подготовка заказа', description: 'Заказ собирается и готовится к отправке.' },
+    { key: 'shipped', title: 'Передан в доставку', description: 'Заказ направлен к вам.' },
+    { key: 'completed', title: 'Доставлен', description: 'Заказ успешно завершён.' },
+  ];
+  const status = String(order.status || 'new').toLowerCase();
+  const statusIndex = ({ new: 0, confirmed: 1, processing: 2, shipped: 3, completed: 4 })[status] ?? 0;
+  const terminalStatus = ['cancelled', 'refunded'].includes(status);
+  const statusLabels = { new: 'Новый', confirmed: 'Подтверждён', processing: 'Собирается', shipped: 'В доставке', completed: 'Доставлен', cancelled: 'Отменён', refunded: 'Возвращён' };
+  const dateLabel = (value) => value ? new Date(value).toLocaleString('ru-RU', { day: '2-digit', month: 'long', hour: '2-digit', minute: '2-digit' }) : '';
+  const progress = steps.map((step, index) => {
+    const state = index < statusIndex ? 'completed' : index === statusIndex ? 'active' : 'pending';
+    const timestamp = index === 0 ? order.createdAt : (index === statusIndex ? order.updatedAt : null);
+    const detail = index === 0 ? dateLabel(order.createdAt) : (index === statusIndex && order.updatedAt && order.updatedAt !== order.createdAt ? 'Обновлено ' + dateLabel(order.updatedAt) : '');
+    return `<li class="rezo-stepper-step is-${state}" aria-current="${state === 'active' ? 'step' : 'false'}">
+      <span class="rezo-stepper-marker" aria-hidden="true">${state === 'completed' ? '✓' : index + 1}</span>
+      <span class="rezo-stepper-copy"><strong>${step.title}</strong><span>${step.description}</span>${detail ? `<small>${escapeHtml(detail)}</small>` : ''}</span>
+    </li>`;
+  }).join('');
+  return `<section class="rezo-stepper-box" aria-label="Ход выполнения заказа">
+    <div class="rezo-stepper-heading"><div><span class="rezo-stepper-eyebrow">Отслеживание</span><h3>Статус заказа</h3></div><span class="rezo-stepper-status ${terminalStatus ? 'is-terminal' : ''}">${escapeHtml(statusLabels[status] || status)}</span></div>
+    ${terminalStatus ? `<p class="rezo-stepper-notice">${status === 'cancelled' ? 'Этот заказ отменён.' : 'По заказу оформлен возврат.'}</p>` : `<ol class="rezo-stepper-list">${progress}</ol>`}
+    <p class="rezo-stepper-footnote">Время отображается по последним сохранённым данным заказа.</p>
+  </section>`;
+};
+
 const renderAccount = async () => {
   setPageTitle('Мои заказы — REZO MARKET');
   const token = localStorage.getItem('rezo_market_account_token');
@@ -947,16 +978,18 @@ const renderAccount = async () => {
   }
   try {
     const response = await api.fetchAccountOrders(token);
-    const rows = (response.orders || []).map(order => `
-      <article class="glass-card" style="padding:20px;margin:12px 0">
-        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><strong>Заказ №${escapeHtml(order.id)}</strong><span>${escapeHtml(order.status)}</span></div>
-        <p>${new Date(order.createdAt).toLocaleString('ru-RU')} · ${formatPrice(order.totalAmount)}</p>
-        <ul>${order.items.map(item => `<li>${escapeHtml(item.title)} × ${item.quantity}</li>`).join('')}</ul>
+    const orders = response.orders || [];
+    const rows = orders.map(order => `
+      <article class="rezo-account-order">
+        <div class="rezo-account-order-head"><div><span class="rezo-account-order-caption">Заказ</span><strong>№${escapeHtml(order.id)}</strong></div><span class="rezo-account-order-total">${formatPrice(order.totalAmount)}</span></div>
+        <p class="rezo-account-order-date">Оформлен ${escapeHtml(new Date(order.createdAt).toLocaleString('ru-RU'))}</p>
+        ${renderOrderProgress(order)}
+        <div class="rezo-account-order-items"><strong>Состав заказа</strong><ul>${(order.items || []).map(item => `<li>${escapeHtml(item.title)} <span>× ${Number(item.quantity) || 0}</span></li>`).join('')}</ul></div>
         <button class="button button-secondary" type="button" data-reorder="${escapeHtml(order.id)}">Повторить заказ</button>
       </article>`).join('');
-    target.innerHTML = `<p>Здравствуйте, ${escapeHtml(response.customer?.name || '')}.</p>${rows || '<p>Заказов пока нет.</p>'}<button class="button button-ghost" type="button" data-account-logout>Выйти из кабинета на этом устройстве</button>`;
+    target.innerHTML = `<p class="rezo-account-greeting">Здравствуйте, ${escapeHtml(response.customer?.name || '')}.</p>${rows || '<p>Заказов пока нет.</p>'}<button class="button button-ghost" type="button" data-account-logout>Выйти из кабинета на этом устройстве</button>`;
     target.querySelectorAll('[data-reorder]').forEach(button=>button.addEventListener('click',async()=>{
-      const order=(response.orders||[]).find(item=>item.id===button.dataset.reorder);
+      const order=orders.find(item=>item.id===button.dataset.reorder);
       if(!order)return;
       try{for(const item of order.items||[]){if(item.productId) await cartStore.addToCart(item.productId,item.quantity);}showToast('Товары добавлены в корзину');navigate('/cart');}
       catch(error){showToast(error.message||'Не удалось повторить заказ','error');}
