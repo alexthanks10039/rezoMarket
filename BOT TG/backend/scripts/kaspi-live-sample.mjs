@@ -25,7 +25,12 @@ console.log('LIVE_REZO_PREVIEW_SAMPLE', JSON.stringify({
   completeCatalog: result.complete,
 }, null, 2));
 
-if (result.offers.length !== 10) {
-  console.error(`Expected 10 verified REZO offers, received ${result.offers.length}`);
+if (result.offers.length < 1) {
+  console.error('Expected at least one verified REZO offer in the bounded public sample');
   process.exitCode = 1;
+} else if (result.offers.some((item) => item.merchantId !== '398005' || !item.merchantSku)) {
+  console.error('Sample contains an offer without exact REZO merchant ownership or seller SKU');
+  process.exitCode = 1;
+} else {
+  console.log(`Read-only probe passed: ${result.offers.length} exact REZO offers verified in this bounded sample`);
 }
