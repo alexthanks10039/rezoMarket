@@ -90,7 +90,7 @@ test('checkout fails before sending when session storage is unavailable', async 
   assert.equal(requests, 0);
 });
 
-test('a changed basket receives a new idempotency key', async () => {
+test('changed basket or checkout details receive a new idempotency key', async () => {
   const sessionStore = createStorage();
   const keys = [];
   let sequence = 0;
@@ -106,6 +106,8 @@ test('a changed basket receives a new idempotency key', async () => {
 
   await submit(payload);
   await submit({ ...payload, items: [{ productId: 'product-2', quantity: 1 }] });
-  assert.equal(keys.length, 2);
+  await submit({ ...payload, phone: '+77000000001' });
+  assert.equal(keys.length, 3);
   assert.notEqual(keys[0], keys[1]);
+  assert.notEqual(keys[1], keys[2]);
 });
