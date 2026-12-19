@@ -2,9 +2,13 @@ name: Frontend quality
 
 on:
   pull_request:
+    branches:
+      - main
+      - feat/p0-frontend-quality-100
   push:
     branches:
       - main
+      - feat/p0-frontend-quality-100
 
 permissions:
   contents: read
