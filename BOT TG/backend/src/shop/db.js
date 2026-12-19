@@ -2,13 +2,22 @@ import pg from 'pg';
 import { sortCatalogItems } from './catalog-sort.js';
 
 const { Pool } = pg;
+const databaseSsl = process.env.DATABASE_URL?.includes('sslmode=require')
+  ? { rejectUnauthorized: process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== 'false' }
+  : undefined;
+
 export const pool = process.env.DATABASE_URL ? new Pool({
   connectionString: process.env.DATABASE_URL,
-  max: 1,
+  max: Math.max(1, Math.min(10, Number(process.env.DB_POOL_MAX) || 1)),
   idleTimeoutMillis: 10000,
   connectionTimeoutMillis: 5000,
-  ssl: process.env.DATABASE_URL.includes('sslmode=require') ? { rejectUnauthorized: false } : undefined,
+  keepAlive: true,
+  ssl: databaseSsl,
 }) : null;
+
+pool?.on('error', (error) => {
+  console.error('[shop.db.pool]', error);
+});
 
 export const isDatabaseConfigured = () => Boolean(pool);
 
