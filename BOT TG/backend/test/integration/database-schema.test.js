@@ -65,6 +65,12 @@ test('PostgreSQL schema, constraints, triggers and transactional invariants', {
       'idx_shop_cart_items_session',
       'idx_shop_customer_tokens_active',
       'idx_shop_content_page_versions_page',
+      'idx_shop_order_items_order_id',
+      'idx_shop_order_items_product_id',
+      'idx_shop_cart_items_product_id',
+      'idx_catalog_import_rows_matched_product_id',
+      'idx_catalog_category_mappings_category_id',
+      'idx_product_source_observations_import_batch_id',
     ];
     const indexes = await client.query(
       'SELECT indexname FROM pg_indexes WHERE schemaname = $1',
