@@ -1,4 +1,4 @@
-import * as api from './api.js?v=2.3.1';
+import * as api from './api.js?v=2.4.0';
 import * as adminP2 from './admin-p2.js?v=2.2.0';
 import * as cartStore from './cart-store.js?v=1.6.0';
 import { REZO_MARKET_PRODUCTS } from './rezo-market-products.js?v=1.5.0';
@@ -373,7 +373,7 @@ const renderHeader = () => {
 const renderFooter = () => {
   const footer = document.querySelector('.app-footer');
   if (!footer) return;
-  footer.innerHTML = `<div class="footer-inner"><div class="footer-grid"><section class="footer-brand-block"><div class="footer-brand-row"><span class="footer-brand-mark"></span><div><div class="footer-brand">REZO MARKET</div><p class="footer-tagline">Товары и полезные решения</p></div></div><p class="footer-text">Онлайн-каталог товаров. Выбирайте позиции, сравнивайте характеристики и оформляйте заказ.</p><div class="footer-badges"><span>Подбор по параметрам</span><span>Алматы</span></div></section><section class="footer-panel"><h3>Каталог</h3><a data-link href="${getRouteHref('/catalog')}">Все товары</a>${state.categories.slice(0, 5).map(category => `<a data-link href="${getRouteHref('/catalog/${category.slug}')}">${escapeHtml(category.title)}</a>`).join('')}</section><section class="footer-panel"><h3>Помощь</h3><a data-link href="${getRouteHref('/selection')}">Помощь с выбором</a><a data-link href="${getRouteHref('/how-to-order')}">Как заказать</a><a data-link href="${getRouteHref('/delivery')}">Доставка</a><a data-link href="${getRouteHref('/payment')}">Оплата</a><a data-link href="${getRouteHref('/returns')}">Возврат и обмен</a><a data-link href="${getRouteHref('/contacts')}">Контакты</a></section><section class="footer-cta"><h3>Нужна помощь с выбором?</h3><p>Напишите нам, если нужна помощь с выбором товара или оформлением заказа.</p><a class="button button-primary" data-link href="${getRouteHref('/selection')}">Связаться с нами</a></section></div><div class="footer-bottom"><span>© ${new Date().getFullYear()} REZO MARKET</span><span>Онлайн-магазин · Казахстан</span></div></div>`;
+  footer.innerHTML = `<div class="footer-inner"><div class="footer-grid"><section class="footer-brand-block"><div class="footer-brand-row"><span class="footer-brand-mark"></span><div><div class="footer-brand">REZO MARKET</div><p class="footer-tagline">Товары и полезные решения</p></div></div><p class="footer-text">Онлайн-каталог товаров. Выбирайте позиции, сравнивайте характеристики и оформляйте заказ.</p><div class="footer-badges"><span>Подбор по параметрам</span><span>Алматы</span></div></section><section class="footer-panel"><h3>Каталог</h3><a data-link href="${getRouteHref('/catalog')}">Все товары</a>${state.categories.slice(0, 5).map(category => `<a data-link href="${escapeHtml(getRouteHref(`/catalog/${encodeURIComponent(category.slug)}`))}">${escapeHtml(category.title)}</a>`).join('')}</section><section class="footer-panel"><h3>Помощь</h3><a data-link href="${getRouteHref('/selection')}">Помощь с выбором</a><a data-link href="${getRouteHref('/how-to-order')}">Как заказать</a><a data-link href="${getRouteHref('/delivery')}">Доставка</a><a data-link href="${getRouteHref('/payment')}">Оплата</a><a data-link href="${getRouteHref('/returns')}">Возврат и обмен</a><a data-link href="${getRouteHref('/contacts')}">Контакты</a></section><section class="footer-cta"><h3>Нужна помощь с выбором?</h3><p>Напишите нам, если нужна помощь с выбором товара или оформлением заказа.</p><a class="button button-primary" data-link href="${getRouteHref('/selection')}">Связаться с нами</a></section></div><div class="footer-bottom"><span>© ${new Date().getFullYear()} REZO MARKET</span><span>Онлайн-магазин · Казахстан</span></div></div>`;
 };
 
 const renderMobileNav = () => {
@@ -576,7 +576,7 @@ const renderProductCard = (product) => {
       ${marketplaceLinks.length ? renderMarketplaceActions(product, true) : ''}
       <div class="product-actions">
         ${product.isDemo ? '<span class="demo-order-note">Демонстрационная позиция</span>' : kaspiOnly ? '<span class="demo-order-note">Покупка через Kaspi</span>' : '<button class="button button-sm button-secondary" data-action="add-to-cart" data-product-id="' + escapeHtml(product.id) + '"'>В корзину</button>'}
-        ${product.isDemo ? '' : '<button class="button button-sm button-ghost" data-action="add-favorite" data-product-id="' + product.id + '" aria-label="Добавить в избранное">♡</button>'}
+        ${product.isDemo ? '' : '<button class="button button-sm button-ghost" data-action="add-favorite" data-product-id="' + escapeHtml(product.id) + '" aria-label="Добавить в избранное">♡</button>'}
         <a class="product-details-link" data-link href="${escapeHtml(getRouteHref(`/product/${encodeURIComponent(product.slug)}`))}">Подробнее</a>
       </div>
     </div>
