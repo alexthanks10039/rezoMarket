@@ -163,7 +163,13 @@ const openMockedStore = async ({ failFirstOrder = false, productOverride = produ
       return json({ permissions: { role: 'editor' } });
     }
     if (path === '/api/admin/shop/pages' && method === 'GET') {
-      return json({ items: [] });
+      return json({ items: [{
+        id: 'page-1',
+        title: '<img src=x onerror="window.__rezoAdminXss=true">',
+        slug: 'draft-page',
+        publication_status: 'draft',
+        version: 1,
+      }] });
     }
     if (path === '/api/shop/account/addresses' && method === 'POST') {
       const input = request.postDataJSON();
@@ -434,6 +440,11 @@ test('admin editor session exposes only permitted CMS module', async () => {
     const visibleModules = await page.locator('.admin-p2-card:not([hidden])').count();
     assert.equal(visibleModules, 1);
     assert.equal(await page.locator('[data-page-form]').count(), 1);
+    const pageTitle = page.locator('[data-admin-pages] strong').first();
+    await pageTitle.waitFor();
+    assert.equal(await pageTitle.textContent(), '<img src=x onerror="window.__rezoAdminXss=true">');
+    assert.equal(await page.locator('[data-admin-pages] img').count(), 0);
+    assert.equal(await page.evaluate(() => window.__rezoAdminXss), undefined);
     assert.deepEqual(pageErrors, []);
   } finally {
     await context.close();
