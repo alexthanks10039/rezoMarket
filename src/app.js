@@ -71,6 +71,25 @@ const escapeHtml = (value) => String(value ?? '')
   .replace(/"/g, '&quot;')
   .replace(/'/g, '&#39;');
 
+const readLocalStorage = (key) => {
+  try { return window.localStorage.getItem(key); } catch { return null; }
+};
+const writeLocalStorage = (key, value) => {
+  try { window.localStorage.setItem(key, value); return true; } catch { return false; }
+};
+const removeLocalStorage = (key) => {
+  try { window.localStorage.removeItem(key); return true; } catch { return false; }
+};
+const readSessionStorage = (key) => {
+  try { return window.sessionStorage.getItem(key); } catch { return null; }
+};
+const writeSessionStorage = (key, value) => {
+  try { window.sessionStorage.setItem(key, value); return true; } catch { return false; }
+};
+const removeSessionStorage = (key) => {
+  try { window.sessionStorage.removeItem(key); return true; } catch { return false; }
+};
+
 const formatMessageText = (value) => escapeHtml(value).replace(/\n/g, '<br>');
 
 const formatPrice = (value) => {
@@ -568,7 +587,7 @@ const renderProductCard = (product) => {
   card.querySelector('[data-action="add-favorite"]')?.addEventListener('click', async (event) => {
     event.preventDefault();
     event.stopPropagation();
-    const token = localStorage.getItem('rezo_market_account_token');
+    const token = readLocalStorage('rezo_market_account_token');
     if (!token) { navigate('/account'); showToast('Подтвердите телефон, чтобы сохранять избранное'); return; }
     try {
       await api.addAccountFavorite(product.id, token);
@@ -1071,7 +1090,7 @@ const renderCart = async () => {
     const form=section.querySelector('[data-order-form]');
     const phone=String(new FormData(form).get('phone')||'').trim();
     const consent=form.elements.marketingConsent?.checked===true;
-    const token=localStorage.getItem('rezo_market_account_token');
+    const token=readLocalStorage('rezo_market_account_token');
     if (!consent) { showToast('Отметьте согласие на напоминания','error'); return; }
     if (!token) { showToast('Сначала подтвердите телефон в личном кабинете','error'); return; }
     try {
@@ -1157,7 +1176,7 @@ const renderOrderSuccess = (order) => {
 
 const renderAccount = async () => {
   setPageTitle('Мои заказы — REZO MARKET');
-  const token = localStorage.getItem('rezo_market_account_token');
+  const token = readLocalStorage('rezo_market_account_token');
   const section = document.createElement('section');
   section.className = 'section';
   section.innerHTML = `
@@ -1211,7 +1230,10 @@ const renderAccount = async () => {
     otpMessage.textContent = 'Проверяем код...';
     try {
       const result = await api.verifyAccountOtp(pendingPhone, verifyForm.code.value.trim());
-      localStorage.setItem('rezo_market_account_token', result.customerAccessToken);
+      if (!writeLocalStorage('rezo_market_account_token', result.customerAccessToken)) {
+        otpMessage.textContent = 'Код подтверждён, но браузер не сохраняет вход. Разрешите хранилище и войдите повторно.';
+        return;
+      }
       renderAccount();
     } catch (error) {
       otpMessage.textContent = error.message || 'Код неверный или истёк.';
@@ -1312,7 +1334,7 @@ const renderAccount = async () => {
       try { await api.unsubscribeAccountMarketing(token); showToast('Маркетинговые напоминания отключены'); renderAccount(); }
       catch(error) { showToast(error.message || 'Не удалось изменить настройки','error'); }
     });
-    target.querySelector('[data-account-logout]')?.addEventListener('click', () => { localStorage.removeItem('rezo_market_account_token'); renderAccount(); });
+    target.querySelector('[data-account-logout]')?.addEventListener('click', () => { removeLocalStorage('rezo_market_account_token'); renderAccount(); });
   } catch (error) {
     target.innerHTML = `<h2>Не удалось загрузить историю</h2><p>${escapeHtml(error.message)}</p><p>Восстановите доступ через подтверждение номера телефона выше.</p>`;
   }
@@ -1789,8 +1811,8 @@ const adminRequest = async (path, options = {}) => {
   let devMode = false;
   let token = '';
   try {
-    devMode = sessionStorage.getItem('rezo_market_dev_mode') === 'enabled';
-    token = sessionStorage.getItem('rezo_market_admin_session') || '';
+    devMode = readSessionStorage('rezo_market_dev_mode') === 'enabled';
+    token = readSessionStorage('rezo_market_admin_session') || '';
   } catch {
     throw new Error('Хранилище браузера недоступно. Разрешите его для входа в админ-панель.');
   }
@@ -2175,8 +2197,8 @@ const renderAdminModal = () => {
   const status = body.querySelector('[data-admin-status]');
   const devIndicator = body.querySelector('[data-admin-dev-indicator]');
   const devEnabled = IS_LOCAL_ADMIN_PREVIEW;
-  if (devEnabled) sessionStorage.setItem('rezo_market_dev_mode', 'enabled');
-  else sessionStorage.removeItem('rezo_market_dev_mode');
+  if (devEnabled) writeSessionStorage('rezo_market_dev_mode', 'enabled');
+  else removeSessionStorage('rezo_market_dev_mode');
   devIndicator.textContent = devEnabled ? 'Автовход включён' : 'Только локальный вход';
   const mountAdminWorkspace = async () => {
     const session = await adminRequest('/api/admin/shop/session');
@@ -2193,7 +2215,7 @@ const renderAdminModal = () => {
   };
   if (IS_LOCAL_ADMIN_PREVIEW) {
     mountAdminWorkspace().catch(error => {
-      sessionStorage.removeItem('rezo_market_dev_mode');
+      removeSessionStorage('rezo_market_dev_mode');
       if (devIndicator) devIndicator.textContent = 'Недоступен';
       if (status) status.textContent = `Автовход не выполнен: ${error.message}. Проверьте локальный backend и REZO_DEV_MODE.`;
     });
