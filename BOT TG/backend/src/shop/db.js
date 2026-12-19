@@ -23,6 +23,8 @@ const databaseUnavailable = () => {
   return true;
 };
 
+export const ensureDatabaseConfigured = () => !databaseUnavailable();
+
 const mapProduct = (r) => ({
   id: r.id, categoryId: r.category_id, title: r.title, slug: r.slug, sku: r.sku,
   description: r.description, brand: r.brand, price: r.price == null ? null : Number(r.price),
