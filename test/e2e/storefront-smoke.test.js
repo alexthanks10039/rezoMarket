@@ -410,7 +410,9 @@ test('account OTP flow opens the order history after phone verification', async 
     await page.locator('[data-favorite-remove="favorite-1"]').click();
     await page.waitForFunction(() => !document.querySelector('[data-favorite-remove="favorite-1"]'));
 
-    assert.equal(await page.evaluate(() => localStorage.getItem('rezo_market_account_token')), 'account-token');
+    await page.getByRole('button', { name: 'Выйти из кабинета на этом устройстве' }).click();
+    await page.getByText('Войдите в личный кабинет').waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('rezo_market_account_token')), null);
     assert.deepEqual(pageErrors, []);
   } finally {
     await context.close();
