@@ -1,0 +1,116 @@
+/* From Uiverse.io by dovatgabriel - https://uiverse.io/dovatgabriel/tidy-walrus-92
+ * MIT License, Copyright (c) dovatgabriel (Gabriel)
+ * Adapted for REZO MARKET: scoped reusable loader styles.
+ */
+
+.rezo-three-body {
+  --uib-size: 35px;
+  --uib-speed: 0.8s;
+  --uib-color: #5D3FD3;
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+  height: var(--uib-size);
+  width: var(--uib-size);
+  animation: rezo-three-spin calc(var(--uib-speed) * 2.5) infinite linear;
+}
+
+.rezo-three-body__dot {
+  position: absolute;
+  height: 100%;
+  width: 30%;
+}
+
+.rezo-three-body__dot::after {
+  content: '';
+  position: absolute;
+  height: 0%;
+  width: 100%;
+  padding-bottom: 100%;
+  background-color: var(--uib-color);
+  border-radius: 50%;
+}
+
+.rezo-three-body__dot:nth-child(1) {
+  bottom: 5%;
+  left: 0;
+  transform: rotate(60deg);
+  transform-origin: 50% 85%;
+}
+.rezo-three-body__dot:nth-child(1)::after {
+  bottom: 0;
+  left: 0;
+  animation: rezo-three-wobble-1 var(--uib-speed) infinite ease-in-out;
+  animation-delay: calc(var(--uib-speed) * -0.3);
+}
+.rezo-three-body__dot:nth-child(2) {
+  bottom: 5%;
+  right: 0;
+  transform: rotate(-60deg);
+  transform-origin: 50% 85%;
+}
+.rezo-three-body__dot:nth-child(2)::after {
+  bottom: 0;
+  left: 0;
+  animation: rezo-three-wobble-1 var(--uib-speed) infinite calc(var(--uib-speed) * -0.15) ease-in-out;
+}
+.rezo-three-body__dot:nth-child(3) {
+  bottom: -5%;
+  left: 0;
+  transform: translateX(116.666%);
+}
+.rezo-three-body__dot:nth-child(3)::after {
+  top: 0;
+  left: 0;
+  animation: rezo-three-wobble-2 var(--uib-speed) infinite ease-in-out;
+}
+
+@keyframes rezo-three-spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+@keyframes rezo-three-wobble-1 {
+  0%, 100% { transform: translateY(0%) scale(1); opacity: 1; }
+  50% { transform: translateY(-66%) scale(0.65); opacity: 0.8; }
+}
+@keyframes rezo-three-wobble-2 {
+  0%, 100% { transform: translateY(0%) scale(1); opacity: 1; }
+  50% { transform: translateY(66%) scale(0.65); opacity: 0.8; }
+}
+
+.rezo-loader-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  background: rgba(245, 246, 251, 0.82);
+  backdrop-filter: blur(5px);
+  transition: opacity 180ms ease, visibility 180ms ease;
+}
+.rezo-loader-overlay[hidden] {
+  display: none;
+}
+.rezo-loader-overlay__content {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  color: var(--text, #141b2d);
+  font: 500 14px/1.4 Inter, system-ui, sans-serif;
+}
+.rezo-loader-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.rezo-loader-inline__label {
+  color: var(--muted, #667085);
+  font: 500 13px/1.4 Inter, system-ui, sans-serif;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rezo-three-body,
+  .rezo-three-body__dot::after {
+    animation-duration: 2.4s;
+  }
+}
