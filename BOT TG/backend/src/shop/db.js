@@ -376,7 +376,7 @@ export const listAdminAnalytics = async () => {
         COUNT(DISTINCT session_id)::int AS sessions,
         COUNT(*) FILTER (WHERE event_type IN ('product_view','product_viewed'))::int AS product_views,
         COUNT(*) FILTER (WHERE event_type IN ('add_to_cart','cart_add'))::int AS add_to_cart,
-        COUNT(*) FILTER (WHERE event_type IN ('selection_request','selection_requested'))::int AS selection_requests
+        COUNT(*) FILTER (WHERE event_type IN ('selection_request','selection_requested','selection_form_submitted'))::int AS selection_requests
        FROM shop_analytics_events`
     )
   ]);
