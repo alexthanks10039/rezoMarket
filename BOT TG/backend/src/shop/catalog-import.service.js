@@ -107,6 +107,8 @@ export const parseKaspiXmlFeed = (xml) => {
       currency: 'KZT',
       stock_quantity: stockQuantity,
       availability: availableNodes.length > 0 ? 'yes' : 'no',
+      pre_order: availabilityNodes.some((item) => String(item.preOrder || '0') !== '0'),
+      store_ids: [...new Set(availabilityNodes.map((item) => item.storeId).filter(Boolean))],
       source_category: '',
       source_url: '',
       image_urls: [],
@@ -114,6 +116,7 @@ export const parseKaspiXmlFeed = (xml) => {
         merchantId,
         kaspiSku: sku,
         availability: availabilityNodes,
+        preOrder: availabilityNodes.map((item) => ({ storeId: item.storeId || null, preOrder: item.preOrder || '0' })),
         cityPrices,
         selectedCityId: selectedPrice?.attrs.cityId || null,
       },
@@ -353,4 +356,170 @@ export const approveCatalogImportBatch = async (batchId, { operator = 'admin' } 
   } finally {
     client.release();
   }
+};
+
+
+// Dedicated P0 path for the seller's Kaspi XML feed. It deliberately does not
+// require product URLs, categories or images because those fields are absent
+// from ACTIVE.xml. Existing curated product content is never overwritten.
+export const createKaspiXmlImportPreview = async ({ parsed, sourceUrl = null, operator = 'admin' }) => {
+  if (!pool) throw new Error('Catalog database is not configured');
+  if (!parsed?.merchantId || !Array.isArray(parsed.rows) || !parsed.rows.length) throw new Error('Parsed Kaspi feed is empty');
+  if (parsed.rows.length > 5000) throw new Error('Maximum 5000 rows per import preview');
+
+  const batchId = `imp_${randomUUID()}`;
+  const client = await pool.connect();
+  const counts = { total: parsed.rows.length, create: 0, update: 0, duplicate: 0, invalid: 0, warnings: 0 };
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      "INSERT INTO catalog_import_batches(id,source_platform,source_url,status,counts,operator) VALUES($1,'kaspi',$2,'preview',$3::jsonb,$4)",
+      [batchId, sourceUrl || `kaspi-feed://${parsed.merchantId}/${parsed.feedDate || 'undated'}`, JSON.stringify(counts), operator],
+    );
+    const seen = new Set();
+    for (let index = 0; index < parsed.rows.length; index += 1) {
+      const row = parsed.rows[index] || {};
+      const errors = [];
+      const warnings = [];
+      const sku = String(row.sku || '').trim();
+      const title = String(row.title || '').trim();
+      const price = parsePrice(row.price);
+      const stockQuantity = parseIntegerOrNull(row.stock_quantity);
+      const identity = String(row.source_external_id || '').trim();
+      if (!sku || !identity) errors.push('missing_sku');
+      if (!title) errors.push('missing_title');
+      if (price == null) errors.push('missing_or_invalid_price');
+      if (stockQuantity == null) errors.push('missing_or_invalid_stock');
+      if (!row.store_ids?.length) warnings.push('store_id_missing');
+      let action = errors.length ? 'invalid' : 'create';
+      let matchedProductId = null;
+      if (identity && seen.has(identity)) {
+        action = 'duplicate';
+        errors.push('duplicate_in_import_file');
+      } else if (identity) {
+        seen.add(identity);
+        const existing = await client.query(
+          `SELECT p.id FROM product_channel_listings l
+           JOIN shop_products p ON p.id=l.product_id
+           WHERE l.channel_id='kaspi' AND (l.external_product_id=$1 OR l.external_sku=$2)
+           LIMIT 1`,
+          [identity, sku],
+        );
+        if (existing.rows[0]) {
+          action = 'update';
+          matchedProductId = existing.rows[0].id;
+        }
+      }
+      counts[action] = (counts[action] || 0) + 1;
+      if (warnings.length) counts.warnings += 1;
+      const normalized = {
+        rowNumber: index + 1, sourceExternalId: identity, sourceUrl: null,
+        merchantId: parsed.merchantId, sku, title, brand: String(row.brand || '').trim(),
+        price, currency: 'KZT', stockQuantity, availability: row.availability === 'yes',
+        preOrder: row.pre_order === true, storeIds: row.store_ids || [],
+        attributes: row.attributes || {}, raw: row.raw || row, errors, warnings,
+      };
+      await client.query(
+        `INSERT INTO catalog_import_rows(batch_id,row_number,source_external_id,source_url,normalized_payload,action,errors,warnings,matched_product_id)
+         VALUES($1,$2,$3,NULL,$4::jsonb,$5,$6::jsonb,$7::jsonb,$8)`,
+        [batchId, index + 1, identity || null, JSON.stringify(normalized), action, JSON.stringify(errors), JSON.stringify(warnings), matchedProductId],
+      );
+    }
+    await client.query('UPDATE catalog_import_batches SET counts=$2::jsonb WHERE id=$1', [batchId, JSON.stringify(counts)]);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+  return getCatalogImportBatch(batchId);
+};
+
+const approveKaspiXmlImportBatch = async (client, batch, rowResult, operator) => {
+  const merchantId = String(batch.source_url || '').match(/^kaspi-feed:\/\/([^/]+)/)?.[1];
+  if (!merchantId) throw new Error('Kaspi merchant identity is missing from this batch');
+  const validRows = rowResult.rows.filter((record) => ['create', 'update'].includes(record.action) && !(record.errors || []).length);
+  if (!validRows.length) throw new Error('No valid Kaspi XML rows to import');
+  const importedSkus = [];
+  let imported = 0, updated = 0, skipped = rowResult.rows.length - validRows.length;
+  for (const record of validRows) {
+    const item = record.normalized_payload || {};
+    const externalKey = String(item.sourceExternalId || '');
+    const sku = String(item.sku || '');
+    if (!externalKey || !sku || !item.title || item.price == null || item.stockQuantity == null) {
+      skipped += 1;
+      await client.query("UPDATE catalog_import_rows SET action='skipped',errors='[\"required_field_missing\"]'::jsonb WHERE id=$1", [record.id]);
+      continue;
+    }
+    let productId = record.matched_product_id;
+    if (!productId) {
+      const found = await client.query(
+        "SELECT p.id FROM product_channel_listings l JOIN shop_products p ON p.id=l.product_id WHERE l.channel_id='kaspi' AND (l.external_product_id=$1 OR l.external_sku=$2) LIMIT 1 FOR UPDATE OF p",
+        [externalKey, sku],
+      );
+      productId = found.rows[0]?.id || null;
+    }
+    if (!productId) {
+      const categoryResult = await client.query(
+        "INSERT INTO shop_categories(id,title,slug,is_active) VALUES($1,'Без категории','bez-kategorii',true) ON CONFLICT(slug) DO UPDATE SET is_active=true RETURNING id",
+        [`cat_${createHash('sha1').update('bez-kategorii').digest('hex').slice(0,16)}`],
+      );
+      const safeSku = sku.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 70);
+      productId = `kaspi_${createHash('sha256').update(externalKey).digest('hex').slice(0,32)}`;
+      const slug = `kaspi-${safeSku.toLowerCase()}-${createHash('sha1').update(externalKey).digest('hex').slice(0,8)}`;
+      await client.query(
+        `INSERT INTO shop_products(id,category_id,title,slug,sku,description,brand,specs,tags,images,is_active,is_demo,source,publication_status,no_image_approved)
+         VALUES($1,$2,$3,$4,$5,NULL,$6,$7::jsonb,'[]'::jsonb,'[]'::jsonb,true,false,'kaspi','published',true)
+         ON CONFLICT(id) DO NOTHING`,
+        [productId, categoryResult.rows[0].id, item.title, slug, sku, item.brand || null, JSON.stringify(item.attributes || {})],
+      );
+      imported += 1;
+    } else {
+      // Only feed-owned price/stock/availability fields change for an existing product.
+      updated += 1;
+    }
+    const listing = await client.query(
+      `INSERT INTO product_channel_listings(product_id,channel_id,external_product_id,external_sku,external_url,title,description,category,attributes,price,currency,stock_quantity,sync_status,last_synced_at,price_observed_at,availability_observed_at,last_source_snapshot)
+       VALUES($1,'kaspi',$2,$3,NULL,$4,NULL,NULL,$5::jsonb,$6,'KZT',$7,$8,now(),now(),now(),$9::jsonb)
+       ON CONFLICT(product_id,channel_id) DO UPDATE SET
+         external_product_id=EXCLUDED.external_product_id,
+         external_sku=EXCLUDED.external_sku,
+         price=EXCLUDED.price,
+         currency='KZT',
+         stock_quantity=EXCLUDED.stock_quantity,
+         sync_status=EXCLUDED.sync_status,
+         last_synced_at=now(),
+         price_observed_at=now(),
+         availability_observed_at=now(),
+         last_source_snapshot=EXCLUDED.last_source_snapshot,
+         updated_at=now()
+       RETURNING id`,
+      [productId, externalKey, sku, item.title, JSON.stringify(item.attributes || {}), item.price, item.availability ? 'published' : 'out_of_stock', JSON.stringify(item.raw || item)],
+    );
+    await client.query(
+      'INSERT INTO product_source_observations(listing_id,import_batch_id,price,currency,stock_quantity,snapshot) VALUES($1,$2,$3,\'KZT\',$4,$5::jsonb)',
+      [listing.rows[0].id, batch.id, item.price, item.stockQuantity, JSON.stringify(item.raw || item)],
+    );
+    importedSkus.push(sku);
+    await client.query("UPDATE catalog_import_rows SET action='imported',matched_product_id=$2 WHERE id=$1", [record.id, productId]);
+  }
+
+  // Only products belonging to this merchant are considered. Missing feed rows are
+  // deactivated, never deleted; their descriptions/images and audit history remain.
+  const missing = await client.query(
+    `UPDATE shop_products p SET is_active=false,updated_at=now()
+     FROM product_channel_listings l
+     WHERE l.product_id=p.id AND l.channel_id='kaspi'
+       AND split_part(l.external_product_id,':',1)=$1
+       AND NOT (l.external_product_id = ANY($2::text[]))
+     RETURNING p.id`,
+    [merchantId, importedSkus.map((sku) => `${merchantId}:${sku}`)],
+  );
+  const counts = { ...(batch.counts || {}), imported, updated, skipped, deactivatedMissing: missing.rowCount };
+  await client.query(
+    "UPDATE catalog_import_batches SET status=$2,counts=$3::jsonb,operator=$4,approved_at=now() WHERE id=$1",
+    [batch.id, skipped ? 'approved_with_warnings' : 'approved', JSON.stringify(counts), operator],
+  );
+  return counts;
 };
