@@ -31,7 +31,8 @@ const mapProduct = (r) => ({
   createdAt: r.created_at, updatedAt: r.updated_at,
 });
 
-const selectProducts = `SELECT p.*, c.title AS category_title, c.slug AS category_slug, l.price, l.currency, l.stock_quantity, l.external_url, l.channel_id AS purchase_channel, l.price_observed_at, l.availability_observed_at FROM shop_products p LEFT JOIN shop_categories c ON c.id=p.category_id LEFT JOIN LATERAL (SELECT pcl.* FROM product_channel_listings pcl WHERE pcl.product_id=p.id AND pcl.channel_id IN ('website','kaspi') ORDER BY CASE WHEN pcl.channel_id='website' AND (pcl.price IS NOT NULL OR pcl.external_url IS NOT NULL) THEN 0 WHEN pcl.channel_id='kaspi' THEN 1 ELSE 2 END LIMIT 1) l ON true WHERE p.is_active=true AND p.is_demo=false AND COALESCE(p.publication_status,'published')='published'`;
+const catalogListingOrder = "CASE WHEN pcl.channel_id='website' AND (pcl.price IS NOT NULL OR pcl.external_url IS NOT NULL) THEN 0 WHEN pcl.channel_id='kaspi' THEN 1 ELSE 2 END";
+const selectProducts = `SELECT p.*, c.title AS category_title, c.slug AS category_slug, l.price, l.currency, l.stock_quantity, l.external_url, l.channel_id AS purchase_channel, l.price_observed_at, l.availability_observed_at FROM shop_products p LEFT JOIN shop_categories c ON c.id=p.category_id LEFT JOIN LATERAL (SELECT pcl.* FROM product_channel_listings pcl WHERE pcl.product_id=p.id AND pcl.channel_id IN ('website','kaspi') ORDER BY ${catalogListingOrder} LIMIT 1) l ON true WHERE p.is_active=true AND p.is_demo=false AND COALESCE(p.publication_status,'published')='published'`;
 
 export const listCategories = async () => {
   if (!pool) return null;
@@ -166,8 +167,8 @@ export const quoteCheckout = async (items=[]) => {
       LEFT JOIN LATERAL (
         SELECT pcl.price,pcl.currency,pcl.stock_quantity,pcl.channel_id
         FROM product_channel_listings pcl
-        WHERE pcl.product_id=p.id AND pcl.channel_id IN ('website','kaspi') AND pcl.price IS NOT NULL
-        ORDER BY CASE WHEN pcl.channel_id='website' THEN 0 WHEN pcl.channel_id='kaspi' THEN 1 ELSE 2 END
+        WHERE pcl.product_id=p.id AND pcl.channel_id IN ('website','kaspi')
+        ORDER BY ${catalogListingOrder}
         LIMIT 1
       ) l ON true
       WHERE p.is_active=true AND p.is_demo=false AND COALESCE(p.publication_status,'published')='published'
