@@ -38,6 +38,16 @@ export const mountAdminP2 = async (body, adminRequest) => {
           <div class="admin-actions"><button class="button button-primary" type="submit">Сохранить страницу</button><button class="button button-secondary" type="button" data-page-reset>Новая страница</button></div>
         </form><div data-admin-pages>Загрузка страниц…</div>`)}
       ${card('Каналы продаж', `<div data-admin-channels>Загрузка каналов…</div>`)}
+      ${card('Импорт Kaspi · REZO MARKET', `
+        <p>Пошаговый сбор карточек продавца 398005. Каждый запуск обрабатывает ограниченную порцию и сохраняет курсор. Товары не публикуются автоматически.</p>
+        <form class="admin-inline" data-kaspi-job-create>
+          <label>Товаров за этап<select name="limit"><option value="5">5</option><option value="10" selected>10</option></select></label>
+          <label class="admin-check"><input type="checkbox" name="includeDetails" checked> Загружать описание и характеристики</label>
+          <button class="button button-primary" type="submit">Создать задание</button>
+          <button class="button button-secondary" type="button" data-kaspi-jobs-refresh>Обновить</button>
+        </form>
+        <div data-kaspi-jobs>Загрузка заданий…</div>
+        <div data-kaspi-batch></div>`)}
       ${card('Заявки на подбор', `<div data-admin-selection-requests>Загрузка заявок…</div>`)}
       ${card('Аналитика за 30 дней', `<div data-admin-analytics>Загрузка аналитики…</div>`)}
       ${card('История изменений', `<div class="admin-inline"><select data-history-filter><option value="">Все разделы</option><option value="product">Товары</option><option value="category">Категории</option><option value="order">Заказы</option><option value="store_settings">Настройки</option><option value="sales_channel">Каналы продаж</option><option value="selection_request">Заявки</option><option value="content_page">Страницы</option><option value="media_asset">Медиа</option></select><button class="button button-secondary" type="button" data-history-refresh>Обновить</button></div><div data-admin-history>Загрузка истории…</div>`)}
@@ -46,6 +56,7 @@ export const mountAdminP2 = async (body, adminRequest) => {
   const moduleCards = [...panel.querySelectorAll('.admin-p2-card')];
   if (role === 'editor') moduleCards.forEach(node => { if (!node.querySelector('[data-page-form]')) node.hidden = true; });
   if (role === 'manager') panel.querySelector('[data-store-settings]')?.closest('.admin-p2-card')?.setAttribute('hidden','');
+  if (role !== 'owner') panel.querySelector('[data-kaspi-job-create]')?.closest('.admin-p2-card')?.setAttribute('hidden','');
   if (role === 'editor') panel.querySelector('[data-page-archive]')?.setAttribute('hidden','');
   const statusNode = body.querySelector('[data-admin-status]');
   const report = (message) => { if (statusNode) statusNode.textContent = message; };
@@ -194,6 +205,86 @@ export const mountAdminP2 = async (body, adminRequest) => {
     }).join('')||'<p>Изменений пока нет.</p>';
   };
 
+  const renderKaspiBatch = (batch) => {
+    const target=panel.querySelector('[data-kaspi-batch]');
+    if (!target) return;
+    if (!batch) { target.innerHTML=''; return; }
+    const rows=batch.rows||[];
+    target.innerHTML=`
+      <section class="admin-card">
+        <h3>Предпросмотр пакета ${escapeHtml(batch.id)}</h3>
+        <p>Статус: ${escapeHtml(batch.status)} · Строк: ${rows.length} · Создание: ${Number(batch.counts?.create||0)} · Обновление: ${Number(batch.counts?.update||0)} · Без изменений: ${Number(batch.counts?.unchanged||0)} · Ошибки: ${Number(batch.counts?.invalid||0)}</p>
+        <div class="admin-history-list">${rows.map(row=>{
+          const item=row.normalized_payload||{};
+          return `<article class="admin-history-item"><span><strong>${escapeHtml(item.title||row.source_external_id||'Без названия')}</strong><small>${escapeHtml(row.action)} · SKU: ${escapeHtml(item.merchantSku||'нет')} · ${Number(item.price||0).toLocaleString('ru-RU')} ₸</small><small>${escapeHtml((row.errors||[]).join(', '))}</small></span></article>`;
+        }).join('')}</div>
+        ${batch.status==='preview'?'<button class="button button-primary" type="button" data-kaspi-approve="'+escapeHtml(batch.id)+'">Подтвердить импорт этого пакета</button>':'<p>Пакет уже обработан.</p>'}
+      </section>`;
+    target.querySelector('[data-kaspi-approve]')?.addEventListener('click',async()=>{
+      if(!window.confirm('Импортировать товары из этого пакета в каталог? Это действие изменит базу товаров.')) return;
+      try {
+        const result=await adminRequest('/api/admin/shop/imports/'+encodeURIComponent(batch.id)+'/approve',{method:'POST',body:JSON.stringify({confirm:true})});
+        report('Пакет обработан. Импортировано: '+Number(result.batch?.counts?.imported||0)+', обновлено: '+Number(result.batch?.counts?.updated||0)+'.');
+        const refreshed=await adminRequest('/api/admin/shop/imports/'+encodeURIComponent(batch.id));
+        renderKaspiBatch(refreshed.batch);
+        await loadKaspiJobs();
+      } catch(error) { report(error.message); }
+    });
+  };
+
+  const loadKaspiBatch = async (batchId) => {
+    const result=await adminRequest('/api/admin/shop/imports/'+encodeURIComponent(batchId));
+    renderKaspiBatch(result.batch);
+  };
+
+  const loadKaspiJobs = async () => {
+    const target=panel.querySelector('[data-kaspi-jobs]');
+    const result=await adminRequest('/api/admin/shop/imports/kaspi/jobs?limit=20');
+    const items=result.items||[];
+    target.innerHTML=items.map(job=>{
+      const canRun=['ready','waiting_rate_limit'].includes(job.status)
+        && (!job.retry_at || new Date(job.retry_at).getTime()<=Date.now());
+      const cursor='Страница '+Number(job.next_page||0)+', позиция '+Number(job.product_offset||0);
+      const stats=job.stats||{};
+      return `<article class="admin-history-item">
+        <span><strong>${escapeHtml(job.id)}</strong><small>${escapeHtml(job.status)} · ${cursor} · Порция: ${Number(job.sample_limit||0)}</small>
+        <small>${job.retry_at?'Повтор после: '+escapeHtml(new Date(job.retry_at).toLocaleString('ru-RU')):''} ${job.last_error?escapeHtml(job.last_error):''}</small>
+        ${job.last_batch_id?'<small>Последний пакет: '+escapeHtml(job.last_batch_id)+'</small>':''}</span>
+        <div class="admin-actions">
+          ${canRun?'<button class="button button-secondary" type="button" data-kaspi-run="'+escapeHtml(job.id)+'">Следующий этап</button>':''}
+          ${job.last_batch_id?'<button class="button button-ghost" type="button" data-kaspi-batch-open="'+escapeHtml(job.last_batch_id)+'">Предпросмотр</button>':''}
+        </div>
+      </article>`;
+    }).join('')||'<p>Заданий пока нет.</p>';
+    target.querySelectorAll('[data-kaspi-run]').forEach(button=>button.addEventListener('click',async()=>{
+      button.disabled=true;
+      try {
+        const result=await adminRequest('/api/admin/shop/imports/kaspi/jobs/'+encodeURIComponent(button.dataset.kaspiRun)+'/run',{method:'POST',body:JSON.stringify({})});
+        report(result.message||'Этап парсинга завершён. Пакет создан как предпросмотр.');
+        if(result.batch) renderKaspiBatch(result.batch);
+        await loadKaspiJobs();
+      } catch(error) {
+        report(error.message);
+        await loadKaspiJobs().catch(()=>{});
+      }
+    }));
+    target.querySelectorAll('[data-kaspi-batch-open]').forEach(button=>button.addEventListener('click',()=>loadKaspiBatch(button.dataset.kaspiBatchOpen).catch(error=>report(error.message))));
+  };
+
+  const kaspiCreateForm=panel.querySelector('[data-kaspi-job-create]');
+  kaspiCreateForm?.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const form=event.currentTarget;
+    const includeDetails=form.elements.includeDetails.checked;
+    const limit=Number(form.elements.limit.value);
+    try {
+      const result=await adminRequest('/api/admin/shop/imports/kaspi/jobs',{method:'POST',body:JSON.stringify({limit,includeDetails})});
+      report('Задание создано: '+result.job.id);
+      await loadKaspiJobs();
+    } catch(error) { report(error.message); }
+  });
+  panel.querySelector('[data-kaspi-jobs-refresh]')?.addEventListener('click',()=>loadKaspiJobs().catch(error=>report(error.message)));
+
   const settingsForm=panel.querySelector('[data-store-settings]');
   settingsForm.addEventListener('submit',async event=>{
     event.preventDefault();
@@ -226,7 +317,7 @@ export const mountAdminP2 = async (body, adminRequest) => {
       ? [loadPages()]
       : role === 'manager'
         ? [loadOrders(),loadCustomers(),loadAutomationSegments(),loadAutomationTasks(),loadPages(),loadChannels(),loadRequests(),loadAnalytics(),loadHistory()]
-        : [loadOrders(),loadCustomers(),loadAutomationSegments(),loadAutomationTasks(),loadSettings(),loadPages(),loadChannels(),loadRequests(),loadAnalytics(),loadHistory()];
+        : [loadOrders(),loadCustomers(),loadAutomationSegments(),loadAutomationTasks(),loadSettings(),loadPages(),loadChannels(),loadRequests(),loadAnalytics(),loadHistory(),loadKaspiJobs()];
     await Promise.all(tasks);
     report(`Доступ подтверждён · роль: ${role}.`);
   } catch(error) { report(error.message); }
