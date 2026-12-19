@@ -576,9 +576,10 @@ shopRouter.put('/api/admin/shop/imports/category-mappings', requireAdminKey, asy
 
 shopRouter.post('/api/admin/shop/imports/kaspi/discover-preview', requireAdminKey, async (req, res) => {
   try {
-    const limit = Number(req.body?.limit ?? 12);
+    const includeDetails = req.body?.includeDetails !== false;
+    const limit = Number(req.body?.limit ?? (includeDetails ? 10 : 12));
     const page = Number(req.body?.page ?? 0);
-    const batch = await catalogImport.createKaspiCatalogImportPreview({ limit, page, operator: 'admin' });
+    const batch = await catalogImport.createKaspiCatalogImportPreview({ limit, page, includeDetails, operator: 'admin' });
     res.status(201).json({ success: true, batch });
   } catch (error) {
     const status = /limit must|page must|no verified|ownership verification/i.test(error.message) ? 422 : 503;
