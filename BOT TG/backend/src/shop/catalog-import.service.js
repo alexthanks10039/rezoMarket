@@ -67,7 +67,7 @@ const decodeXml = (value) => String(value || '')
   .replace(/&apos;/g, "'").replace(/&amp;/g, '&');
 
 const xmlText = (source, tag) => {
-  const match = source.match(new RegExp('<' + tag + '(?:\s[^>]*)?>([\s\S]*?)<\/' + tag + '>', 'i'));
+  const match = source.match(new RegExp(String.raw`<${tag}(?:\s[^>]*)?>([\s\S]*?)<\/${tag}>`, 'i'));
   return match ? decodeXml(match[1].replace(/<[^>]+>/g, '').trim()) : '';
 };
 
