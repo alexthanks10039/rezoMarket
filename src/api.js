@@ -54,10 +54,21 @@ export const createOrderSubmitter = ({
   randomHex = secureRandomHex,
   apiBase = API_BASE,
 } = {}) => async (payload) => {
-  const basketKey = (Array.isArray(payload?.items) ? payload.items : [])
-    .map(item => `${item.productId || item.slug || item.sku}x${item.quantity}`)
-    .sort()
-    .join('|');
+  const basketKey = JSON.stringify({
+    sessionId: String(payload?.sessionId || ''),
+    items: (Array.isArray(payload?.items) ? payload.items : [])
+      .map(item => ({ product: String(item.productId || item.slug || item.sku || ''), quantity: Number(item.quantity) || 0 }))
+      .sort((a, b) => a.product.localeCompare(b.product)),
+    customerName: String(payload?.customerName || '').trim(),
+    phone: String(payload?.phone || '').trim(),
+    email: String(payload?.email || '').trim().toLowerCase(),
+    city: String(payload?.city || '').trim(),
+    address: String(payload?.address || '').trim(),
+    contactMethod: String(payload?.contactMethod || '').trim(),
+    deliveryMethod: String(payload?.deliveryMethod || '').trim(),
+    comment: String(payload?.comment || '').trim(),
+    marketingConsent: payload?.marketingConsent === true,
+  });
   let pending = null;
 
   try { pending = JSON.parse(sessionStore?.getItem('rezo_market_checkout_pending') || 'null'); } catch {}
