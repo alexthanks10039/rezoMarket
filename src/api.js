@@ -43,43 +43,62 @@ export const updateCartItem = (sessionId, itemId, quantity) => request(`/api/sho
 export const deleteCartItem = (sessionId, itemId) => request(`/api/shop/cart/items/${encodeURIComponent(itemId)}`, { method: 'DELETE', body: JSON.stringify({ sessionId }) });
 export const unsubscribeAccountMarketing = (token) => request('/api/shop/account/marketing/unsubscribe', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
 export const saveCartRecoveryContact = (payload, token) => request('/api/shop/cart/recovery-contact', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
-export const submitOrder = async (payload) => {
-  const basketKey = (payload.items || []).map(item => `${item.productId || item.slug || item.sku}x${item.quantity}`).sort().join('|');
+const getBrowserStorage = (name) => {
+  try { return globalThis[name] || null; } catch { return null; }
+};
+
+export const createOrderSubmitter = ({
+  requestImpl = request,
+  sessionStore = getBrowserStorage('sessionStorage'),
+  localStore = getBrowserStorage('localStorage'),
+  randomHex = secureRandomHex,
+  apiBase = API_BASE,
+} = {}) => async (payload) => {
+  const basketKey = (Array.isArray(payload?.items) ? payload.items : [])
+    .map(item => `${item.productId || item.slug || item.sku}x${item.quantity}`)
+    .sort()
+    .join('|');
   let pending = null;
-  try { pending = JSON.parse(sessionStorage.getItem('rezo_market_checkout_pending') || 'null'); } catch {}
+
+  try { pending = JSON.parse(sessionStore?.getItem('rezo_market_checkout_pending') || 'null'); } catch {}
   if (!pending || pending.basketKey !== basketKey || !pending.idempotencyKey || !pending.accessToken) {
-    const idempotencyNonce = secureRandomHex(16);
     pending = {
       basketKey,
-      idempotencyKey: `checkout:${payload.sessionId || 'guest'}:${idempotencyNonce}`,
-      accessToken: secureRandomHex(32),
+      idempotencyKey: `checkout:${payload.sessionId || 'guest'}:${randomHex(16)}`,
+      accessToken: randomHex(32),
     };
     try {
-      sessionStorage.setItem('rezo_market_checkout_pending', JSON.stringify(pending));
+      if (!sessionStore) throw new Error('Storage unavailable');
+      sessionStore.setItem('rezo_market_checkout_pending', JSON.stringify(pending));
     } catch {
       throw new Error('Не удалось сохранить безопасный ключ заказа в этой вкладке. Разрешите хранилище браузера и повторите попытку.');
     }
   }
-  const result = await request('/api/shop/orders', {
+
+  const result = await requestImpl('/api/shop/orders', {
     method: 'POST',
     headers: { 'Idempotency-Key': pending.idempotencyKey },
     body: JSON.stringify({ ...payload, idempotencyKey: pending.idempotencyKey, customerAccessToken: pending.accessToken }),
   });
+
   if (!result?.order?.id) {
     throw new HttpError('Сервер не подтвердил номер заказа. Не отправляйте заказ повторно; обратитесь к менеджеру.', {
       status: 502,
       payload: result,
-      url: `${API_BASE}/api/shop/orders`,
+      url: `${apiBase}/api/shop/orders`,
     });
   }
+
   try {
-    localStorage.setItem('rezo_market_account_token', result.customerAccessToken || pending.accessToken);
+    localStore?.setItem('rezo_market_account_token', result.customerAccessToken || pending.accessToken);
   } catch {
     // Order creation has already succeeded. Do not turn a successful order into a failed checkout.
   }
-  try { sessionStorage.removeItem('rezo_market_checkout_pending'); } catch {}
+  try { sessionStore?.removeItem('rezo_market_checkout_pending'); } catch {}
   return result;
 };
+
+export const submitOrder = createOrderSubmitter();
 export const requestAccountOtp = (phone) => request('/api/shop/account/request-otp', { method: 'POST', body: JSON.stringify({ phone }) });
 export const verifyAccountOtp = (phone, code) => request('/api/shop/account/verify-otp', { method: 'POST', body: JSON.stringify({ phone, code }) });
 export const fetchAccountProfile = (token) => request('/api/shop/account/profile', { headers: { Authorization: `Bearer ${token}` } });
