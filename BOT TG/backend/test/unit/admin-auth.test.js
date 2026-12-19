@@ -44,3 +44,21 @@ test('unknown roles and unknown future routes are denied by default', () => {
   assert.equal(canAccess('unknown', 'GET', '/api/admin/shop/orders'), false);
   assert.equal(canAccess('manager', 'POST', '/api/admin/shop/new-sensitive-endpoint'), false);
 });
+
+
+test('Kaspi import jobs remain owner-only for create, run, list and preview approval', () => {
+  const paths = [
+    '/api/admin/shop/imports/kaspi/jobs',
+    '/api/admin/shop/imports/kaspi/jobs/job_1',
+    '/api/admin/shop/imports/kaspi/jobs/job_1/run',
+    '/api/admin/shop/imports/batch_1/approve',
+  ];
+  for (const path of paths) {
+    assert.equal(canAccess('owner', 'GET', path), true, `owner GET ${path}`);
+    assert.equal(canAccess('owner', 'POST', path), true, `owner POST ${path}`);
+    assert.equal(canAccess('manager', 'GET', path), false, `manager GET ${path}`);
+    assert.equal(canAccess('manager', 'POST', path), false, `manager POST ${path}`);
+    assert.equal(canAccess('editor', 'GET', path), false, `editor GET ${path}`);
+    assert.equal(canAccess('editor', 'POST', path), false, `editor POST ${path}`);
+  }
+});
