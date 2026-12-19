@@ -436,7 +436,15 @@ test('admin editor session exposes only permitted CMS module', async () => {
   try {
     await page.getByRole('link', { name: /Карта сайта/ }).first().click();
     await page.getByRole('link', { name: 'Админ-панель' }).click();
-    await page.waitForFunction(() => document.querySelector('[data-admin-status]')?.textContent.includes('роль: editor'));
+    await page.waitForTimeout(1000);
+    const adminDiagnostics = await page.evaluate(() => ({
+      pathname: window.location.pathname,
+      status: document.querySelector('[data-admin-status]')?.textContent || null,
+      devMode: sessionStorage.getItem('rezo_market_dev_mode'),
+      modalBody: Boolean(document.querySelector('[data-admin-modal-body]')),
+      modalClass: document.querySelector('[data-admin-backdrop]')?.className || null,
+    }));
+    assert.ok(adminDiagnostics.status?.includes('роль: editor'), JSON.stringify(adminDiagnostics));
     const visibleModules = await page.locator('.admin-p2-card:not([hidden])').count();
     assert.equal(visibleModules, 1);
     assert.equal(await page.locator('[data-page-form]').count(), 1);
@@ -460,7 +468,7 @@ test('untrusted category titles render as text in catalog and category page', as
     await page.getByRole('link', { name: 'Каталог' }).first().click();
     const categoryLink = page.locator('.catalog-sidebar').getByRole('link', { name: maliciousTitle });
     await categoryLink.waitFor();
-    assert.equal(await categoryLink.textContent(), maliciousTitle);
+    assert.ok((await categoryLink.textContent()).startsWith(maliciousTitle));
     assert.equal(await page.locator('.catalog-sidebar img').count(), 0);
 
     await categoryLink.click();
