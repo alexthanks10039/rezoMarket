@@ -31,6 +31,6 @@ test('numbered SQL migrations keep constraint and trigger DDL rerunnable', async
 test('catalog listing and checkout share the exact channel-priority rule', async () => {
   const db = await readFile(new URL('../../src/shop/db.js', import.meta.url), 'utf8');
   assert.ok(db.includes('const catalogListingOrder = '));
-  assert.equal(db.split('${catalogListingOrder}').length - 1, 2);
+  assert.equal(db.split('${catalogListingOrder}').length - 1, 4);
   assert.ok(db.includes("CASE WHEN pcl.channel_id='website' AND (pcl.price IS NOT NULL OR pcl.external_url IS NOT NULL) THEN 0 WHEN pcl.channel_id='kaspi' THEN 1 ELSE 2 END"));
 });

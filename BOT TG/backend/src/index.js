@@ -11,6 +11,7 @@ import { vendureIntegrationRouter } from './modules/integrations/vendure/vendure
 import { searchRouter } from './modules/search/search.routes.js';
 import { shopAnalyticsRouter } from './modules/shop-analytics/shop-analytics.routes.js';
 import { selectionRouter } from './modules/selection/selection.routes.js';
+import { pool, isDatabaseConfigured } from './shop/db.js';
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
@@ -54,6 +55,17 @@ const checkHttp = async (name, url, options = {}) => {
   }
 };
 
+const checkDatabase = async () => {
+  if (!isDatabaseConfigured()) return { ok: false, status: 'not_configured' };
+  try {
+    await pool.query('SELECT 1');
+    return { ok: true, status: 'connected' };
+  } catch (error) {
+    console.error('[health.database]', error);
+    return { ok: false, status: 'unavailable' };
+  }
+};
+
 const checkRag = async (url) => {
   const baseCheck = await checkHttp('rag', url);
   if (!baseCheck.ok) return baseCheck;
@@ -81,6 +93,7 @@ app.get('/health/deep', async (_req, res) => {
   const vendureUrl = (process.env.VENDURE_API_URL || '').replace(/\/$/, '');
   const ragUrl = (process.env.RAG_SERVICE_URL || '').replace(/\/$/, '');
   const checks = {
+    database: await checkDatabase(),
     opensearch: await checkHttp('opensearch', opensearchUrl ? `${opensearchUrl}/_cluster/health` : ''),
     vendure: await checkHttp('vendure', vendureUrl ? `${vendureUrl}/health` : ''),
     rag: await checkRag(ragUrl ? `${ragUrl}/health` : ''),
