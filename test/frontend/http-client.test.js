@@ -75,3 +75,40 @@ test('network failures are normalized without leaking implementation details', a
     return true;
   });
 });
+
+test('client aborts requests that exceed the configured timeout', async () => {
+  const client = createHttpClient({
+    timeoutMs: 5,
+    fetchImpl: async (_url, options) => new Promise((_resolve, reject) => {
+      options.signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+    }),
+  });
+
+  await assert.rejects(client.request('/slow'), (error) => {
+    assert.ok(error instanceof HttpError);
+    assert.equal(error.status, 408);
+    assert.match(error.message, /не ответил вовремя/);
+    return true;
+  });
+});
+
+test('client respects caller cancellation', async () => {
+  const controller = new AbortController();
+  const client = createHttpClient({
+    timeoutMs: 1000,
+    fetchImpl: async (_url, options) => new Promise((_resolve, reject) => {
+      options.signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+    }),
+  });
+
+  const pending = client.request('/cancelled');
+  controller.abort();
+  // Caller cancellation is tested through the same external signal path.
+  await assert.rejects(client.request('/cancelled', { signal: controller.signal }), (error) => {
+    assert.ok(error instanceof HttpError);
+    assert.equal(error.status, 0);
+    assert.match(error.message, /отменён/);
+    return true;
+  });
+  await pending.catch(() => {});
+});
