@@ -110,9 +110,10 @@ const normalizeProduct = (product, offer) => {
   };
 };
 
-export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0, includeDetails = false } = {}) => {
+export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0, productOffset = 0, includeDetails = false } = {}) => {
   if (!Number.isInteger(limit) || limit < 1 || limit > 1400) throw new Error('limit must be between 1 and 1400');
   if (!Number.isInteger(page) || page < 0 || page > 1000) throw new Error('page must be between 0 and 1000');
+  if (!Number.isInteger(productOffset) || productOffset < 0 || productOffset > 100) throw new Error('productOffset must be between 0 and 100');
   if (includeDetails && limit > 10) throw new Error('Product-page enrichment is capped at 10 products per run');
 
   const filtersUrl = new URL(FILTERS_URL);
@@ -136,6 +137,8 @@ export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0, includ
   let retryAfterMs = null;
   let detailsEnriched = 0;
   const detailErrors = [];
+  let resumePage = page;
+  let resumeProductOffset = productOffset;
   const remainingPages = Math.max(0, Math.ceil(total / pageSize) - page);
   const maxDiscoveryPages = Math.min(remainingPages, Math.max(1, Math.ceil(limit / pageSize)));
 
@@ -145,14 +148,28 @@ export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0, includ
       text: '', c: CITY_ID, sort: 'relevance', page: String(currentPage),
       q: `:allMerchants:${MERCHANT_ID}`,
     }).toString();
-    const search = await requestJson(searchUrl);
+    let search;
+    try {
+      search = await requestJson(searchUrl);
+    } catch (error) {
+      if (error.status === 429 || error.rateLimited) {
+        rateLimited = true;
+        retryAfterMs = error.retryAfterMs ?? null;
+        resumePage = currentPage;
+        resumeProductOffset = currentPage === page ? productOffset : 0;
+        break;
+      }
+      throw error;
+    }
     const products = Array.isArray(search?.data) ? search.data : [];
     pagesFetched += 1;
     productsSeen += products.length;
     if (!products.length) break;
 
-    for (const product of products) {
+    for (let productIndex = 0; productIndex < products.length; productIndex += 1) {
       if (rateLimited) break;
+      if (currentPage === page && productIndex < productOffset) continue;
+      const product = products[productIndex];
       const productId = String(product?.id || '');
       if (!productId || seenProductIds.has(productId)) continue;
       seenProductIds.add(productId);
@@ -187,6 +204,8 @@ export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0, includ
                 if (detailError.status === 429 || detailError.rateLimited) {
                   rateLimited = true;
                   retryAfterMs = detailError.retryAfterMs ?? null;
+                  resumePage = currentPage;
+                  resumeProductOffset = productIndex;
                 }
               }
               if (!rateLimited) await new Promise((resolve) => setTimeout(resolve, 750));
@@ -199,6 +218,8 @@ export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0, includ
         if (error.status === 429 || error.rateLimited) {
           rateLimited = true;
           retryAfterMs = error.retryAfterMs ?? null;
+          resumePage = currentPage;
+          resumeProductOffset = productIndex;
         }
       }
       if (!rateLimited) await new Promise((resolve) => setTimeout(resolve, 500));
@@ -217,6 +238,8 @@ export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0, includ
     rejected,
     rateLimited,
     retryAfterMs,
+    retryAt: retryAfterMs == null ? null : new Date(Date.now() + retryAfterMs).toISOString(),
+    resume: { page: resumePage, productOffset: resumeProductOffset },
     includeDetails,
     detailsEnriched,
     detailErrors,
