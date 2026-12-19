@@ -36,7 +36,9 @@ test('checkout keeps the same idempotency key after a network failure', async ()
   });
 
   await assert.rejects(submit(payload), /network failure/);
-  const pending = JSON.parse(sessionStore.getItem('rezo_market_checkout_pending'));
+  const pendingRaw = sessionStore.getItem('rezo_market_checkout_pending');
+  const pending = JSON.parse(pendingRaw);
+  assert.doesNotMatch(pendingRaw, /Тестовый покупатель|\\+77000000000|Test Customer/);
   const result = await submit(payload);
 
   assert.equal(result.order.id, 'order-1');
