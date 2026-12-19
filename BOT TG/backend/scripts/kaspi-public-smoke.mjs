@@ -70,6 +70,8 @@ if (search) {
 
 await probeSearch('MERCHANT_EMPTY_TEXT_PAGE_0', { text: '', q: `:allMerchants:${merchantId}`, page: '0' });
 await probeSearch('MERCHANT_EMPTY_TEXT_PAGE_1', { text: '', q: `:allMerchants:${merchantId}`, page: '1' });
+await probeSearch('MERCHANT_EMPTY_TEXT_PAGE_2', { text: '', q: `:allMerchants:${merchantId}`, page: '2' });
+await probeSearch('MERCHANT_EMPTY_TEXT_PAGE_10', { text: '', q: `:allMerchants:${merchantId}`, page: '10' });
 await probeSearch('MERCHANT_CATEGORY_PAGE_0', { text: '', q: `:category:02616:allMerchants:${merchantId}:availableInZones:Magnum_ZONE1`, page: '0' });
 
 const filtersUrl = new URL('https://kaspi.kz/yml/product-view/pl/filters');
@@ -85,6 +87,8 @@ if (filters) {
     topLevelKeys: Object.keys(filters),
     dataKeys: Object.keys(filters.data || {}),
     treeKeys: Object.keys(tree || {}),
+    total: filters.data?.total,
+    limit: filters.data?.limit,
     treeItemCount: Array.isArray(tree?.items) ? tree.items.length : null,
     treeItems: Array.isArray(tree?.items) ? tree.items.slice(0, 10).map(x => ({ id: x.id, title: x.title, count: x.count })) : null,
   }));
