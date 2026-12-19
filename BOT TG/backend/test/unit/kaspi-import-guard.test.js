@@ -7,6 +7,7 @@ const validRow = {
   merchantSku: '120476063_201890721',
   kaspiProductId: '120476063',
   ownershipVerified: true,
+  rawOffer: { merchantId: '398005', merchantSku: '120476063_201890721' },
 };
 
 test('accepts only an explicitly verified REZO offer with seller SKU', () => {
@@ -35,4 +36,19 @@ test('does not treat generic sku as merchantSku', () => {
 test('requires a Kaspi product ID separately from seller SKU', () => {
   const result = validateKaspiImportRow({ ...validRow, kaspiProductId: undefined }, '398005');
   assert.ok(result.errors.includes('kaspi_product_id_missing'));
+});
+
+test('rejects when the raw seller offer does not belong to REZO', () => {
+  const result = validateKaspiImportRow({ ...validRow, rawOffer: { merchantId: '777', merchantSku: validRow.merchantSku } }, '398005');
+  assert.ok(result.errors.includes('kaspi_merchant_mismatch'));
+});
+
+test('rejects when normalized seller SKU differs from raw seller offer', () => {
+  const result = validateKaspiImportRow({ ...validRow, merchantSku: 'OTHER-SKU' }, '398005');
+  assert.ok(result.errors.includes('kaspi_merchant_sku_missing_or_mismatch'));
+});
+
+test('rejects when raw seller offer evidence is absent', () => {
+  const result = validateKaspiImportRow({ ...validRow, rawOffer: undefined }, '398005');
+  assert.ok(result.errors.includes('kaspi_raw_offer_missing'));
 });
