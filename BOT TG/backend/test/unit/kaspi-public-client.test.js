@@ -191,3 +191,29 @@ test('returns a resumable cursor when the initial Kaspi filters request is rate 
     assert.deepEqual(result.offers, []);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+
+test('returns the next product cursor after a successful limited sample', async () => {
+  const originalFetch = globalThis.fetch;
+  const requestedOffers = [];
+  globalThis.fetch = async (url) => {
+    const value = String(url);
+    if (value.includes('/pl/filters?')) return json({ data: { total: 24, limit: 12 } });
+    if (value.includes('/pl/results?')) return json({ data: [
+      { id: 'sample-one', title: 'First', shopLink: '/p/first/' },
+      { id: 'sample-two', title: 'Second', shopLink: '/p/second/' },
+    ] });
+    if (value.includes('/offer-view/offers/')) {
+      const id = value.split('/').pop();
+      requestedOffers.push(id);
+      return json({ offers: [{ merchantId: '398005', merchantSku: `SKU-${id}`, price: 100 }] });
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+  try {
+    const result = await discoverKaspiMerchantOffers({ limit: 1 });
+    assert.deepEqual(requestedOffers, ['sample-one']);
+    assert.equal(result.offers.length, 1);
+    assert.deepEqual(result.resume, { page: 0, productOffset: 1 });
+  } finally { globalThis.fetch = originalFetch; }
+});
