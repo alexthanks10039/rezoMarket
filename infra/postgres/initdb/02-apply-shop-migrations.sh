@@ -44,10 +44,13 @@ for migration in "${migration_files[@]}"; do
   cat > "$runner_file" <<SQL
 \\set ON_ERROR_STOP on
 SELECT pg_advisory_lock(hashtext('rezo_market_shop_schema_migrations'));
-SELECT rtrim(checksum) AS existing_checksum
-FROM public.shop_schema_migrations
-WHERE name = :'migration_name' \\gset
-\\if :{?existing_checksum}
+SELECT EXISTS (
+  SELECT 1 FROM public.shop_schema_migrations WHERE name = :'migration_name'
+) AS migration_exists \\gset
+\\if :migration_exists
+  SELECT rtrim(checksum) AS existing_checksum
+  FROM public.shop_schema_migrations
+  WHERE name = :'migration_name' \\gset
   SELECT (:'existing_checksum' = :'migration_checksum') AS checksum_matches \\gset
   \\if :checksum_matches
     \\echo "Skipping already applied migration: $name"
