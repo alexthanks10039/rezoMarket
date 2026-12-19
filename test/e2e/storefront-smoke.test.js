@@ -159,6 +159,12 @@ const openMockedStore = async ({ failFirstOrder = false, productOverride = produ
     if (path === '/api/shop/account/profile' && method === 'GET') {
       return json(profile);
     }
+    if (path === '/api/admin/shop/session' && method === 'GET') {
+      return json({ permissions: { role: 'editor' } });
+    }
+    if (path === '/api/admin/shop/pages' && method === 'GET') {
+      return json({ items: [] });
+    }
     if (path === '/api/shop/account/addresses' && method === 'POST') {
       const input = request.postDataJSON();
       const address = {
@@ -413,6 +419,21 @@ test('account OTP flow opens the order history after phone verification', async 
     await page.getByRole('button', { name: 'Выйти из кабинета на этом устройстве' }).click();
     await page.getByText('Войдите в личный кабинет').waitFor();
     assert.equal(await page.evaluate(() => localStorage.getItem('rezo_market_account_token')), null);
+    assert.deepEqual(pageErrors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('admin editor session exposes only permitted CMS module', async () => {
+  const { context, page, pageErrors } = await openMockedStore();
+  try {
+    await page.getByRole('link', { name: /Карта сайта/ }).first().click();
+    await page.getByRole('link', { name: 'Админ-панель' }).click();
+    await page.waitForFunction(() => document.querySelector('[data-admin-status]')?.textContent.includes('роль: editor'));
+    const visibleModules = await page.locator('.admin-p2-card:not([hidden])').count();
+    assert.equal(visibleModules, 1);
+    assert.equal(await page.locator('[data-page-form]').count(), 1);
     assert.deepEqual(pageErrors, []);
   } finally {
     await context.close();
