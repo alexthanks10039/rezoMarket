@@ -43,6 +43,7 @@ const openMockedStore = async ({ failFirstOrder = false, productOverride = produ
   page.on('pageerror', error => pageErrors.push(error.message));
   let cart = { sessionId: 'test-session', items: [], totalAmount: 0, itemCount: 0 };
   const checkoutKeys = [];
+  const selectionRequests = [];
 
   await page.route('**/api/shop/**', async (route) => {
     const request = route.request();
@@ -120,11 +121,15 @@ const openMockedStore = async ({ failFirstOrder = false, productOverride = produ
         customerAccessToken: 'test-account-token',
       }, 201);
     }
+    if (path === '/api/shop/selection-request' && method === 'POST') {
+      selectionRequests.push(request.postDataJSON());
+      return json({ success: true, requestId: 'selection-1' }, 201);
+    }
     return json({ success: false, message: `Unmocked endpoint: ${method} ${path}` }, 501);
   });
 
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
-  return { context, page, checkoutKeys, pageErrors };
+  return { context, page, checkoutKeys, pageErrors, selectionRequests };
 };
 
 test('home page renders real catalog data and opens product details', async () => {
@@ -289,6 +294,27 @@ test('cart quantity can be updated and items removed', async () => {
 
     await page.locator('.cart-remove-button').click();
     await page.getByText('Корзина пуста').waitFor();
+    assert.deepEqual(pageErrors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('selection form validates required fields and submits one request', async () => {
+  const { context, page, pageErrors, selectionRequests } = await openMockedStore();
+  try {
+    await page.goto(`${baseUrl}/selection`, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('heading', { name: 'Не нашли нужный товар?' }).waitFor();
+
+    await page.locator('[data-selection-form] input[name="name"]').fill('Тестовый клиент');
+    await page.locator('[data-selection-form] input[name="phone"]').fill('+7 777 123 45 67');
+    await page.locator('[data-selection-form] textarea[name="message"]').fill('Нужен тестовый товар');
+    await page.getByRole('button', { name: 'Отправить заявку' }).click();
+
+    await page.getByRole('heading', { name: 'Мы передали задачу менеджеру' }).waitFor();
+    assert.equal(selectionRequests.length, 1);
+    assert.equal(selectionRequests[0].name, 'Тестовый клиент');
+    assert.equal(selectionRequests[0].message, 'Нужен тестовый товар');
     assert.deepEqual(pageErrors, []);
   } finally {
     await context.close();
