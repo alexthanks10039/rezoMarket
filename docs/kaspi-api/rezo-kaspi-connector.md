@@ -227,3 +227,26 @@ Source reviewed: alrvmi/kaspi-parser, files internal/kaspi/client.go and models.
 - Existing-product matching is now seller-scoped: it requires `last_source_snapshot.merchantId=398005` and matches by product ID, URL, or seller SKU. Shared Kaspi product IDs can no longer cause a cross-seller update.
 - Added unit tests for exact merchant match, foreign seller, missing ownership proof, generic SKU ambiguity, missing product ID, raw-offer mismatch, and missing raw-offer evidence.
 - These checks harden the import boundary; they do not create a live Kaspi transport or prove that Kaspi returns the raw seller SKU. Live import remains blocked until a real public response is independently validated.
+## Resumable owner workflow (2026-12-20)
+
+The owner-only admin panel exposes the resumable discovery workflow under **Импорт Kaspi · REZO MARKET**.
+
+1. Create a job with a bounded batch size (5 or 10). Details enrichment is optional; when enabled, the job is capped at 10 offers per run.
+2. Run one stage at a time. A successful stage creates a preview batch and persists the next page/product offset. The job does not publish or approve products.
+3. Inspect the preview batch, including invalid rows, warnings, ownership fields, category mapping and image coverage.
+4. Approve an individual preview batch only after explicit operator confirmation. Approval is a separate write operation.
+5. If Kaspi responds with HTTP 429, the job stores the server-provided retry time (or a conservative fallback) and the resume cursor. Do not manually retry before the cooldown expires. The importer does not rotate identities, proxies or credentials to evade throttling.
+
+### Crash/retry safety
+
+- Each job stage derives a stable preview-batch ID from the job ID, page and product offset.
+- The preview insert uses `ON CONFLICT(id) DO NOTHING`; if a committed batch already exists for that stage, it is loaded instead of inserting a second copy of its rows.
+- This protects the preview database from duplicate batches if the process stops after the preview transaction commits but before the job checkpoint is updated. A retry may still need to re-read Kaspi before it can reattach the existing batch; it must respect any 429 cooldown.
+- The job lease is 15 minutes. An expired running lease can be claimed again; an active lease cannot be run concurrently.
+
+### Database and environment gates
+
+- Migration `014_kaspi_resumable_import_jobs.sql` must be applied to the intended **preview** database before using job endpoints. It has not been applied by this code change.
+- All job endpoints and batch approval are owner-only. Manager/editor access is denied server-side, not merely hidden in the UI.
+- The workflow is a bounded discovery/preview process. A page sample or reported public search total is not proof of complete seller inventory.
+- Production DB writes, catalog imports, production deployments and migration execution remain separate operator-approved actions.
