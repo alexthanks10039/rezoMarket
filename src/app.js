@@ -2336,4 +2336,5 @@ export const initApp = async () => {
   await refreshCart();
   updateCartBadge();
   renderRoute();
+  hideGlobalLoader();
 };
