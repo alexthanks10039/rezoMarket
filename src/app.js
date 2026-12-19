@@ -498,22 +498,22 @@ const renderCategoryGrid = () => {
   `;
 
   const grid = element.querySelector('[data-category-grid]');
-  state.categories.filter((category) => true).forEach((category) => {
+  state.categories.forEach((category) => {
     const card = document.createElement('a');
     card.className = 'category-card';
     card.setAttribute('data-link', '');
-    card.href = `/catalog/${category.slug}`;
+    card.href = getRouteHref(`/catalog/${encodeURIComponent(category.slug)}`);
     card.innerHTML = `
       <div class="category-card-image"></div>
       <div class="category-card-body">
-        <h3>${category.title}</h3>
-        <p>${category.description}</p>
+        <h3>${escapeHtml(category.title)}</h3>
+        <p>${escapeHtml(category.description)}</p>
       </div>
     `;
     grid.appendChild(card);
   });
 
-  if (!state.categories.some((category) => true)) {
+  if (!state.categories.length) {
     element.querySelector('[data-empty-categories]').hidden = false;
   }
   return element;
@@ -556,9 +556,9 @@ const renderProductCard = (product) => {
   const kaspiOnly = product.purchaseChannel === 'kaspi';
   card.className = 'product-card';
   card.innerHTML = `
-    <a class="product-card-link" data-link href="${getRouteHref(`/product/${product.slug}`)}" aria-label="Подробнее: ${escapeHtml(product.title)}"></a>
+    <a class="product-card-link" data-link href="${escapeHtml(getRouteHref(`/product/${encodeURIComponent(product.slug)}`))}" aria-label="Подробнее: ${escapeHtml(product.title)}"></a>
     <div class="product-card-visual">
-      <div class="product-card-image" style="background-image:url('${getImageUrl(product.images?.[0], 'Фото нет', 520, 420)}')"></div>
+      <div class="product-card-image" role="img" aria-label="${escapeHtml(product.title)}" style="background-image:url('${escapeHtml(getImageUrl(product.images?.[0], 'Фото нет', 520, 420))}')"></div>
       <span class="product-card-status ${product.isDemo ? 'is-demo' : product.inStock === true ? 'is-stock' : 'is-order'}"><i></i>${product.isDemo ? 'Демо' : product.inStock === true ? 'В наличии' : 'Уточнить наличие'}</span>
       ${product.brand ? `<span class="product-card-brand">${escapeHtml(product.brand)}</span>` : ''}
     </div>
@@ -575,9 +575,9 @@ const renderProductCard = (product) => {
       </div>
       ${marketplaceLinks.length ? renderMarketplaceActions(product, true) : ''}
       <div class="product-actions">
-        ${product.isDemo ? '<span class="demo-order-note">Демонстрационная позиция</span>' : kaspiOnly ? '<span class="demo-order-note">Покупка через Kaspi</span>' : '<button class="button button-sm button-secondary" data-action="add-to-cart" data-product-id="' + product.id + '">В корзину</button>'}
+        ${product.isDemo ? '<span class="demo-order-note">Демонстрационная позиция</span>' : kaspiOnly ? '<span class="demo-order-note">Покупка через Kaspi</span>' : '<button class="button button-sm button-secondary" data-action="add-to-cart" data-product-id="' + escapeHtml(product.id) + '"'>В корзину</button>'}
         ${product.isDemo ? '' : '<button class="button button-sm button-ghost" data-action="add-favorite" data-product-id="' + product.id + '" aria-label="Добавить в избранное">♡</button>'}
-        <a class="product-details-link" data-link href="${getRouteHref(`/product/${product.slug}`)}">Подробнее</a>
+        <a class="product-details-link" data-link href="${escapeHtml(getRouteHref(`/product/${encodeURIComponent(product.slug)}`))}">Подробнее</a>
       </div>
     </div>
   `;
