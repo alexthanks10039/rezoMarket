@@ -879,7 +879,7 @@ const renderProduct = async ({ params }) => {
     section.className = 'section product-page';
     section.innerHTML = `
       <div class="product-header">
-        <div class="product-image" style="background-image:${escapeHtml(cssUrl(getImageUrl(product.images?.[0], 'Фото нет', 520, 360)))}"></div>
+        <div class="product-image" role="img" aria-label="Фото товара: ${escapeHtml(product.title)}" style="background-image:${escapeHtml(cssUrl(getImageUrl(product.images?.[0], 'Фото нет', 520, 360)))}"></div>
         <div class="product-details">
           <span class="badge ${product.isDemo ? 'badge-warning' : product.inStock === true ? 'badge-success' : 'badge-warning'}">${product.isDemo ? 'Демо-позиция' : product.inStock === true ? 'В наличии' : 'Уточнить наличие'}</span>
           <h1>${escapeHtml(product.title)}</h1>
@@ -942,7 +942,7 @@ const renderProduct = async ({ params }) => {
       return;
     }
     const section = document.createElement('section'); section.className = 'section product-page';
-    section.innerHTML = '<div class="catalog-breadcrumb"><a data-link href="' + getRouteHref('/catalog') + '">Каталог</a><span>/</span><span>' + escapeHtml(product.categoryTitle) + '</span></div><div class="product-header"><div class="product-image" style="background-image:' + escapeHtml(cssUrl(getImageUrl(product.images?.[0], 'Демо-изображение', 900, 720))) + '"></div><div class="product-details"><span class="badge badge-warning">Демонстрационный товар · пример</span><h1>' + escapeHtml(product.title) + '</h1><p class="product-subtitle">' + escapeHtml(product.subtitle || product.sku || '') + '</p><div class="product-price-large"><strong>' + formatPrice(product.price) + '</strong></div>' + renderMarketplaceActions(product) + '<p class="demo-order-note">Демонстрационная карточка. Цена, наличие и характеристики условные. Заказ и оплата для этой позиции отключены.</p><a class="button button-primary" data-link href="' + getRouteHref('/catalog') + '">Вернуться в каталог</a></div></div><div class="product-info-grid"><article class="product-info-card"><h3>Описание</h3><p>' + escapeHtml(product.description || '') + '</p></article><article class="product-info-card"><h3>Характеристики</h3><ul class="spec-list">' + Object.entries({Артикул:product.sku || 'Демо',Категория:product.categoryTitle,...(product.specs || {})}).map(([key,value]) => '<li><strong>' + escapeHtml(key) + ':</strong> ' + escapeHtml(value) + '</li>').join('') + '</ul></article></div><p class="demo-disclaimer">Все 10 карточек созданы для тестирования интерфейса REZO MARKET. Это не подтверждённые предложения о продаже.</p>';
+    section.innerHTML = '<div class="catalog-breadcrumb"><a data-link href="' + getRouteHref('/catalog') + '">Каталог</a><span>/</span><span>' + escapeHtml(product.categoryTitle) + '</span></div><div class="product-header"><div class="product-image" role="img" aria-label="Фото товара: ' + escapeHtml(product.title) + '" style="background-image:' + escapeHtml(cssUrl(getImageUrl(product.images?.[0], 'Демо-изображение', 900, 720))) + '"></div><div class="product-details"><span class="badge badge-warning">Демонстрационный товар · пример</span><h1>' + escapeHtml(product.title) + '</h1><p class="product-subtitle">' + escapeHtml(product.subtitle || product.sku || '') + '</p><div class="product-price-large"><strong>' + formatPrice(product.price) + '</strong></div>' + renderMarketplaceActions(product) + '<p class="demo-order-note">Демонстрационная карточка. Цена, наличие и характеристики условные. Заказ и оплата для этой позиции отключены.</p><a class="button button-primary" data-link href="' + getRouteHref('/catalog') + '">Вернуться в каталог</a></div></div><div class="product-info-grid"><article class="product-info-card"><h3>Описание</h3><p>' + escapeHtml(product.description || '') + '</p></article><article class="product-info-card"><h3>Характеристики</h3><ul class="spec-list">' + Object.entries({Артикул:product.sku || 'Демо',Категория:product.categoryTitle,...(product.specs || {})}).map(([key,value]) => '<li><strong>' + escapeHtml(key) + ':</strong> ' + escapeHtml(value) + '</li>').join('') + '</ul></article></div><p class="demo-disclaimer">Все 10 карточек созданы для тестирования интерфейса REZO MARKET. Это не подтверждённые предложения о продаже.</p>';
     setAppContent(section);
   }
 };
@@ -1042,7 +1042,7 @@ const renderCart = async () => {
       itemCard.className = 'cart-item';
       itemCard.innerHTML = `
         <div class="cart-item-info">
-          <div class="cart-item-image" style="background-image:${escapeHtml(cssUrl(getImageUrl(item.image, 'Фото', 160, 120)))}"></div>
+          <div class="cart-item-image" role="img" aria-label="Фото товара: ${escapeHtml(item.title)}" style="background-image:${escapeHtml(cssUrl(getImageUrl(item.image, 'Фото', 160, 120)))}"></div>
           <div>
             <h4>${escapeHtml(item.title)}</h4>
             <p>${escapeHtml(item.sku)}</p>
