@@ -329,23 +329,59 @@ test('untrusted product titles render as text in cards and cart', async () => {
   }
 });
 
-test('home storefront meets automated WCAG 2.1 A/AA checks', async () => {
+test('key storefront routes meet automated WCAG 2.1 A/AA checks', async () => {
   const { context, page, pageErrors } = await openMockedStore();
   try {
     await page.getByRole('heading', { name: 'Всё нужное. В одном месте.' }).waitFor();
     await page.addScriptTag({ content: axe.source });
-    const violations = await page.evaluate(async () => {
-      const result = await window.axe.run(document, {
-        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+
+    const scan = async (routeName) => {
+      const violations = await page.evaluate(async () => {
+        const result = await window.axe.run(document, {
+          runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+        });
+        return result.violations.map(violation => ({
+          id: violation.id,
+          impact: violation.impact,
+          help: violation.help,
+          targets: violation.nodes.map(node => node.target),
+        }));
       });
-      return result.violations.map(violation => ({
-        id: violation.id,
-        impact: violation.impact,
-        help: violation.help,
-        targets: violation.nodes.map(node => node.target),
-      }));
-    });
-    assert.deepEqual(violations, []);
+      assert.deepEqual(violations, [], `${routeName} accessibility violations: ${JSON.stringify(violations)}`);
+    };
+
+    await scan('home');
+
+    await page.getByRole('link', { name: 'Каталог' }).first().click();
+    await page.getByRole('heading', { name: 'Каталог' }).waitFor();
+    await scan('catalog');
+
+    await page.locator('.catalog-sidebar').getByRole('link', { name: /Тестовая категория/ }).click();
+    await page.getByRole('heading', { name: /Тестовая категория/ }).waitFor();
+    await scan('category');
+
+    await page.locator('.product-details-link').first().click();
+    await page.getByRole('heading', { name: product.title, level: 1 }).waitFor();
+    await scan('product');
+
+    await page.getByRole('button', { name: 'В корзину' }).click();
+    await page.getByRole('link', { name: 'Корзина' }).first().click();
+    await page.getByRole('heading', { name: 'Соберите заказ для подтверждения менеджером' }).waitFor();
+    await scan('cart');
+
+    await page.getByRole('link', { name: 'Помощь с выбором' }).first().click();
+    await page.getByRole('heading', { name: 'Не нашли нужный товар?' }).waitFor();
+    await scan('selection');
+
+    await page.getByRole('link', { name: /Карта сайта/ }).first().click();
+    await page.getByRole('link', { name: 'Личный кабинет' }).click();
+    await page.getByRole('heading', { name: 'Мои заказы' }).waitFor();
+    await scan('account');
+
+    await page.getByRole('link', { name: /Карта сайта/ }).first().click();
+    await page.getByRole('link', { name: 'Админ-панель' }).click();
+    await page.waitForFunction(() => document.querySelector('[data-admin-status]')?.textContent.includes('Роль: editor'));
+    await scan('admin editor');
     assert.deepEqual(pageErrors, []);
   } finally {
     await context.close();
