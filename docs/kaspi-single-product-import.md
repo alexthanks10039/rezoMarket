@@ -1,6 +1,6 @@
 # Kaspi: end-to-end import of one product
 
-This is the first complete product-card pipeline. It uses the seller's own ACTIVE.xml row for SKU, price, stock and product URL, then enriches that row from the public Kaspi product page.
+This is the first complete product-card pipeline. It uses the selected seller offer from ACTIVE.xml for SKU, title, brand, price and stock. The Kaspi product URL is supplied alongside that offer, then the page parser enriches it with content and images.
 
 ## What the endpoint does
 
