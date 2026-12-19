@@ -33,8 +33,7 @@ Example payload for the Tesori row present in the 2026-12-19 ACTIVE.xml snapshot
   "title": "Tesori d’Oriente кондиционер Талассотерапия 760 мл",
   "brand": "tesori-1",
   "price": 3100,
-  "stockQuantity": 2,
-  "categorySlug": "REPLACE_WITH_EXISTING_CATEGORY_SLUG"
+  "stockQuantity": 2
 }
 ```
 
