@@ -330,3 +330,55 @@ export const listAdminChangeHistory = async ({ entityType = null, entityId = nul
   );
   return result.rows;
 };
+
+
+// Admin reads must use PostgreSQL as the source of truth. The in-memory store is
+// only a development fallback when DATABASE_URL is intentionally absent.
+export const listAdminOrders = async ({ status = null, limit = 100 } = {}) => {
+  if (!pool) return null;
+  const result = await pool.query(
+    `SELECT o.id,o.customer_name,o.phone,o.email,o.city,o.address,o.contact_method,
+      o.delivery_method,o.comment,o.status,o.currency,o.total_amount,o.source,o.created_at,o.updated_at,
+      COALESCE(json_agg(json_build_object(
+        'id',oi.id,'product_id',oi.product_id,'title',oi.title,'sku',oi.sku,
+        'unit_price',oi.unit_price,'quantity',oi.quantity
+      )) FILTER (WHERE oi.id IS NOT NULL), '[]'::json) AS items
+     FROM shop_orders o
+     LEFT JOIN shop_order_items oi ON oi.order_id=o.id
+     WHERE ($1::text IS NULL OR o.status=$1)
+     GROUP BY o.id
+     ORDER BY o.created_at DESC
+     LIMIT $2`,
+    [status, Math.min(500, Math.max(1, Number(limit) || 100))]
+  );
+  return result.rows;
+};
+
+export const updateAdminOrderStatus = async (id, status) => {
+  if (!pool) return null;
+  const result = await pool.query(
+    'UPDATE shop_orders SET status=$2,updated_at=now() WHERE id=$1 RETURNING id,status,updated_at',
+    [id, status]
+  );
+  return result.rows[0] || null;
+};
+
+export const listAdminAnalytics = async () => {
+  if (!pool) return null;
+  const [groups, totals] = await Promise.all([
+    pool.query(
+      `SELECT event_type,COUNT(*)::int AS total
+       FROM shop_analytics_events
+       GROUP BY event_type ORDER BY total DESC`
+    ),
+    pool.query(
+      `SELECT COUNT(*)::int AS events,
+        COUNT(DISTINCT session_id)::int AS sessions,
+        COUNT(*) FILTER (WHERE event_type IN ('product_view','product_viewed'))::int AS product_views,
+        COUNT(*) FILTER (WHERE event_type IN ('add_to_cart','cart_add'))::int AS add_to_cart,
+        COUNT(*) FILTER (WHERE event_type IN ('selection_request','selection_requested'))::int AS selection_requests
+       FROM shop_analytics_events`
+    )
+  ]);
+  return { totals: totals.rows[0] || { events: 0, sessions: 0, product_views: 0, add_to_cart: 0, selection_requests: 0 }, events: groups.rows };
+};
