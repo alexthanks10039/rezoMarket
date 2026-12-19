@@ -64,6 +64,13 @@ export const submitOrder = async (payload) => {
     headers: { 'Idempotency-Key': pending.idempotencyKey },
     body: JSON.stringify({ ...payload, idempotencyKey: pending.idempotencyKey, customerAccessToken: pending.accessToken }),
   });
+  if (!result?.order?.id) {
+    throw new HttpError('Сервер не подтвердил номер заказа. Не отправляйте заказ повторно; обратитесь к менеджеру.', {
+      status: 502,
+      payload: result,
+      url: `${API_BASE}/api/shop/orders`,
+    });
+  }
   try {
     localStorage.setItem('rezo_market_account_token', result.customerAccessToken || pending.accessToken);
   } catch {
