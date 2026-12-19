@@ -47,6 +47,28 @@ This first implementation is transport-agnostic. It does **not** guess Kaspi's p
 - Public Actor page currently shows community-maintained status, zero rating/reviews, and very low usage. Treat the implementation as unverified until a controlled run passes our coverage test.
 - Reference: `https://apify.com/yadroo/kaspi-kz-products`.
 
+### Yadroo OpenAPI contract review (2026-12-19)
+- The OpenAPI input schema confirms that `mode=search` requires a query or category; `merchantId` is a Kaspi search facet (`:allMerchants:<id>`), not an independent catalog-enumeration operation.
+- A separate `myMerchantId` input requests seller-specific metrics (`myPrice`, `myRank`, `myDeliveryDays`, `sellersCount`) and is documented to fetch all sellers per product. It can help verify whether REZO sells a known product in Almaty, but the output schema does not document a seller SKU field.
+- `includeOffers=true` returns the cheapest offers up to `offersLimit` (maximum 50), not a guaranteed complete seller list. It is therefore unsafe to require REZO's offer to appear in that array as the sole ownership check.
+- The documented output includes product `id`, `title`, `brand`, `url`, `image` / `images`, `categoryPath`, `bestMerchantId`, `myMerchantId`, `myPrice`, `description`, `specifications`, and `offers` with merchant IDs/names/prices. The output schema does not list `merchantSku` or a per-seller offer SKU.
+- Consequently, this Actor can be a discovery/enrichment source and a seller-presence check, but cannot currently satisfy REZO's preferred identity `(merchantId, merchantSku)` by itself. A stable mapping from Kaspi product ID to REZO merchant SKU must come from a separately verified source before production import.
+- Controlled smoke-test input for the already-known product `120476063` (one product, Almaty only; no change tracking; no publication):
+```json
+{
+  "mode": "products",
+  "productUrls": ["120476063"],
+  "cityId": "750000000",
+  "myMerchantId": "398005",
+  "includeOffers": true,
+  "offersLimit": 50,
+  "detail": true,
+  "maxTotalItems": 1
+}
+```
+- Expected interpretation: `myPrice != null` is evidence that the Actor sees a REZO offer for this product in Almaty; `myPrice == null` is inconclusive until the Actor's behavior and product/city matching are checked. Neither result establishes the REZO merchant SKU. Save the raw result and inspect whether the actual `merchantId=398005` offer is represented.
+- This one-product test is a schema/ownership smoke test only. It does not test catalog discovery or completeness.
+
 ### Candidate comparison and experiment order
 1. Test Yadroo first with `merchantId=398005`, a known REZO category, Almaty city, and a deliberately low item cap for the first smoke test. Inspect its `SUMMARY`, product rows, and seller offers.
 2. Test Crawloop separately with `merchantIds=["398005"]` and the exact merchant storefront URL. Confirm whether its output actually includes a seller offer row and seller SKU, not merely a shared product card.
