@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - feat/p0-frontend-quality-100
 
 permissions:
   contents: read
