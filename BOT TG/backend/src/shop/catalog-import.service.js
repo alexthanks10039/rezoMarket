@@ -83,7 +83,10 @@ const normalizeRow = (row, rowNumber, categoryMap, categories, sourcePlatform = 
   const sourceUrl = normalizeUrl(row.source_url ?? row.sourceUrl ?? row.url ?? row.href);
   const kaspiIdentity = validateKaspiImportRow(row);
   const sourceExternalId = sourcePlatform === 'kaspi' ? (kaspiIdentity.kaspiProductId || externalIdFrom(row, sourceUrl)) : externalIdFrom(row, sourceUrl);
-  const sourceCategory = String(row.source_category ?? row.category ?? row.category_title ?? '').trim();
+  const rawSourceCategory = row.source_category ?? row.category ?? row.category_title ?? '';
+  const sourceCategory = Array.isArray(rawSourceCategory)
+    ? rawSourceCategory.map((part) => String(part || '').trim()).filter(Boolean).join(' > ')
+    : String(rawSourceCategory).trim();
   const explicitSlug = String(row.category_slug ?? row.categorySlug ?? '').trim();
   const mappedSlug = explicitSlug || categoryMap.get(normalizeKey(sourceCategory)) || '';
   const category = categories.find((item) => item.slug === mappedSlug)
