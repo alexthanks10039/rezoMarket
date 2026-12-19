@@ -114,3 +114,32 @@ test('client respects caller cancellation', async () => {
     return true;
   });
 });
+
+test('client omits JSON content type for bodyless requests', async () => {
+  const client = createHttpClient({
+    fetchImpl: async (_url, options) => {
+      assert.equal(options.headers.get('accept'), 'application/json');
+      assert.equal(options.headers.has('content-type'), false);
+      return new Response(JSON.stringify({ items: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    },
+  });
+
+  await client.request('/api/shop/products');
+});
+
+test('client adds JSON content type only for string request bodies', async () => {
+  const client = createHttpClient({
+    fetchImpl: async (_url, options) => {
+      assert.equal(options.headers.get('content-type'), 'application/json');
+      return new Response(JSON.stringify({ success: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    },
+  });
+
+  await client.request('/api/shop/orders', { method: 'POST', body: '{}' });
+});
