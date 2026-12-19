@@ -1,7 +1,8 @@
+import { createHttpClient, HttpError } from './http-client.js';
+
 const metaApiBase = document.querySelector('meta[name="api-base"]')?.content?.trim();
 const API_BASE = metaApiBase || (window.location.protocol.startsWith('http') ? window.location.origin : 'http://127.0.0.1:3000');
-
-const defaultHeaders = { 'Content-Type': 'application/json' };
+const { request } = createHttpClient({ baseUrl: API_BASE });
 
 const secureRandomHex = (byteLength = 32) => {
   const cryptoApi = globalThis.crypto;
@@ -11,22 +12,6 @@ const secureRandomHex = (byteLength = 32) => {
   const bytes = new Uint8Array(byteLength);
   cryptoApi.getRandomValues(bytes);
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-};
-
-const request = async (path, options = {}) => {
-  const url = `${API_BASE}${path}`;
-  const response = await fetch(url, {
-    headers: { ...defaultHeaders, ...(options.headers || {}) },
-    ...options,
-  });
-  const bodyText = await response.text();
-  let parsed = null;
-  try { parsed = JSON.parse(bodyText || '{}'); } catch { parsed = null; }
-  if (!response.ok) {
-    const message = parsed?.message || response.statusText || 'Unknown error';
-    throw new Error(message);
-  }
-  return parsed;
 };
 
 const queryString = (params = {}) => {
@@ -39,6 +24,8 @@ const queryString = (params = {}) => {
   return value ? `?${value}` : '';
 };
 
+export { HttpError };
+export { request };
 export const getApiBase = () => API_BASE;
 export const fetchCategories = () => request('/api/shop/categories');
 export const fetchFilterOptions = () => request('/api/shop/filters');
@@ -59,22 +46,37 @@ export const submitOrder = async (payload) => {
   const basketKey = (payload.items || []).map(item => `${item.productId || item.slug || item.sku}x${item.quantity}`).sort().join('|');
   let pending = null;
   try { pending = JSON.parse(sessionStorage.getItem('rezo_market_checkout_pending') || 'null'); } catch {}
-  if (!pending || pending.basketKey !== basketKey) {
+  if (!pending || pending.basketKey !== basketKey || !pending.idempotencyKey || !pending.accessToken) {
     const idempotencyNonce = secureRandomHex(16);
     pending = {
       basketKey,
       idempotencyKey: `checkout:${payload.sessionId || 'guest'}:${idempotencyNonce}`,
       accessToken: secureRandomHex(32),
     };
-    sessionStorage.setItem('rezo_market_checkout_pending', JSON.stringify(pending));
+    try {
+      sessionStorage.setItem('rezo_market_checkout_pending', JSON.stringify(pending));
+    } catch {
+      throw new Error('Не удалось сохранить безопасный ключ заказа в этой вкладке. Разрешите хранилище браузера и повторите попытку.');
+    }
   }
   const result = await request('/api/shop/orders', {
     method: 'POST',
     headers: { 'Idempotency-Key': pending.idempotencyKey },
     body: JSON.stringify({ ...payload, idempotencyKey: pending.idempotencyKey, customerAccessToken: pending.accessToken }),
   });
-  localStorage.setItem('rezo_market_account_token', result.customerAccessToken || pending.accessToken);
-  sessionStorage.removeItem('rezo_market_checkout_pending');
+  if (!result?.order?.id) {
+    throw new HttpError('Сервер не подтвердил номер заказа. Не отправляйте заказ повторно; обратитесь к менеджеру.', {
+      status: 502,
+      payload: result,
+      url: `${API_BASE}/api/shop/orders`,
+    });
+  }
+  try {
+    localStorage.setItem('rezo_market_account_token', result.customerAccessToken || pending.accessToken);
+  } catch {
+    // Order creation has already succeeded. Do not turn a successful order into a failed checkout.
+  }
+  try { sessionStorage.removeItem('rezo_market_checkout_pending'); } catch {}
   return result;
 };
 export const requestAccountOtp = (phone) => request('/api/shop/account/request-otp', { method: 'POST', body: JSON.stringify({ phone }) });
