@@ -41,6 +41,7 @@ async function probeSearch(label, params) {
     } : null,
     lastProductId: rows.length ? rows[rows.length - 1].id : null,
   }));
+  return rows;
 }
 
 const searchUrl = new URL('https://kaspi.kz/yml/product-view/pl/results');
@@ -68,11 +69,12 @@ if (search) {
 }
 
 
-await probeSearch('MERCHANT_EMPTY_TEXT_PAGE_0', { text: '', q: `:allMerchants:${merchantId}`, page: '0' });
+const page0 = await probeSearch('MERCHANT_EMPTY_TEXT_PAGE_0', { text: '', q: `:allMerchants:${merchantId}`, page: '0' });
 await probeSearch('MERCHANT_EMPTY_TEXT_PAGE_1', { text: '', q: `:allMerchants:${merchantId}`, page: '1' });
 await probeSearch('MERCHANT_EMPTY_TEXT_PAGE_2', { text: '', q: `:allMerchants:${merchantId}`, page: '2' });
 await probeSearch('MERCHANT_EMPTY_TEXT_PAGE_10', { text: '', q: `:allMerchants:${merchantId}`, page: '10' });
-await probeSearch('MERCHANT_CATEGORY_PAGE_0', { text: '', q: `:category:02616:allMerchants:${merchantId}:availableInZones:Magnum_ZONE1`, page: '0' });
+const lastPage = await probeSearch('MERCHANT_EMPTY_TEXT_PAGE_71', { text: '', q: `:allMerchants:${merchantId}`, page: '71' });
+const beyondLastPage = await probeSearch('MERCHANT_EMPTY_TEXT_PAGE_72', { text: '', q: `:allMerchants:${merchantId}`, page: '72' });
 
 const filtersUrl = new URL('https://kaspi.kz/yml/product-view/pl/filters');
 filtersUrl.search = new URLSearchParams({
@@ -90,8 +92,36 @@ if (filters) {
     total: filters.data?.total,
     limit: filters.data?.limit,
     treeItemCount: Array.isArray(tree?.items) ? tree.items.length : null,
-    treeItems: Array.isArray(tree?.items) ? tree.items.slice(0, 10).map(x => ({ id: x.id, title: x.title, count: x.count })) : null,
+    categoryCountSum: Array.isArray(tree?.items) ? tree.items.reduce((sum, x) => sum + Number(x.count || 0), 0) : null,
+    treeItems: Array.isArray(tree?.items) ? tree.items.map(x => ({ id: x.id, title: x.title, count: x.count })) : null,
+    expectedPageCount: filters.data?.total && filters.data?.limit ? Math.ceil(filters.data.total / filters.data.limit) : null,
+    lastPageCount: lastPage?.length ?? null,
+    beyondLastPageCount: beyondLastPage?.length ?? null,
   }));
+}
+
+
+if (Array.isArray(page0)) {
+  const sample = page0.slice(0, 10);
+  console.log('TEN_PRODUCT_OFFER_CHECK_START', JSON.stringify(sample.map(x => ({ id: x.id, title: x.title, bestMerchant: x.bestMerchant }))));
+  for (const item of sample) {
+    const url = `https://kaspi.kz/yml/offer-view/offers/${encodeURIComponent(item.id)}`;
+    const response = await requestJson(url, {
+      method: 'POST',
+      body: JSON.stringify({
+        cityId, id: String(item.id), merchantUID: [merchantId],
+        limit: 60, page: 0, sortOption: 'PRICE', installationId: '-1',
+      }),
+    });
+    const offers = Array.isArray(response?.offers) ? response.offers : [];
+    const own = offers.filter(x => String(x.merchantId || '') === merchantId);
+    console.log('TEN_PRODUCT_OFFER_CHECK', JSON.stringify({
+      productId: item.id, title: item.title, offersReturned: offers.length,
+      ownOfferCount: own.length,
+      ownOffers: own.map(x => ({ merchantId: x.merchantId, merchantName: x.merchantName, merchantSku: x.merchantSku, price: x.price })),
+    }));
+    await new Promise(resolve => setTimeout(resolve, 350));
+  }
 }
 
 const offersUrl = `https://kaspi.kz/yml/offer-view/offers/${productId}`;
