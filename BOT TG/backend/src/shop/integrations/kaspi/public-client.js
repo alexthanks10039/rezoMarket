@@ -3,6 +3,8 @@ const CITY_ID = '750000000';
 const SEARCH_URL = 'https://kaspi.kz/yml/product-view/pl/results';
 const FILTERS_URL = 'https://kaspi.kz/yml/product-view/pl/filters';
 const OFFERS_URL = 'https://kaspi.kz/yml/offer-view/offers';
+const MAX_RETRIES = 2;
+const MAX_RETRY_DELAY_MS = 10000;
 
 const headers = {
   accept: 'application/json, text/plain, */*',
@@ -13,25 +15,58 @@ const headers = {
   'x-ks-city': CITY_ID,
 };
 
+const retryDelay = (response, attempt) => {
+  const retryAfter = response.headers.get('retry-after');
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+    const parsed = Number.isFinite(seconds)
+      ? seconds * 1000
+      : Math.max(0, Date.parse(retryAfter) - Date.now());
+    if (Number.isFinite(parsed)) return Math.min(MAX_RETRY_DELAY_MS, parsed);
+  }
+  return Math.min(MAX_RETRY_DELAY_MS, 1000 * (2 ** attempt));
+};
+
 const requestJson = async (url, options = {}) => {
-  const response = await fetch(url, {
-    ...options,
-    headers: { ...headers, ...(options.headers || {}) },
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!response.ok) throw new Error(`Kaspi public endpoint returned HTTP ${response.status}`);
-  const contentType = response.headers.get('content-type') || '';
-  if (!contentType.includes('json')) throw new Error('Kaspi public endpoint returned non-JSON response');
-  return response.json();
+  for (let attempt = 0; ; attempt += 1) {
+    const response = await fetch(url, {
+      ...options,
+      headers: { ...headers, ...(options.headers || {}) },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (response.ok) {
+      const contentType = response.headers.get('content-type') || '';
+      if (!contentType.includes('json')) throw new Error('Kaspi public endpoint returned non-JSON response');
+      return response.json();
+    }
+    const error = new Error(`Kaspi public endpoint returned HTTP ${response.status}`);
+    error.status = response.status;
+    const retryable = response.status === 429 || [500, 502, 503, 504].includes(response.status);
+    if (!retryable || attempt >= MAX_RETRIES) throw error;
+    const delay = retryDelay(response, attempt);
+    if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+  }
 };
 
 const toImageUrl = (image) => {
-  const raw = typeof image === 'string' ? image : image?.url || image?.src || image?.medium || image?.small;
+  const raw = typeof image === 'string'
+    ? image
+    : image?.url || image?.src || image?.large || image?.medium || image?.small;
   if (!raw) return null;
   try {
     const url = new URL(raw, 'https://kaspi.kz');
     return url.protocol === 'https:' ? url.href : null;
   } catch { return null; }
+};
+
+const normalizeCategory = (product) => {
+  const raw = product?.categoryRu ?? product?.category ?? product?.categoryId ?? '';
+  if (Array.isArray(raw)) return raw.map((part) => String(part || '').trim()).filter(Boolean).join(' > ');
+  if (raw && typeof raw === 'object') {
+    const parts = [raw.parent, raw.name, raw.title].filter(Boolean).map(String);
+    return parts.join(' > ');
+  }
+  return String(raw).trim();
 };
 
 const normalizeProduct = (product, offer) => {
@@ -53,12 +88,12 @@ const normalizeProduct = (product, offer) => {
     configSku: String(product.configSku || ''),
     title: String(product.title || offer.title || '').trim(),
     brand: String(product.brand || '').trim(),
-    description: '',
-    source_category: String(product.categoryRu || product.category || product.categoryId || '').trim(),
+    description: String(product.description || '').trim(),
+    source_category: normalizeCategory(product),
     price: Number(offer.price ?? product.unitSalePrice ?? product.unitPrice) || null,
     currency: String(product.currency || 'KZT').toUpperCase(),
     image_urls: [...new Set(images)],
-    attributes: {},
+    attributes: product.attributes && typeof product.attributes === 'object' ? product.attributes : {},
     source_url: sourceUrl,
     rawOffer: offer,
     rawProduct: product,
@@ -87,9 +122,10 @@ export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0 } = {})
   const seenProductIds = new Set();
   let productsSeen = 0;
   let pagesFetched = 0;
+  let rateLimited = false;
   const maxDiscoveryPages = Math.min(5, Math.ceil(total / pageSize));
 
-  for (let currentPage = page; currentPage < page + maxDiscoveryPages && result.length < limit; currentPage += 1) {
+  for (let currentPage = page; currentPage < page + maxDiscoveryPages && result.length < limit && !rateLimited; currentPage += 1) {
     const searchUrl = new URL(SEARCH_URL);
     searchUrl.search = new URLSearchParams({
       text: '', c: CITY_ID, sort: 'relevance', page: String(currentPage),
@@ -102,7 +138,7 @@ export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0 } = {})
     if (!products.length) break;
 
     for (const product of products) {
-      if (result.length >= limit) break;
+      if (result.length >= limit || rateLimited) break;
       const productId = String(product?.id || '');
       if (!productId || seenProductIds.has(productId)) continue;
       seenProductIds.add(productId);
@@ -124,8 +160,9 @@ export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0 } = {})
         }
       } catch (error) {
         rejected.push({ productId, reason: error.message });
+        if (error.status === 429) rateLimited = true;
       }
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      if (!rateLimited) await new Promise((resolve) => setTimeout(resolve, 500));
     }
   }
 
@@ -139,7 +176,10 @@ export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0 } = {})
     pagesFetched,
     offers: result.slice(0, limit),
     rejected,
+    rateLimited,
     complete: false,
-    note: 'Limited sample only. This is not a full catalog snapshot.',
+    note: rateLimited
+      ? 'Sample stopped after Kaspi rate limiting. Retry later; no limit bypass attempted.'
+      : 'Limited sample only. This is not a full catalog snapshot.',
   };
 };
