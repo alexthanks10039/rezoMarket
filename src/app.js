@@ -388,9 +388,9 @@ const renderEmptyState = (title, description, actionLabel, actionHref) => {
   element.className = 'empty-state';
   element.innerHTML = `
     <div class="empty-state-card">
-      <h2>${title}</h2>
-      <p>${description}</p>
-      ${actionLabel ? `<a data-link href="${getRouteHref(actionHref || '/')}" class="button button-primary">${actionLabel}</a>` : ''}
+      <h2>${escapeHtml(title)}</h2>
+      <p>${escapeHtml(description)}</p>
+      ${actionLabel ? `<a data-link href="${escapeHtml(getRouteHref(actionHref || '/'))}" class="button button-primary">${escapeHtml(actionLabel)}</a>` : ''}
     </div>
   `;
   return element;
@@ -1091,7 +1091,6 @@ const renderCart = async () => {
 
     try {
       const response = await api.submitOrder(payload);
-      if (response.customerAccessToken) localStorage.setItem('rezo_market_account_token', response.customerAccessToken);
       addAnalytics({ eventType: 'order_created', orderId: response.order.id, source: 'frontend' });
       cartStore.setCart({ items: [], totalAmount: 0, itemCount: 0 });
       state.currentCart = cartStore.getCart();
