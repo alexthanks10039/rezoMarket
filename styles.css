@@ -2486,3 +2486,42 @@ body{
 .admin-p2 [hidden],.admin-panel [hidden]{display:none!important}
 [data-product-image-status]{font-size:12px;color:var(--muted,#929bad);min-height:1.5em}
 [data-product-image-upload]{max-width:100%;padding:10px;border:1px dashed var(--line,rgba(255,255,255,.2));border-radius:12px}
+
+
+/* From Uiverse.io by PriyanshuGupta28 - https://uiverse.io/PriyanshuGupta28/orange-newt-23
+   MIT License, Copyright (c) PriyanshuGupta28 (Priyanshu Gupta) */
+.rezo-account-order{margin:18px 0;padding:clamp(18px,3vw,28px);border:1px solid var(--border);border-radius:22px;background:var(--surface);box-shadow:var(--shadow)}
+.rezo-account-order-head{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.rezo-account-order-head>div{display:grid;gap:4px}
+.rezo-account-order-caption,.rezo-stepper-eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.rezo-account-order-head strong{font-size:18px;overflow-wrap:anywhere}
+.rezo-account-order-total{font-size:20px;font-weight:750;white-space:nowrap}
+.rezo-account-order-date,.rezo-account-greeting{color:var(--muted);font-size:14px}
+.rezo-stepper-box{margin:22px 0;padding:24px clamp(16px,3vw,28px);border:1px solid var(--border);border-radius:18px;background:var(--surface-soft);color:var(--text)}
+.rezo-stepper-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
+.rezo-stepper-heading h3{margin-top:5px;font-size:19px}
+.rezo-stepper-status{padding:7px 11px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:700;white-space:nowrap}
+.rezo-stepper-status.is-terminal{background:rgba(220,38,38,.1);color:#dc2626}
+.rezo-stepper-list{display:grid;gap:0;list-style:none;margin:0;padding:0}
+.rezo-stepper-step{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr);gap:14px;min-height:76px;padding-bottom:18px}
+.rezo-stepper-step:last-child{min-height:34px;padding-bottom:0}
+.rezo-stepper-step:not(:last-child):before{position:absolute;content:"";left:16px;top:34px;bottom:0;width:2px;background:var(--border);transition:background .25s ease}
+.rezo-stepper-step.is-completed:not(:last-child):before{background:var(--accent)}
+.rezo-stepper-marker{z-index:1;display:grid;place-items:center;width:34px;height:34px;border:2px solid var(--border);border-radius:50%;background:var(--surface);color:var(--muted);font-size:13px;font-weight:700;transition:all .25s ease}
+.rezo-stepper-step.is-active .rezo-stepper-marker{border-color:var(--accent);background:var(--accent);color:#fff;box-shadow:0 0 0 5px var(--accent-soft);animation:rezo-stepper-pulse 2s ease-in-out infinite}
+.rezo-stepper-step.is-completed .rezo-stepper-marker{border-color:var(--accent);background:var(--accent);color:#fff}
+.rezo-stepper-copy{display:grid;align-content:start;gap:4px;padding-top:1px}
+.rezo-stepper-copy strong{font-size:14px;color:var(--muted)}
+.rezo-stepper-step.is-active .rezo-stepper-copy strong,.rezo-stepper-step.is-completed .rezo-stepper-copy strong{color:var(--text)}
+.rezo-stepper-copy>span{font-size:12px;line-height:1.5;color:var(--muted)}
+.rezo-stepper-copy small{font-size:11px;color:var(--accent)}
+.rezo-stepper-footnote{margin:16px 0 0;font-size:11px;color:var(--muted)}
+.rezo-stepper-notice{margin:0;padding:14px;border-radius:12px;background:rgba(220,38,38,.08);color:#dc2626;font-size:14px}
+.rezo-account-order-items{margin:18px 0}
+.rezo-account-order-items>strong{font-size:13px}
+.rezo-account-order-items ul{display:grid;gap:7px;margin:10px 0;padding:0;list-style:none}
+.rezo-account-order-items li{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--muted)}
+.rezo-account-order-items li span{white-space:nowrap}
+@keyframes rezo-stepper-pulse{0%,100%{box-shadow:0 0 0 4px var(--accent-soft)}50%{box-shadow:0 0 0 8px transparent}}
+@media(max-width:560px){.rezo-account-order-head{align-items:flex-start}.rezo-account-order-total{font-size:17px}.rezo-stepper-box{padding:18px 14px}.rezo-stepper-step{gap:11px}}
+@media(prefers-reduced-motion:reduce){.rezo-stepper-step *{animation:none!important;transition:none!important}}
