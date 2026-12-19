@@ -1,0 +1,49 @@
+name: Kaspi connector tests
+
+on:
+  push:
+    branches:
+      - feature/rezo-kaspi-connector-p0
+    paths:
+      - 'BOT TG/backend/src/shop/integrations/kaspi/**'
+      - 'BOT TG/backend/test/unit/kaspi-merchant-catalog.test.js'
+      - 'BOT TG/backend/package.json'
+      - 'BOT TG/backend/package-lock.json'
+      - '.github/workflows/kaspi-connector-tests.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'BOT TG/backend/src/shop/integrations/kaspi/**'
+      - 'BOT TG/backend/test/unit/kaspi-merchant-catalog.test.js'
+      - 'BOT TG/backend/package.json'
+      - 'BOT TG/backend/package-lock.json'
+      - '.github/workflows/kaspi-connector-tests.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kaspi-connector-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: 'BOT TG/backend/package-lock.json'
+      - name: Install locked dependencies
+        working-directory: BOT TG/backend
+        run: npm ci
+      - name: Run backend unit suite
+        working-directory: BOT TG/backend
+        run: npm run test:unit
+      - name: Syntax-check Kaspi connector
+        working-directory: BOT TG/backend
+        run: node --check src/shop/integrations/kaspi/merchant-catalog.js
