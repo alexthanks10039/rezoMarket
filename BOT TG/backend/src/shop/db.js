@@ -68,10 +68,11 @@ export const searchCatalog = async (filters = {}) => {
   if(filters.maxPrice!=null) items=items.filter(x=>Number(x.price)<=Number(filters.maxPrice));
   if(String(filters.inStock).toLowerCase()==='true') items=items.filter(x=>x.inStock);
   if(String(filters.inStock).toLowerCase()==='false') items=items.filter(x=>x.inStock===false);
-  if(filters.sort==='price_asc') items.sort((a,b)=>(a.price??0)-(b.price??0));
-  if(filters.sort==='price_desc') items.sort((a,b)=>(b.price??0)-(a.price??0));
-  if(filters.sort==='in_stock') items.sort((a,b)=>Number(b.inStock)-Number(a.inStock));
-  if(filters.sort==='stock_desc') items.sort((a,b)=>b.stockQty-a.stockQty);
+  if(filters.sort==='newest') items.sort((a,b)=>new Date(b.createdAt||0).getTime()-new Date(a.createdAt||0).getTime());
+  if(filters.sort==='price_asc') items.sort((a,b)=>(a.price??Number.POSITIVE_INFINITY)-(b.price??Number.POSITIVE_INFINITY));
+  if(filters.sort==='price_desc') items.sort((a,b)=>(b.price??Number.NEGATIVE_INFINITY)-(a.price??Number.NEGATIVE_INFINITY));
+  if(filters.sort==='in_stock') items.sort((a,b)=>Number(b.inStock===true)-Number(a.inStock===true));
+  if(filters.sort==='stock_desc') items.sort((a,b)=>(b.stockQty??Number.NEGATIVE_INFINITY)-(a.stockQty??Number.NEGATIVE_INFINITY));
   const total=items.length, page=Math.max(1,Number(filters.page)||1), limit=Math.min(100,Math.max(1,Number(filters.limit)||12));
   return { items:items.slice((page-1)*limit,page*limit), total, page, limit, provider:'neon' };
 };
