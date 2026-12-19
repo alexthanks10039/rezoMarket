@@ -14,7 +14,7 @@
   },
   "scripts": {
     "test:frontend": "node --test test/frontend/*.test.js",
-    "check:frontend": "for file in script.js src/*.js; do node --check \"$file\" || exit 1; done",
+    "check:frontend": "for file in script.js src/*.js test/frontend/*.js test/e2e/*.js; do node --check \"$file\" || exit 1; done",
     "test": "npm run check:frontend && npm run test:frontend",
     "test:e2e:smoke": "node --test test/e2e/*.test.js"
   }
