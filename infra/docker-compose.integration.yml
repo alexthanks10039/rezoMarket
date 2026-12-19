@@ -94,6 +94,8 @@ services:
     environment:
       NODE_ENV: test
       PORT: 3000
+      REZO_DEV_MODE: "true"
+      REZO_ENVIRONMENT: test
       ADMIN_KEY: ${INTEGRATION_ADMIN_KEY:?Set INTEGRATION_ADMIN_KEY}
       TG_KEY: ""
       TELEGRAM_BOT_TOKEN: ""
