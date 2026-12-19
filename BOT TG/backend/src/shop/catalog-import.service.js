@@ -59,10 +59,24 @@ const externalIdFrom = (row, url) => {
   return match?.[1] || null;
 };
 
-const normalizeRow = (row, rowNumber, categoryMap, categories) => {
+const expectedKaspiMerchantId = () => String(process.env.KASPI_MERCHANT_ID || '398005').trim();
+
+export const validateKaspiImportRow = (row = {}, merchantId = expectedKaspiMerchantId()) => {
+  const actualMerchantId = String(row.merchantId ?? row.merchant_id ?? '').trim();
+  const merchantSku = String(row.merchantSku ?? row.merchant_sku ?? '').trim();
+  const kaspiProductId = String(row.kaspiProductId ?? row.productId ?? row.product_id ?? row.id ?? '').trim();
+  const errors = [];
+  if (actualMerchantId !== String(merchantId).trim()) errors.push('kaspi_merchant_mismatch');
+  if (row.ownershipVerified !== true) errors.push('kaspi_ownership_not_verified');
+  if (!merchantSku) errors.push('kaspi_merchant_sku_missing');
+  if (!kaspiProductId) errors.push('kaspi_product_id_missing');
+  return { valid: errors.length === 0, errors, merchantId: actualMerchantId, merchantSku, kaspiProductId };
+};
+
+const normalizeRow = (row, rowNumber, categoryMap, categories, sourcePlatform = 'kaspi') => {
   const title = String(row.title ?? row.name ?? '').trim();
   const sourceUrl = normalizeUrl(row.source_url ?? row.sourceUrl ?? row.url ?? row.href);
-  const sourceExternalId = externalIdFrom(row, sourceUrl);
+  const kaspiIdentity = validateKaspiImportRow(row);\n  const sourceExternalId = sourcePlatform === 'kaspi' ? (kaspiIdentity.kaspiProductId || externalIdFrom(row, sourceUrl)) : externalIdFrom(row, sourceUrl);
   const sourceCategory = String(row.source_category ?? row.category ?? row.category_title ?? '').trim();
   const explicitSlug = String(row.category_slug ?? row.categorySlug ?? '').trim();
   const mappedSlug = explicitSlug || categoryMap.get(normalizeKey(sourceCategory)) || '';
@@ -77,7 +91,7 @@ const normalizeRow = (row, rowNumber, categoryMap, categories) => {
   const errors = [];
   const warnings = [];
 
-  if (!title) errors.push('missing_title');
+  if (sourcePlatform === 'kaspi') errors.push(...kaspiIdentity.errors);\n  if (!title) errors.push('missing_title');
   if (!sourceUrl) errors.push('invalid_kaspi_product_url');
   if (!category) errors.push('category_unmapped');
   if (price == null) errors.push('missing_or_invalid_price');
@@ -96,7 +110,7 @@ const normalizeRow = (row, rowNumber, categoryMap, categories) => {
     title,
     description: String(row.description || '').trim(),
     brand: String(row.brand || row.manufacturer || '').trim(),
-    sku: String(row.sku || row.vendorCode || row.vendor_code || '').trim(),
+    sku: sourcePlatform === 'kaspi' ? kaspiIdentity.merchantSku : String(row.sku || row.vendorCode || row.vendor_code || '').trim(),\n    merchantId: sourcePlatform === 'kaspi' ? kaspiIdentity.merchantId : null,\n    merchantSku: sourcePlatform === 'kaspi' ? kaspiIdentity.merchantSku : null,\n    ownershipVerified: sourcePlatform === 'kaspi' && row.ownershipVerified === true,
     price,
     currency: currency === 'KZT' ? 'KZT' : currency,
     stockQuantity,
@@ -167,7 +181,7 @@ export const createCatalogImportPreview = async ({ sourcePlatform = 'kaspi', sou
   for (const [key, value] of Object.entries(categoryMappings || {})) categoryMap.set(normalizeKey(key), String(value || '').trim());
 
   const batchId = `imp_${randomUUID()}`;
-  const normalized = rows.map((row, index) => normalizeRow(row || {}, index + 1, categoryMap, categories));
+  const normalized = rows.map((row, index) => normalizeRow(row || {}, index + 1, categoryMap, categories, sourcePlatform));
   const seen = new Set();
   const counts = { total: normalized.length, create: 0, update: 0, unchanged: 0, duplicate: 0, invalid: 0, warnings: 0 };
   const client = await pool.connect();
@@ -262,7 +276,7 @@ export const approveCatalogImportBatch = async (batchId, { operator = 'admin' } 
          VALUES($1,'kaspi',$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,'published',now(),now(),CASE WHEN $11::integer IS NULL THEN NULL ELSE now() END,$12::jsonb)
          ON CONFLICT(product_id,channel_id) DO UPDATE SET external_product_id=EXCLUDED.external_product_id,external_sku=EXCLUDED.external_sku,external_url=EXCLUDED.external_url,title=EXCLUDED.title,description=EXCLUDED.description,category=EXCLUDED.category,attributes=EXCLUDED.attributes,price=EXCLUDED.price,currency=EXCLUDED.currency,stock_quantity=EXCLUDED.stock_quantity,sync_status='published',last_synced_at=now(),price_observed_at=now(),availability_observed_at=EXCLUDED.availability_observed_at,last_source_snapshot=EXCLUDED.last_source_snapshot,updated_at=now()
          RETURNING id,price,currency,stock_quantity`,
-        [productResult.rows[0].id, item.sourceExternalId, item.sku || null, item.sourceUrl, item.title, item.description || null, item.sourceCategory || item.categoryTitle, JSON.stringify(item.attributes || {}), item.price, item.currency || 'KZT', item.stockQuantity, JSON.stringify(item.raw || item)],
+        [productResult.rows[0].id, item.sourceExternalId, item.merchantSku || null, item.sourceUrl, item.title, item.description || null, item.sourceCategory || item.categoryTitle, JSON.stringify(item.attributes || {}), item.price, item.currency || 'KZT', item.stockQuantity, JSON.stringify(item.raw || item)],
       );
       await client.query(
         'INSERT INTO product_source_observations(listing_id,import_batch_id,price,currency,stock_quantity,snapshot) VALUES($1,$2,$3,$4,$5,$6::jsonb)',
