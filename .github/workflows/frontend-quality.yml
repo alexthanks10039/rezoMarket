@@ -21,3 +21,13 @@ jobs:
           node-version: 22
       - name: Check frontend JavaScript syntax and run unit tests
         run: npm test
+      - name: Install Playwright
+        run: npm install --no-save --no-package-lock playwright@1.57.0
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Start static storefront
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 > /tmp/rezo-market-static.log 2>&1 &
+          echo $! > /tmp/rezo-market-static.pid
+      - name: Run mocked browser smoke tests
+        run: npm run test:e2e:smoke
