@@ -249,7 +249,16 @@ export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0, produc
           resumeProductOffset = productIndex;
         }
       }
-      if (!rateLimited) await new Promise((resolve) => setTimeout(resolve, 500));
+      if (!rateLimited) {
+        resumePage = currentPage;
+        resumeProductOffset = productIndex + 1;
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+      if (result.length >= limit) break;
+    }
+    if (!rateLimited && result.length < limit) {
+      resumePage = currentPage + 1;
+      resumeProductOffset = 0;
     }
   }
 
