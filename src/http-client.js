@@ -45,7 +45,7 @@ const readResponse = async (response, url) => {
 export const createHttpClient = ({
   baseUrl = '',
   fetchImpl = globalThis.fetch,
-  defaultHeaders = { Accept: 'application/json', 'Content-Type': 'application/json' },
+  defaultHeaders = { Accept: 'application/json' },
 } = {}) => {
   if (typeof fetchImpl !== 'function') {
     throw new TypeError('Для HTTP-клиента необходим fetch');
@@ -54,6 +54,9 @@ export const createHttpClient = ({
   const request = async (path, options = {}) => {
     const url = `${baseUrl}${path}`;
     const requestOptions = mergeRequestOptions(options, defaultHeaders);
+    if (options.body != null && !requestOptions.headers.has('content-type') && typeof options.body === 'string') {
+      requestOptions.headers.set('Content-Type', 'application/json');
+    }
     const controller = new AbortController();
     const externalSignal = options.signal;
     let timeoutId = null;
