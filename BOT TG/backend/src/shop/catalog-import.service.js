@@ -181,7 +181,7 @@ export const saveCatalogCategoryMapping = async ({ sourcePlatform = 'kaspi', sou
   return result.rows[0];
 };
 
-export const createCatalogImportPreview = async ({ sourcePlatform = 'kaspi', sourceUrl = null, rows = [], categoryMappings = {}, operator = 'admin' }) => {
+export const createCatalogImportPreview = async ({ sourcePlatform = 'kaspi', sourceUrl = null, rows = [], categoryMappings = {}, operator = 'admin', batchId: requestedBatchId = null }) => {
   if (!pool) throw new Error('Catalog database is not configured');
   if (sourcePlatform !== 'kaspi') throw new Error('Only Kaspi source is supported in P0');
   if (!Array.isArray(rows) || !rows.length) throw new Error('rows must be a non-empty array');
@@ -195,17 +195,24 @@ export const createCatalogImportPreview = async ({ sourcePlatform = 'kaspi', sou
   const categoryMap = new Map(mappingResult.rows.map((item) => [item.source_category, categories.find((c) => c.id === item.category_id)?.slug || '']));
   for (const [key, value] of Object.entries(categoryMappings || {})) categoryMap.set(normalizeKey(key), String(value || '').trim());
 
-  const batchId = `imp_${randomUUID()}`;
+  const batchId = requestedBatchId == null ? `imp_${randomUUID()}` : String(requestedBatchId).trim();
+  if (!/^imp_[a-zA-Z0-9_-]{8,120}$/.test(batchId)) throw new Error('Invalid import batch id');
   const normalized = rows.map((row, index) => normalizeRow(row || {}, index + 1, categoryMap, categories, sourcePlatform));
   const seen = new Set();
   const counts = { total: normalized.length, create: 0, update: 0, unchanged: 0, duplicate: 0, invalid: 0, warnings: 0 };
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    await client.query(
-      'INSERT INTO catalog_import_batches(id,source_platform,source_url,status,counts,operator) VALUES($1,$2,$3,\'preview\',$4::jsonb,$5)',
+    const insertedBatch = await client.query(
+      "INSERT INTO catalog_import_batches(id,source_platform,source_url,status,counts,operator) VALUES($1,$2,$3,'preview',$4::jsonb,$5) ON CONFLICT(id) DO NOTHING RETURNING id",
       [batchId, sourcePlatform, sourceUrl, JSON.stringify(counts), operator],
     );
+    if (!insertedBatch.rows[0]) {
+      await client.query('ROLLBACK');
+      const existingBatch = await getCatalogImportBatch(batchId);
+      if (!existingBatch) throw new Error('Idempotent import batch exists but could not be loaded');
+      return existingBatch;
+    }
     for (const item of normalized) {
       let action = item.errors.length ? 'invalid' : 'create';
       let matchedProductId = null;
@@ -401,6 +408,7 @@ export const runKaspiCatalogImportJob = async (jobId, { operator = 'admin' } = {
       productOffset: Number(job.product_offset),
       includeDetails: job.include_details === true,
       operator,
+      batchId: `imp_kaspi_job_${createHash('sha256').update(`${job.id}:${job.next_page}:${job.product_offset}`).digest('hex').slice(0, 40)}`,
     });
     const cursor = batch.discovery.nextCursor;
     const status = batch.discovery.hasMore ? 'ready' : 'completed';
@@ -465,7 +473,7 @@ export const runKaspiCatalogImportJob = async (jobId, { operator = 'admin' } = {
  * Server-side only entry point: data is fetched from Kaspi here, never accepted
  * from a browser payload. The public preview endpoint must call this function.
  */
-export const createKaspiCatalogImportPreview = async ({ limit = 10, page = 0, productOffset = 0, operator = 'admin', includeDetails = true } = {}) => {
+export const createKaspiCatalogImportPreview = async ({ limit = 10, page = 0, productOffset = 0, operator = 'admin', includeDetails = true, batchId = null } = {}) => {
   const maxLimit = includeDetails ? 10 : 12;
   if (!Number.isInteger(limit) || limit < 1 || limit > maxLimit) throw new Error('limit must be between 1 and ' + maxLimit + ' for resumable Kaspi page previews');
   if (!Number.isInteger(page) || page < 0 || page > 1000) throw new Error('page must be between 0 and 1000');
@@ -503,6 +511,7 @@ export const createKaspiCatalogImportPreview = async ({ limit = 10, page = 0, pr
     sourceUrl: 'https://kaspi.kz/shop/m/398005/products',
     rows: snapshot.offers,
     operator,
+    batchId,
   });
   return {
     ...batch,
