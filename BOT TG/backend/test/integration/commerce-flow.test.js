@@ -33,6 +33,7 @@ const request = async (path, requestOptions = {}) => {
     headers: {
       Accept: 'application/json',
       ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      'x-admin-dev-mode': 'true',
       ...(options.headers || {}),
     },
   });
