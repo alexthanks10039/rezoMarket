@@ -6,8 +6,11 @@ This checklist is the acceptance contract for storefront frontend completion. A 
 - [x] JavaScript syntax check for `script.js` and all top-level `src/*.js`.
 - [x] HTTP client unit tests: headers, JSON success, HTTP errors, 204, malformed payload, network failure.
 - [ ] Playwright browser smoke: homepage → product, catalog → category, product → cart.
-- [ ] Checkout request and idempotency behaviour under mocked success, validation failure, 5xx and network loss.
-- [ ] Cart session persistence across reload and browser context.
+- [x] Checkout idempotency unit tests: success, network loss/retry with the same key, invalid success payload and changed basket.
+- [ ] Checkout integration tests for validation errors and 5xx responses.
+- [x] Cart session storage persistence/migration, first-session concurrency and API response validation (unit tests).
+- [ ] Cart session persistence across a real browser reload and a new browser context.
+- [x] CSS URL serialization regression test for CSS delimiter payloads.
 - [ ] XSS payload rendering checks for category/product/cart/admin values.
 
 ## Manual browser acceptance (required before 100/100)
