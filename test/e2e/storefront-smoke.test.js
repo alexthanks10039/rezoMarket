@@ -35,10 +35,11 @@ test.after(async () => {
   await browser?.close();
 });
 
-const openMockedStore = async () => {
+const openMockedStore = async ({ failFirstOrder = false } = {}) => {
   const context = await browser.newContext();
   const page = await context.newPage();
   let cart = { sessionId: 'test-session', items: [], totalAmount: 0, itemCount: 0 };
+  const checkoutKeys = [];
 
   await page.route('**/api/shop/**', async (route) => {
     const request = route.request();
@@ -90,11 +91,22 @@ const openMockedStore = async () => {
       };
       return json({ cart });
     }
+    if (path === '/api/shop/orders' && method === 'POST') {
+      checkoutKeys.push(request.headers()['idempotency-key']);
+      if (failFirstOrder && checkoutKeys.length === 1) {
+        return json({ success: false, message: 'Временная ошибка' }, 503);
+      }
+      return json({
+        success: true,
+        order: { id: 'order-1', status: 'new' },
+        customerAccessToken: 'test-account-token',
+      }, 201);
+    }
     return json({ success: false, message: `Unmocked endpoint: ${method} ${path}` }, 501);
   });
 
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
-  return { context, page };
+  return { context, page, checkoutKeys };
 };
 
 test('home page renders real catalog data and opens product details', async () => {
@@ -136,6 +148,35 @@ test('product can be added to cart and is visible in checkout', async () => {
     await page.getByRole('heading', { name: 'Соберите заказ для подтверждения менеджером' }).waitFor();
     await page.getByRole('heading', { name: product.title, level: 4 }).waitFor();
     await page.getByRole('button', { name: 'Оформить заказ без оплаты' }).waitFor();
+  } finally {
+    await context.close();
+  }
+});
+
+test('checkout retries after a server error with the same idempotency key', async () => {
+  const { context, page, checkoutKeys } = await openMockedStore({ failFirstOrder: true });
+  try {
+    await page.locator('.product-details-link').first().click();
+    await page.getByRole('heading', { name: product.title, level: 1 }).waitFor();
+    await page.getByRole('button', { name: 'В корзину' }).click();
+    await page.getByRole('link', { name: 'Корзина' }).first().click();
+    await page.getByRole('heading', { name: 'Соберите заказ для подтверждения менеджером' }).waitFor();
+
+    await page.locator('[data-order-form] input[name="customerName"]').fill('Тестовый покупатель');
+    await page.locator('[data-order-form] input[name="phone"]').fill('+7 777 123 45 67');
+    await page.getByRole('button', { name: 'Оформить заказ без оплаты' }).click();
+
+    await page.waitForFunction(() => {
+      const button = document.querySelector('[data-order-form] button[type="submit"]');
+      return button && !button.disabled;
+    });
+    await page.getByRole('button', { name: 'Оформить заказ без оплаты' }).click();
+    await page.getByRole('heading', { name: 'Спасибо! Менеджер подтвердит наличие и цену.' }).waitFor();
+
+    assert.equal(checkoutKeys.length, 2);
+    assert.ok(checkoutKeys[0]);
+    assert.equal(checkoutKeys[0], checkoutKeys[1]);
+    assert.match(page.url(), /\/cart$/);
   } finally {
     await context.close();
   }
