@@ -94,6 +94,21 @@ const openMockedStore = async ({ failFirstOrder = false, productOverride = produ
       };
       return json({ cart });
     }
+    if (path === '/api/shop/cart/items/cart-item-1' && method === 'PATCH') {
+      const body = request.postDataJSON();
+      const quantity = Math.max(1, Number(body.quantity) || 1);
+      cart = {
+        ...cart,
+        items: cart.items.map(item => ({ ...item, quantity, subtotal: item.price * quantity })),
+        totalAmount: cart.items.reduce((sum, item) => sum + item.price * quantity, 0),
+        itemCount: quantity,
+      };
+      return json({ cart });
+    }
+    if (path === '/api/shop/cart/items/cart-item-1' && method === 'DELETE') {
+      cart = { sessionId: 'test-session', items: [], totalAmount: 0, itemCount: 0 };
+      return json({ cart });
+    }
     if (path === '/api/shop/orders' && method === 'POST') {
       checkoutKeys.push(request.headers()['idempotency-key']);
       if (failFirstOrder && checkoutKeys.length === 1) {
@@ -253,6 +268,26 @@ test('home storefront meets automated WCAG 2.1 A/AA checks', async () => {
       }));
     });
     assert.deepEqual(violations, []);
+    assert.deepEqual(pageErrors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('cart quantity can be updated and items removed', async () => {
+  const { context, page, pageErrors } = await openMockedStore();
+  try {
+    await page.locator('.product-details-link').first().click();
+    await page.getByRole('button', { name: 'В корзину' }).click();
+    await page.getByRole('link', { name: 'Корзина' }).first().click();
+
+    const quantity = page.locator('.cart-item-quantity');
+    await quantity.getByText('1').waitFor();
+    await page.locator('.quantity-button[data-action="increase"]').click();
+    await quantity.getByText('2').waitFor();
+
+    await page.locator('.cart-remove-button').click();
+    await page.getByText('Корзина пуста').waitFor();
     assert.deepEqual(pageErrors, []);
   } finally {
     await context.close();
