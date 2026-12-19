@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { Client } from 'pg';
 import { test } from 'node:test';
+import { addCartItem, getOrCreateCart, quoteCheckout, searchCatalog } from '../../src/shop/db.js';
 
 const databaseUrl = process.env.DATABASE_URL;
 
@@ -158,6 +159,35 @@ test('PostgreSQL schema, constraints, triggers and transactional invariants', {
       [productId],
     );
     assert.equal(rolledBack.rows[0].count, 0, 'failed test transaction must leave no fixture data');
+
+    const channelProductId = 'db-it-channel-product';
+    const channelSlug = 'db-it-channel-product';
+    const channelSessionId = 'db-it-channel-cart';
+    await client.query(
+      `INSERT INTO shop_products(id,title,slug,sku,is_active,is_demo)
+       VALUES($1,'Channel priority fixture',$2,'DB-IT-CHANNEL-SKU',true,false)`,
+      [channelProductId, channelSlug],
+    );
+    await client.query(
+      `INSERT INTO product_channel_listings(product_id,channel_id,price,currency,stock_quantity,sync_status)
+       VALUES($1,'website',125,'KZT',8,'active'),($1,'kaspi',150,'KZT',8,'active')`,
+      [channelProductId],
+    );
+
+    try {
+      const catalog = await searchCatalog({ q: 'DB-IT-CHANNEL-SKU', limit: 5 });
+      assert.equal(catalog.items.length, 1);
+      assert.equal(catalog.items[0].price, 125, 'catalog must prioritize the priced website listing');
+      const quote = await quoteCheckout([{ productId: channelSlug, quantity: 1 }]);
+      assert.equal(quote.ok, true);
+      assert.equal(quote.lines[0].unitPrice, 125, 'checkout must use the same website listing');
+      await getOrCreateCart(channelSessionId);
+      const cart = await addCartItem(channelSessionId, channelSlug, 1);
+      assert.equal(cart.items[0].price, 125, 'cart must use the same website listing');
+    } finally {
+      await client.query('DELETE FROM shop_carts WHERE session_id=$1', [channelSessionId]);
+      await client.query('DELETE FROM shop_products WHERE id=$1', [channelProductId]);
+    }
   } finally {
     await client.end();
   }
