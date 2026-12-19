@@ -54,13 +54,20 @@ const getVerifiedCustomerId = async (req) => {
   return result.rows[0]?.customer_id || null;
 };
 
-const mapOrder = (row, items = []) => ({
-  id: row.id, customerName: row.customer_name, phone: row.phone, email: row.email,
-  city: row.city, address: row.address, contactMethod: row.contact_method,
-  deliveryMethod: row.delivery_method, comment: row.comment, status: row.status,
-  currency: row.currency, totalAmount: Number(row.total_amount), source: row.source,
-  createdAt: row.created_at, updatedAt: row.updated_at, items,
-});
+const mapOrder = (row, items = []) => {
+  const metadata = row.metadata && typeof row.metadata === 'object' ? row.metadata : {};
+  return {
+    id: row.id, customerName: row.customer_name, phone: row.phone, email: row.email,
+    city: row.city, address: row.address, contactMethod: row.contact_method,
+    deliveryMethod: row.delivery_method, comment: row.comment, status: row.status,
+    currency: row.currency, totalAmount: Number(row.total_amount), source: row.source,
+    vendureOrderId: metadata.vendureOrderId || null,
+    vendureOrderCode: metadata.vendureOrderCode || null,
+    vendureOrderState: metadata.vendureOrderState || null,
+    vendureCurrencyCode: metadata.vendureCurrencyCode || null,
+    createdAt: row.created_at, updatedAt: row.updated_at, items,
+  };
+};
 
 const loadOrder = async (client, orderId) => {
   const result = await client.query('SELECT * FROM shop_orders WHERE id=$1', [orderId]);
@@ -327,11 +334,17 @@ p3Router.post('/api/shop/orders', async (req, res) => {
       if (vendure.ok && vendure.order) {
         await pool.query(
           "UPDATE shop_orders SET metadata=metadata || $2::jsonb,updated_at=now() WHERE id=$1",
-          [orderId, JSON.stringify({ vendureOrderId:vendure.order.id, vendureOrderCode:vendure.order.code, vendureOrderState:vendure.order.state })]
+          [orderId, JSON.stringify({
+            vendureOrderId: vendure.order.id,
+            vendureOrderCode: vendure.order.code,
+            vendureOrderState: vendure.order.state,
+            vendureCurrencyCode: vendure.order.currencyCode || quote.currencyCode || null,
+          })]
         );
         order.vendureOrderId = vendure.order.id;
         order.vendureOrderCode = vendure.order.code;
         order.vendureOrderState = vendure.order.state;
+        order.vendureCurrencyCode = vendure.order.currencyCode || quote.currencyCode || null;
       }
     } catch (error) {
       console.error('[p3.checkout.vendure_sync]', error);
