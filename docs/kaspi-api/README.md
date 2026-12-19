@@ -6,6 +6,8 @@
 - [P0: автоматический импорт карточек Kaspi → REZO MARKET](./realtime-catalog-import-p0.md) — актуальное исследование источника каталога, real-time ограничений, аудит текущего импортёра и целевая архитектура. **Текущий блокер: публичный API полного каталога не подтверждён.**
 - [Импорт собственного каталога REZO MARKET из Kaspi](./rezo-market-own-catalog-import.md) — первоначальный артефакт по структуре прайс-листа и импорту.
 
+- [REZO Kaspi Connector — P0 foundation](./rezo-kaspi-connector.md) — собственный адаптер нормализации и фильтрации по Merchant ID; сетевой источник ещё не подключён.
+
 ## Официальная документация Kaspi
 ### API
 - [Что такое API в Магазине Kaspi](https://guide.kaspi.kz/partner/ru/shop/api/general/q3192)
