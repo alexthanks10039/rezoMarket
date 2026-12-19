@@ -574,7 +574,19 @@ shopRouter.put('/api/admin/shop/imports/category-mappings', requireAdminKey, asy
   }
 });
 
+shopRouter.post('/api/admin/shop/imports/kaspi/discover-preview', requireAdminKey, async (req, res) => {
+  try {
+    const limit = Number(req.body?.limit ?? 10);
+    const batch = await catalogImport.createKaspiCatalogImportPreview({ limit, operator: 'admin' });
+    res.status(201).json({ success: true, batch });
+  } catch (error) {
+    const status = /limit must|no verified|ownership verification/i.test(error.message) ? 422 : 503;
+    res.status(status).json({ success: false, message: error.message || 'Kaspi discovery preview failed' });
+  }
+});
+
 shopRouter.post('/api/admin/shop/imports/preview', requireAdminKey, async (req, res) => {
+  return res.status(410).json({ success: false, message: 'Client-supplied Kaspi rows are disabled. Use /imports/kaspi/discover-preview for server-fetched verified offers.' });
   try {
     const batch = await catalogImport.createCatalogImportPreview({
       sourcePlatform: req.body?.sourcePlatform || 'kaspi',
