@@ -74,8 +74,8 @@ const escapeHtml = (value) => String(value ?? '')
 const formatMessageText = (value) => escapeHtml(value).replace(/\n/g, '<br>');
 
 const formatPrice = (value) => {
-  const number = Number(value || 0);
-  return `${number.toLocaleString('ru-RU')} ₸`;
+  const number = Number(value);
+  return Number.isFinite(number) && number >= 0 ? `${number.toLocaleString('ru-RU')} ₸` : 'Цена уточняется';
 };
 
 const formatItemsCount = (count) => {
@@ -1138,12 +1138,12 @@ const renderCart = async () => {
 const renderOrderSuccess = (order) => {
   const section = document.createElement('section');
   section.className = 'section success-panel';
-  const commerceCode = order.vendureOrderCode ? ` Код заказа: ${order.vendureOrderCode}.` : '';
+  const commerceCode = order.vendureOrderCode ? ` Код заказа: ${escapeHtml(order.vendureOrderCode)}.` : '';
   section.innerHTML = `
     <div class="section-heading">
       <span class="kicker">Заказ оформлен</span>
       <h2>Спасибо! Менеджер подтвердит наличие и цену.</h2>
-      <p>Мы получили заказ №${order.id}.${commerceCode} Ожидайте звонка или сообщение в выбранный канал.</p>
+      <p>Мы получили заказ №${escapeHtml(order.id)}.${commerceCode} Ожидайте звонка или сообщение в выбранный канал.</p>
     </div>
     <div class="success-actions">
       <a class="button button-primary" href="/account" data-link>Мои заказы</a>
