@@ -1,0 +1,34 @@
+name: Kaspi parser dry run
+
+on:
+  push:
+    branches:
+      - feature/rezo-kaspi-connector-p0
+    paths:
+      - 'BOT TG/backend/scripts/kaspi-parser-dry-run.mjs'
+      - 'BOT TG/backend/src/shop/integrations/kaspi/public-client.js'
+      - '.github/workflows/kaspi-parser-dry-run.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kaspi-parser-dry-run
+  cancel-in-progress: true
+
+jobs:
+  parser-dry-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/rezo-kaspi-connector-p0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run read-only parser sample (10 offers)
+        run: |
+          cd "BOT TG/backend"
+          node scripts/kaspi-parser-dry-run.mjs
