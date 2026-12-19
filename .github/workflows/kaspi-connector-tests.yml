@@ -13,6 +13,7 @@ on:
       - 'BOT TG/backend/test/unit/kaspi-xml-offer.test.js'
       - 'BOT TG/backend/src/shop/integrations/kaspi/xml-offer.js'
       - 'BOT TG/backend/src/shop/routes.js'
+      - 'src/admin-p2.js'
       - 'BOT TG/backend/src/shop/catalog-import.service.js'
       - 'BOT TG/backend/src/shop/kaspi-single-product-import.service.js'
       - 'database/migrations/014_kaspi_product_media.sql'
@@ -70,3 +71,4 @@ jobs:
           node --check src/shop/routes.js
           node --check src/shop/integrations/kaspi/public-client.js
           node --check src/shop/integrations/kaspi/product-page.js
+          node --check ../../src/admin-p2.js
