@@ -48,7 +48,7 @@ const parseJsonLd = (html) => {
 
 
 const parseCategory = (html) => {
-  const scripts = [...String(html).matchAll(/<script[^>]+type=["']application\\/ld\\+json["'][^>]*>([\\s\\S]*?)<\\/script>/gi)];
+  const scripts = [...String(html).matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
   for (const match of scripts) {
     try {
       const root = JSON.parse(match[1].trim());
@@ -74,7 +74,7 @@ const parseCategory = (html) => {
       }
     } catch { /* ignore malformed breadcrumb JSON-LD */ }
   }
-  const crumbs = [...String(html).matchAll(/<(?:a|span)\\b[^>]*class=["'][^"']*breadcrumb[^"']*["'][^>]*>([\\s\\S]*?)<\\/(?:a|span)>/gi)]
+  const crumbs = [...String(html).matchAll(/<(?:a|span)\b[^>]*class=["'][^"']*breadcrumb[^"']*["'][^>]*>([\s\S]*?)<\/(?:a|span)>/gi)]
     .map((match) => plainText(match[1])).filter(Boolean);
   return crumbs.length ? crumbs[crumbs.length - 1] : '';
 };
