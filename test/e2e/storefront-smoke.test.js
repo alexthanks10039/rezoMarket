@@ -373,11 +373,13 @@ test('key storefront routes meet automated WCAG 2.1 A/AA checks', async () => {
     await page.getByRole('heading', { name: 'Не нашли нужный товар?' }).waitFor();
     await scan('selection');
 
+    await page.getByRole('link', { name: 'Главная' }).first().click();
     await page.getByRole('link', { name: /Карта сайта/ }).first().click();
     await page.getByRole('link', { name: 'Личный кабинет' }).click();
     await page.getByRole('heading', { name: 'Мои заказы' }).waitFor();
     await scan('account');
 
+    await page.getByRole('link', { name: 'Главная' }).first().click();
     await page.getByRole('link', { name: /Карта сайта/ }).first().click();
     await page.getByRole('link', { name: 'Админ-панель' }).click();
     await page.waitForFunction(() => document.querySelector('[data-admin-status]')?.textContent.includes('Роль: editor'));
