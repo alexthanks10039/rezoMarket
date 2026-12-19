@@ -76,7 +76,8 @@ export const validateKaspiImportRow = (row = {}, merchantId = expectedKaspiMerch
 const normalizeRow = (row, rowNumber, categoryMap, categories, sourcePlatform = 'kaspi') => {
   const title = String(row.title ?? row.name ?? '').trim();
   const sourceUrl = normalizeUrl(row.source_url ?? row.sourceUrl ?? row.url ?? row.href);
-  const kaspiIdentity = validateKaspiImportRow(row);\n  const sourceExternalId = sourcePlatform === 'kaspi' ? (kaspiIdentity.kaspiProductId || externalIdFrom(row, sourceUrl)) : externalIdFrom(row, sourceUrl);
+  const kaspiIdentity = validateKaspiImportRow(row);
+  const sourceExternalId = sourcePlatform === 'kaspi' ? (kaspiIdentity.kaspiProductId || externalIdFrom(row, sourceUrl)) : externalIdFrom(row, sourceUrl);
   const sourceCategory = String(row.source_category ?? row.category ?? row.category_title ?? '').trim();
   const explicitSlug = String(row.category_slug ?? row.categorySlug ?? '').trim();
   const mappedSlug = explicitSlug || categoryMap.get(normalizeKey(sourceCategory)) || '';
@@ -91,7 +92,8 @@ const normalizeRow = (row, rowNumber, categoryMap, categories, sourcePlatform = 
   const errors = [];
   const warnings = [];
 
-  if (sourcePlatform === 'kaspi') errors.push(...kaspiIdentity.errors);\n  if (!title) errors.push('missing_title');
+  if (sourcePlatform === 'kaspi') errors.push(...kaspiIdentity.errors);
+  if (!title) errors.push('missing_title');
   if (!sourceUrl) errors.push('invalid_kaspi_product_url');
   if (!category) errors.push('category_unmapped');
   if (price == null) errors.push('missing_or_invalid_price');
@@ -207,11 +209,12 @@ export const createCatalogImportPreview = async ({ sourcePlatform = 'kaspi', sou
         const existing = await client.query(
           `SELECT p.id FROM product_channel_listings l
            JOIN shop_products p ON p.id=l.product_id
-           WHERE l.channel_id='kaspi' AND (
+           WHERE l.channel_id='kaspi' AND l.last_source_snapshot->>'merchantId'=$3 AND (
              ($1::text IS NOT NULL AND l.external_product_id=$1)
              OR ($2::text IS NOT NULL AND l.external_url=$2)
+             OR ($4::text IS NOT NULL AND l.external_sku=$4)
            ) LIMIT 1`,
-          [item.sourceExternalId, item.sourceUrl],
+          [item.sourceExternalId, item.sourceUrl, item.merchantId, item.merchantSku],
         );
         if (existing.rows[0]) {
           action = 'update';
