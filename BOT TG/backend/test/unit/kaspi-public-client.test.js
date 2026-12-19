@@ -173,3 +173,21 @@ test('uses a conservative one-minute cooldown when Kaspi omits Retry-After', asy
     assert.equal(result.retryAfterMs, 60000);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+
+test('returns a resumable cursor when the initial Kaspi filters request is rate limited', async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return json({ error: 'rate limited' }, 429, { 'retry-after': '120' });
+  };
+  try {
+    const result = await discoverKaspiMerchantOffers({ limit: 5, page: 3, productOffset: 2 });
+    assert.equal(calls, 1);
+    assert.equal(result.rateLimited, true);
+    assert.equal(result.retryAfterMs, 120000);
+    assert.deepEqual(result.resume, { page: 3, productOffset: 2 });
+    assert.deepEqual(result.offers, []);
+  } finally { globalThis.fetch = originalFetch; }
+});
