@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { Client } from 'pg';
+import { readdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { addCartItem, getOrCreateCart, quoteCheckout, searchCatalog } from '../../src/shop/db.js';
 
 const databaseUrl = process.env.DATABASE_URL;
+const migrationDir = fileURLToPath(new URL('../../../../database/migrations/', import.meta.url));
 
 test('PostgreSQL schema, constraints, triggers and transactional invariants', {
   skip: !databaseUrl,
@@ -15,7 +18,12 @@ test('PostgreSQL schema, constraints, triggers and transactional invariants', {
     const migrationCount = await client.query(
       'SELECT count(*)::int AS count FROM public.shop_schema_migrations',
     );
-    assert.equal(migrationCount.rows[0].count, 14, 'all 14 numbered migrations must be recorded');
+    const migrationFiles = (await readdir(migrationDir)).filter((name) => /^\\d{3}_.*\\.sql$/.test(name));
+    assert.equal(
+      migrationCount.rows[0].count,
+      migrationFiles.length,
+      'every numbered SQL migration must have exactly one ledger entry',
+    );
 
     const expectedTables = [
       'shop_categories',
