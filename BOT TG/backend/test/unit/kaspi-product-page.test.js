@@ -20,3 +20,16 @@ test('rejects a product ID mismatch and non-Kaspi URLs', () => {
   assert.throws(() => parseKaspiProductPage({ html, expectedProductId: '12345678' }), /ID mismatch/);
   assert.throws(() => parseKaspiProductPage({ html, expectedProductId: '105712676', sourceUrl: 'https://example.com/product' }), /not an allowed Kaspi/);
 });
+
+
+test('supports Kaspi /p/ links and Product entries inside JSON-LD @graph', () => {
+  const graphHtml = '<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Product","productID":"120475999","name":"Tesori d’Oriente кондиционер Талассотерапия 760 мл","description":"Кондиционер для белья","image":[{"url":"https://resources.cdn-kaspi.kz/img/tesori.jpg"}]}]}</script>';
+  const result = parseKaspiProductPage({
+    html: graphHtml,
+    expectedProductId: '120475999',
+    sourceUrl: 'https://kaspi.kz/p/konditsioner-tesori-120475999/',
+  });
+  assert.equal(result.title, 'Tesori d’Oriente кондиционер Талассотерапия 760 мл');
+  assert.equal(result.image, 'https://resources.cdn-kaspi.kz/img/tesori.jpg');
+  assert.equal(result.descriptionFound, true);
+});
