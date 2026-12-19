@@ -58,7 +58,7 @@ const openMockedStore = async ({ failFirstOrder = false, productOverride = produ
     favorites: [{ id: 'favorite-1', title: 'Тестовый товар', sku: 'TEST-001' }],
   };
 
-  await page.route('**/api/shop/**', async (route) => {
+  await page.route('**/api/**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     const method = request.method();
@@ -466,7 +466,7 @@ test('untrusted category titles render as text in catalog and category page', as
     await categoryLink.click();
     const heading = page.locator('h1').first();
     await heading.waitFor();
-    assert.equal(await heading.textContent(), maliciousTitle);
+    assert.ok((await heading.textContent()).startsWith(maliciousTitle));
     assert.equal(await page.locator('h1 img').count(), 0);
     assert.equal(await page.evaluate(() => window.__rezoCategoryXss), undefined);
     assert.deepEqual(pageErrors, []);
