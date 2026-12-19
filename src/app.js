@@ -55,6 +55,7 @@ const state = {
   categories: [],
   currentCart: null,
   hasRealCatalogProducts: false,
+  cartError: null,
 };
 
 const createElement = (html) => {
@@ -619,7 +620,7 @@ const renderHome = async () => {
   setPageTitle('REZO MARKET — товары на каждый день');
   addAnalytics({ eventType: 'shop_home_view', source: 'frontend' });
   const page = document.createElement('div');
-  page.innerHTML = '<section class="rezo-home-banner"><div class="rezo-banner-content"><span class="rezo-banner-kicker">REZO MARKET · ALMATY</span><h1>Всё нужное.<br><em>В одном месте.</em></h1><p>Открывайте каталог, находите интересные товары и выбирайте удобный способ покупки.</p><div class="rezo-banner-actions"><a class="button button-primary rezo-banner-cta" data-link href="/catalog">Перейти в каталог <span>↗</span></a><a class="rezo-banner-about" data-link href="/contacts">Познакомиться с нами</a><a class="rezo-banner-about" data-link href="/sitemap">Карта сайта ↗</a></div><div class="rezo-banner-foot"><span>01 / DISCOVER</span><span>Товары для повседневной жизни</span></div></div><div class="rezo-banner-art"><div class="rezo-art-ring ring-a"></div><div class="rezo-art-ring ring-b"></div><div class="rezo-art-orb orb-a"></div><div class="rezo-art-orb orb-b"></div><div class="rezo-art-glass"><span>REZO</span><strong>MARKET</strong><small>SHOP · DISCOVER · CHOOSE</small></div><span class="rezo-art-tag tag-a">YOUR DAILY PICKS</span><span class="rezo-art-tag tag-b">ALMATY / KZ</span></div></section><section class="section rezo-home-products"><div class="section-heading"><span class="kicker">Витрина</span><h2>Популярное для знакомства</h2><p>Демонстрационные карточки показывают, как будет выглядеть каталог после наполнения ассортиментом.</p></div><div class="grid grid-4" data-home-demo-grid></div><div class="section-footer"><a class="button button-primary" data-link href="/catalog">Смотреть весь каталог ↗</a></div></section>';
+  page.innerHTML = '<section class="rezo-home-banner"><div class="rezo-banner-content"><span class="rezo-banner-kicker">REZO MARKET · ALMATY</span><h1>Всё нужное.<br><em>В одном месте.</em></h1><p>Открывайте каталог, находите интересные товары и выбирайте удобный способ покупки.</p><div class="rezo-banner-actions"><a class="button button-primary rezo-banner-cta" data-link href="/catalog">Перейти в каталог <span>↗</span></a><a class="rezo-banner-about" data-link href="/contacts">Познакомиться с нами</a><a class="rezo-banner-about" data-link href="/sitemap">Карта сайта ↗</a></div><div class="rezo-banner-foot"><span>01 / DISCOVER</span><span>Товары для повседневной жизни</span></div></div><div class="rezo-banner-art"><div class="rezo-art-ring ring-a"></div><div class="rezo-art-ring ring-b"></div><div class="rezo-art-orb orb-a"></div><div class="rezo-art-orb orb-b"></div><div class="rezo-art-glass"><span>REZO</span><strong>MARKET</strong><small>SHOP · DISCOVER · CHOOSE</small></div><span class="rezo-art-tag tag-a">YOUR DAILY PICKS</span><span class="rezo-art-tag tag-b">ALMATY / KZ</span></div></section><section class="section rezo-home-products"><div class="section-heading"><span class="kicker">Витрина</span><h2>Популярное для знакомства</h2><p>Актуальные предложения из каталога REZO MARKET.</p></div><div class="grid grid-4" data-home-demo-grid></div><div class="section-footer"><a class="button button-primary" data-link href="/catalog">Смотреть весь каталог ↗</a></div></section>';
   const grid = page.querySelector('[data-home-demo-grid]');
   if (IS_DEMO_MODE) DEMO_PRODUCTS.forEach(product => grid.appendChild(renderProductCard(product)));
   else grid.appendChild(renderLoading('Загружаем актуальные товары…'));
@@ -702,7 +703,7 @@ const renderCatalog = async () => {
     section.innerHTML = `<div class="catalog-breadcrumb"><a data-link href="${getRouteHref('/')}">Главная</a><span>/</span><span>Каталог</span></div><div class="section-heading"><span class="kicker">Каталог товаров</span><h1>Каталог REZO MARKET</h1><p>Ищите товары по названию, бренду и характеристикам. Сравнивайте предложения и выбирайте удобный способ покупки.</p></div><div class="catalog-layout"><aside class="catalog-sidebar"><div class="catalog-side-block"><h3>Категории</h3><a class="catalog-side-link ${!params.category ? 'active' : ''}" data-link href="${getRouteHref('/catalog')}">Все категории</a>${state.categories.map(category => `<a class="catalog-side-link ${params.category === category.slug ? 'active' : ''}" data-link href="${escapeHtml(getRouteHref('/catalog/' + encodeURIComponent(category.slug)))}">${escapeHtml(category.title)}<small>${Number(category.productsCount || 0)}</small></a>`).join('')}</div><div class="catalog-side-block"><h3>Нужна помощь?</h3><p>Не нашли нужный товар? Расскажите, что ищете, и мы поможем.</p><a class="button button-secondary button-sm" data-link href="${getRouteHref('/selection')}">Помощь с выбором</a></div></aside><div class="catalog-main"><form class="catalog-filter-panel glass-card" data-catalog-filters><div class="catalog-search-line"><input name="q" type="search" value="${escapeHtml(filters.q)}" placeholder="Название товара, бренд или ключевое слово"><button class="button button-primary" type="submit">Найти</button></div><div class="catalog-filter-grid"><label>Бренд<select name="brand"><option value="">Все бренды</option>${(options.brands || []).map(v => `<option value="${escapeHtml(v)}" ${filters.brand === v ? 'selected' : ''}>${escapeHtml(v)}</option>`).join('')}</select></label><label>Наличие<select name="inStock"><option value="">Любое</option><option value="true" ${filters.inStock === 'true' ? 'selected' : ''}>В наличии</option><option value="false" ${filters.inStock === 'false' ? 'selected' : ''}>Под заказ</option></select></label><label>Цена от, ₸<input name="minPrice" type="number" min="0" step="1" value="${escapeHtml(filters.minPrice)}" placeholder="От"></label><label>Цена до, ₸<input name="maxPrice" type="number" min="0" step="1" value="${escapeHtml(filters.maxPrice)}" placeholder="До"></label><label>Сортировка<select name="sort"><option value="newest" ${filters.sort === 'newest' ? 'selected' : ''}>Сначала новые</option><option value="price_asc" ${filters.sort === 'price_asc' ? 'selected' : ''}>Сначала дешевле</option><option value="price_desc" ${filters.sort === 'price_desc' ? 'selected' : ''}>Сначала дороже</option><option value="in_stock" ${filters.sort === 'in_stock' ? 'selected' : ''}>Сначала в наличии</option><option value="discount" ${filters.sort === 'discount' ? 'selected' : ''}>По скидке</option></select></label></div><div class="catalog-filter-actions"><button class="button button-primary" type="submit">Применить фильтры</button><a class="button button-ghost" data-link href="${getRouteHref('/catalog')}">Сбросить</a></div></form><div class="catalog-results-head"><strong>${total} ${formatItemsCount(total)}</strong><span>Страница ${filters.page} из ${totalPages}</span></div><div class="grid grid-3 catalog-product-grid" data-catalog-products></div><div class="catalog-pagination" data-catalog-pagination></div></div></div>`;
     const grid = section.querySelector('[data-catalog-products]');
     if (pageItems.length) pageItems.forEach(product => grid.appendChild(renderProductCard(product)));
-    else grid.appendChild(renderEmptyState('Каталог обновляется', 'Демо-товары скрыты. Новые позиции REZO MARKET появятся после загрузки актуального ассортимента.', 'О магазине', '/contacts'));
+    else grid.appendChild(renderEmptyState('Каталог обновляется', 'В этой категории пока нет опубликованных товаров. Новые позиции появятся после обновления ассортимента.', 'О магазине', '/contacts'));
     const form = section.querySelector('[data-catalog-filters]');
     form.addEventListener('submit', event => {
       event.preventDefault();
@@ -914,7 +915,7 @@ const renderProduct = async ({ params }) => {
   } catch (error) {
     const product = IS_DEMO_MODE ? DEMO_PRODUCTS.find(item => item.slug === slug) : null;
     if (!product) {
-      const unavailable = error.status && error.status !== 404;
+      const unavailable = error.status !== 404;
       setAppContent(renderEmptyState(unavailable ? 'Товар временно недоступен' : 'Товар не найден', unavailable ? 'Не удалось загрузить карточку товара. Повторите попытку позже.' : 'Проверьте ссылку или вернитесь в каталог.', 'В каталог', '/catalog'));
       return;
     }
@@ -925,9 +926,20 @@ const renderProduct = async ({ params }) => {
 };
 
 const renderCart = async () => {
-  await refreshCart();
+  const cartLoaded = await refreshCart();
   setPageTitle('Корзина');
   addAnalytics({ eventType: 'cart_view', source: 'frontend' });
+  if (!cartLoaded) {
+    const unavailable = renderEmptyState('Корзина временно недоступна', 'Не удалось загрузить сохранённую корзину. Товары не удалены. Проверьте соединение и повторите попытку.', null, null);
+    const retry = document.createElement('button');
+    retry.className = 'button button-primary';
+    retry.type = 'button';
+    retry.textContent = 'Повторить загрузку';
+    retry.addEventListener('click', () => renderCart());
+    unavailable.querySelector('.empty-state-card')?.appendChild(retry);
+    setAppContent(unavailable);
+    return;
+  }
 
   const cart = cartStore.getCart();
   const section = document.createElement('section');
@@ -2346,8 +2358,12 @@ const refreshCart = async () => {
   try {
     const cart = await cartStore.initCart();
     state.currentCart = cart;
+    state.cartError = null;
+    return true;
   } catch (error) {
-    console.warn('[cart.refresh]', error.message);
+    state.cartError = error.message || 'Не удалось загрузить корзину';
+    console.warn('[cart.refresh]', state.cartError);
+    return false;
   }
 };
 
@@ -2367,7 +2383,6 @@ export const initApp = async () => {
       api.fetchProducts({ page: 1, limit: 100 }),
     ]);
     state.hasRealCatalogProducts = (productsResponse.items || []).some(product => !isDemoProduct(product));
-    const visibleCategoryIds = new Set((productsResponse.items || []).filter(product => !isDemoProduct(product)).map(product => product.categoryId).filter(Boolean));
     const activeCategories = (categoriesResponse.items || []).filter(category => Number(category.productsCount || 0) > 0);
     state.categories = state.hasRealCatalogProducts
       ? activeCategories
