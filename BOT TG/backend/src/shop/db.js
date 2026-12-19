@@ -161,7 +161,18 @@ export const quoteCheckout = async (items=[]) => {
   const lines=[], unavailable=[];
   for (const item of Array.isArray(items)?items:[]) {
     const key=item.productId||item.slug||item.sku;
-    const r=await pool.query("SELECT p.id,p.slug,p.title,p.sku,l.price,l.currency,l.stock_quantity FROM shop_products p LEFT JOIN product_channel_listings l ON l.product_id=p.id AND l.channel_id='website' WHERE p.is_active=true AND p.is_demo=false AND COALESCE(p.publication_status,'published')='published' AND (p.id=$1 OR p.slug=$1 OR p.sku=$2) LIMIT 1",[key,item.sku||null]);
+    const r=await pool.query(`SELECT p.id,p.slug,p.title,p.sku,l.price,l.currency,l.stock_quantity,l.channel_id
+      FROM shop_products p
+      LEFT JOIN LATERAL (
+        SELECT pcl.price,pcl.currency,pcl.stock_quantity,pcl.channel_id
+        FROM product_channel_listings pcl
+        WHERE pcl.product_id=p.id AND pcl.channel_id IN ('website','kaspi') AND pcl.price IS NOT NULL
+        ORDER BY CASE WHEN pcl.channel_id='website' THEN 0 WHEN pcl.channel_id='kaspi' THEN 1 ELSE 2 END
+        LIMIT 1
+      ) l ON true
+      WHERE p.is_active=true AND p.is_demo=false AND COALESCE(p.publication_status,'published')='published'
+        AND (p.id=$1 OR p.slug=$1 OR p.sku=$2)
+      LIMIT 1`,[key,item.sku||null]);
     const product=r.rows[0], quantity=Math.max(1,Math.floor(Number(item.quantity)||1));
     if(!product || product.price==null) { unavailable.push({productId:key,title:item.title,reason:'not_found_or_unpriced'}); continue; }
     const stockQty=product.stock_quantity == null ? null : Number(product.stock_quantity), inStock=stockQty == null ? null : stockQty>=quantity;
