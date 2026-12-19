@@ -581,7 +581,7 @@ shopRouter.post('/api/admin/shop/imports/kaspi/discover-preview', requireAdminKe
     const batch = await catalogImport.createKaspiCatalogImportPreview({ limit, page, operator: 'admin' });
     res.status(201).json({ success: true, batch });
   } catch (error) {
-    const status = /limit must|no verified|ownership verification/i.test(error.message) ? 422 : 503;
+    const status = /limit must|page must|no verified|ownership verification/i.test(error.message) ? 422 : 503;
     res.status(status).json({ success: false, message: error.message || 'Kaspi discovery preview failed' });
   }
 });
