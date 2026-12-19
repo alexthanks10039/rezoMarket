@@ -5,11 +5,12 @@ This checklist is the acceptance contract for storefront frontend completion. A 
 ## Automated CI
 - [x] JavaScript syntax check for `script.js` and all top-level `src/*.js`.
 - [x] HTTP client unit tests: headers, JSON success, HTTP errors, 204, malformed payload, network failure.
-- [x] Playwright browser smoke: homepage → product, catalog → category, product → cart, quantity update, item removal and checkout retry after 503.
+- [x] Playwright browser smoke: homepage → product, catalog → category, product → cart, quantity update, item removal, checkout retry after 503, selection request and account OTP.
 - [x] Checkout idempotency unit tests: success, network loss/retry with the same key, invalid success payload and changed basket.
 - [x] Checkout integration: 503 retry with the same idempotency key.
 - [ ] Checkout integration: validation-error rendering and correction flow.
 - [x] Cart session storage persistence/migration, first-session concurrency and API response validation (unit tests).
+- [x] Cart add/update/remove browser flow.
 - [ ] Cart session persistence across a real browser reload and a new browser context.
 - [x] CSS URL serialization regression test for CSS delimiter payloads.
 - [x] XSS payload rendering in product cards, product detail and cart title.
@@ -29,8 +30,10 @@ This checklist is the acceptance contract for storefront frontend completion. A 
 - [ ] Product detail, missing image, unavailable price/stock, external marketplace links.
 - [ ] Cart add/update/remove, refresh persistence, API outage and retry.
 - [ ] Checkout required fields, phone validation, repeated click, retry after timeout, confirmed order result.
-- [ ] Account OTP, order history, favorites, address CRUD, expired token and logout.
-- [ ] Selection form success, validation, double-submit prevention and server failure.
+- [x] Account OTP request/verify and order history browser flow.
+- [ ] Account favorites, address CRUD, expired token and logout.
+- [x] Selection form successful submission browser flow.
+- [ ] Selection form invalid-field, double-submit and server-failure flows.
 - [ ] Admin login/session expiry, permissions, import preview/confirm, CMS editing and API errors.
 - [x] No uncaught page exceptions in automated browser smoke flows.
 - [ ] Manual browser console review: no failed module loads or unexpected 4xx/5xx.
