@@ -574,6 +574,16 @@ shopRouter.put('/api/admin/shop/imports/category-mappings', requireAdminKey, asy
   }
 });
 
+shopRouter.get('/api/admin/shop/imports/kaspi/jobs', requireAdminKey, async (req, res) => {
+  try {
+    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
+    const items = await catalogImport.listKaspiCatalogImportJobs({ limit });
+    return res.json({ success: true, items });
+  } catch (error) {
+    return res.status(503).json({ success: false, message: error.message || 'Kaspi import jobs unavailable' });
+  }
+});
+
 shopRouter.post('/api/admin/shop/imports/kaspi/jobs', requireAdminKey, async (req, res) => {
   try {
     const includeDetails = req.body?.includeDetails !== false;
