@@ -18,6 +18,8 @@ test('parses the complete ACTIVE.xml feed without losing seller SKU, price or st
   assert.ok(feed.rows.some((row) => row.store_ids.includes('398005_PP1')));
   assert.equal(feed.rows.find((row) => row.sku === '120475999_939488747')?.price, 3100);
   assert.equal(feed.rows.find((row) => row.sku === '120475999_939488747')?.stock_quantity, 2);
+  assert.equal(feed.rows[2]?.price, 890);
+  assert.equal(feed.rows[2]?.stock_quantity, 30);
 });
 
 test('preserves storeId and preOrder fields from availability nodes', () => {
