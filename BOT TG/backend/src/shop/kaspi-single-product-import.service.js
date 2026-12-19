@@ -3,7 +3,6 @@ import { pool } from './db.js';
 import { fetchKaspiProductPageDetails } from './integrations/kaspi/product-page.js';
 
 const MERCHANT_ID = '398005';
-const MAX_IMAGES = 8;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 const assertImageHost = (value) => {
@@ -26,7 +25,7 @@ const downloadKaspiImage = async (sourceUrl) => {
   if (!response.ok) {
     const error = new Error('Kaspi image returned HTTP ' + response.status);
     error.status = response.status;
-    if (response.status === 429) error.rateLimited = true;
+    if (response.status === 429) { error.rateLimited = true; error.retryAfter = response.headers.get('retry-after'); }
     throw error;
   }
   const mimeType = String(response.headers.get('content-type') || '').split(';')[0].toLowerCase();
@@ -64,7 +63,7 @@ export const importKaspiSingleProduct = async (input = {}) => {
   if (!details.attributesFound) throw new Error('Kaspi parser did not extract product characteristics; import stopped');
   if (!details.imagesFound) throw new Error('Kaspi parser did not extract product images; import stopped');
 
-  const sourceImages = details.images.slice(0, MAX_IMAGES);
+  const sourceImages = details.images;
   const downloaded = [];
   for (const sourceImage of sourceImages) {
     downloaded.push({ sourceImage, ...(await downloadKaspiImage(sourceImage)) });
