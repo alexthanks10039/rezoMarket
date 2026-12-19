@@ -18,7 +18,7 @@ test('PostgreSQL schema, constraints, triggers and transactional invariants', {
     const migrationCount = await client.query(
       'SELECT count(*)::int AS count FROM public.shop_schema_migrations',
     );
-    const migrationFiles = (await readdir(migrationDir)).filter((name) => /^\\d{3}_.*\\.sql$/.test(name));
+    const migrationFiles = (await readdir(migrationDir)).filter((name) => /^\d{3}_.*\.sql$/.test(name));
     assert.equal(
       migrationCount.rows[0].count,
       migrationFiles.length,
