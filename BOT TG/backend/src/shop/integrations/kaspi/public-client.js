@@ -139,7 +139,7 @@ export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0 } = {})
     if (!products.length) break;
 
     for (const product of products) {
-      if (result.length >= limit || rateLimited) break;
+      if (rateLimited) break;
       const productId = String(product?.id || '');
       if (!productId || seenProductIds.has(productId)) continue;
       seenProductIds.add(productId);
@@ -175,7 +175,7 @@ export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0 } = {})
     page,
     productsSeen,
     pagesFetched,
-    offers: result.slice(0, limit),
+    offers: result,
     rejected,
     rateLimited,
     complete: false,
