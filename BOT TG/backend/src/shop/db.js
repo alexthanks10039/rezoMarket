@@ -382,3 +382,24 @@ export const listAdminAnalytics = async () => {
   ]);
   return { totals: totals.rows[0] || { events: 0, sessions: 0, product_views: 0, add_to_cart: 0, selection_requests: 0 }, events: groups.rows };
 };
+
+
+export const listAdminSelectionRequests = async ({ limit = 100 } = {}) => {
+  if (!pool) return null;
+  const result = await pool.query(
+    `SELECT id,name,phone,message,appliance_model,part_size,status,source,metadata,created_at,updated_at
+     FROM product_selection_requests ORDER BY created_at DESC
+     LIMIT $1`,
+    [Math.min(500, Math.max(1, Number(limit) || 100))]
+  );
+  return result.rows;
+};
+
+export const updateAdminSelectionRequestStatus = async (id, status) => {
+  if (!pool) return null;
+  const result = await pool.query(
+    'UPDATE product_selection_requests SET status=$2,updated_at=now() WHERE id=$1 RETURNING id,status,updated_at',
+    [id, status]
+  );
+  return result.rows[0] || null;
+};
