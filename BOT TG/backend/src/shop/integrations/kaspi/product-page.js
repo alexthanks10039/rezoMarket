@@ -79,11 +79,11 @@ export const parseKaspiProductPage = ({ html, expectedProductId, sourceUrl } = {
   const imageCandidates = Array.isArray(product.image) ? product.image : [product.image];
   imageCandidates.forEach(addImage);
   for (const match of String(html).matchAll(/<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]+content=["']([^"']+)["'][^>]*>/gi)) addImage(match[1]);
-  for (const match of String(html).matchAll(/<img\\b[^>]*>/gi)) {
+  for (const match of String(html).matchAll(/<img\b[^>]*>/gi)) {
     const tag = match[0];
-    const attrs = Object.fromEntries([...tag.matchAll(/([\\w:-]+)=["']([^"']*)["']/g)].map((item) => [item[1].toLowerCase(), item[2]]));
+    const attrs = Object.fromEntries([...tag.matchAll(/([\w:-]+)=["']([^"']*)["']/g)].map((item) => [item[1].toLowerCase(), item[2]]));
     for (const key of ['src','data-src','data-original','data-lazy-src']) addImage(attrs[key]);
-    for (const candidate of String(attrs.srcset || attrs['data-srcset'] || '').split(',')) addImage(candidate.trim().split(/\\s+/)[0]);
+    for (const candidate of String(attrs.srcset || attrs['data-srcset'] || '').split(',')) addImage(candidate.trim().split(/\s+/)[0]);
   }
   const uniqueImages = [...new Set(images)];
   return {
