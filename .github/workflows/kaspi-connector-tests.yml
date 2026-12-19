@@ -21,12 +21,16 @@ on:
   pull_request:
     branches:
       - main
+      - feature/rezo-kaspi-connector-p0
     paths:
       - 'BOT TG/backend/src/shop/integrations/kaspi/**'
       - 'BOT TG/backend/test/unit/kaspi-merchant-catalog.test.js'
       - 'BOT TG/backend/test/unit/kaspi-import-guard.test.js'
       - 'BOT TG/backend/test/unit/kaspi-public-client.test.js'
       - 'BOT TG/backend/src/shop/catalog-import.service.js'
+      - 'BOT TG/backend/src/shop/kaspi-single-product-import.service.js'
+      - 'database/migrations/014_kaspi_product_media.sql'
+      - 'BOT TG/backend/test/unit/kaspi-product-page.test.js'
       - 'BOT TG/backend/src/shop/routes.js'
       - 'BOT TG/backend/package.json'
       - 'BOT TG/backend/package-lock.json'
