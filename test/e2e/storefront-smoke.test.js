@@ -38,6 +38,8 @@ test.after(async () => {
 const openMockedStore = async ({ failFirstOrder = false } = {}) => {
   const context = await browser.newContext();
   const page = await context.newPage();
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
   let cart = { sessionId: 'test-session', items: [], totalAmount: 0, itemCount: 0 };
   const checkoutKeys = [];
 
@@ -106,11 +108,11 @@ const openMockedStore = async ({ failFirstOrder = false } = {}) => {
   });
 
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
-  return { context, page, checkoutKeys };
+  return { context, page, checkoutKeys, pageErrors };
 };
 
 test('home page renders real catalog data and opens product details', async () => {
-  const { context, page } = await openMockedStore();
+  const { context, page, pageErrors } = await openMockedStore();
   try {
     await page.getByRole('heading', { name: 'Всё нужное. В одном месте.' }).waitFor();
     await page.getByRole('heading', { name: product.title }).first().waitFor();
@@ -118,6 +120,7 @@ test('home page renders real catalog data and opens product details', async () =
     await page.getByRole('heading', { name: product.title, level: 1 }).waitFor();
     await page.getByText(product.description).waitFor();
     assert.match(new URL(page.url()).pathname, /\/product\/test-product$/);
+    assert.deepEqual(pageErrors, []);
   } finally {
     await context.close();
   }
@@ -133,6 +136,7 @@ test('category page loads its product list and filter form', async () => {
     await page.getByRole('heading', { name: new RegExp(category.title) }).waitFor();
     await page.locator('[data-product-grid]').getByRole('heading', { name: product.title }).waitFor();
     assert.ok(await page.locator('[data-category-filter]').count());
+    assert.deepEqual(pageErrors, []);
   } finally {
     await context.close();
   }
@@ -148,13 +152,14 @@ test('product can be added to cart and is visible in checkout', async () => {
     await page.getByRole('heading', { name: 'Соберите заказ для подтверждения менеджером' }).waitFor();
     await page.getByRole('heading', { name: product.title, level: 4 }).waitFor();
     await page.getByRole('button', { name: 'Оформить заказ без оплаты' }).waitFor();
+    assert.deepEqual(pageErrors, []);
   } finally {
     await context.close();
   }
 });
 
 test('checkout retries after a server error with the same idempotency key', async () => {
-  const { context, page, checkoutKeys } = await openMockedStore({ failFirstOrder: true });
+  const { context, page, checkoutKeys, pageErrors } = await openMockedStore({ failFirstOrder: true });
   try {
     await page.locator('.product-details-link').first().click();
     await page.getByRole('heading', { name: product.title, level: 1 }).waitFor();
@@ -177,6 +182,27 @@ test('checkout retries after a server error with the same idempotency key', asyn
     assert.ok(checkoutKeys[0]);
     assert.equal(checkoutKeys[0], checkoutKeys[1]);
     assert.match(page.url(), /\/cart$/);
+    assert.deepEqual(pageErrors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('storefront has no horizontal overflow at common mobile widths', async () => {
+  const { context, page, pageErrors } = await openMockedStore();
+  try {
+    for (const width of [390, 360, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      const dimensions = await page.evaluate(() => ({
+        viewport: window.innerWidth,
+        document: document.documentElement.scrollWidth,
+      }));
+      assert.ok(
+        dimensions.document <= dimensions.viewport + 1,
+        `Horizontal overflow at ${width}px: document=${dimensions.document}px`,
+      );
+    }
+    assert.deepEqual(pageErrors, []);
   } finally {
     await context.close();
   }
