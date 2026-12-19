@@ -130,8 +130,15 @@ export const saveOrder = async (order) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    await client.query("INSERT INTO shop_orders(id,customer_name,phone,email,city,address,contact_method,delivery_method,delivery,comment,status,currency,total_amount,source,metadata) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$8,$9,'new','KZT',$10,$11,$12::jsonb) ON CONFLICT(id) DO NOTHING", [order.id,order.customerName,order.phone,order.email||null,order.city||null,order.address||null,order.contactMethod||null,order.deliveryMethod||null,order.comment||null,Number(order.totalAmount||0),order.source||'website',JSON.stringify({sessionId:order.sessionId||null})]);
-    for (const item of order.items||[]) { const productResult = await client.query('SELECT id FROM shop_products WHERE id=$1 OR slug=$1 OR sku=$2 LIMIT 1', [item.productId||item.slug||null,item.sku||null]); const productId = productResult.rows[0]?.id || null; await client.query('INSERT INTO shop_order_items(order_id,product_id,title,sku,unit_price,quantity,metadata) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)', [order.id,productId,item.title,item.sku||null,Number(item.price||0),Number(item.quantity||1),JSON.stringify({slug:item.slug||item.productId||null})]); }
+    const insertedOrder = await client.query("INSERT INTO shop_orders(id,customer_name,phone,email,city,address,contact_method,delivery_method,delivery,comment,status,currency,total_amount,source,metadata) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$8,$9,'new','KZT',$10,$11,$12::jsonb) ON CONFLICT(id) DO NOTHING RETURNING id", [order.id,order.customerName,order.phone,order.email||null,order.city||null,order.address||null,order.contactMethod||null,order.deliveryMethod||null,order.comment||null,Number(order.totalAmount||0),order.source||'website',JSON.stringify({sessionId:order.sessionId||null})]);
+    // Idempotent retries must not append duplicate line items to an existing order.
+    if (insertedOrder.rows.length > 0) {
+      for (const item of order.items||[]) {
+        const productResult = await client.query('SELECT id FROM shop_products WHERE id=$1 OR slug=$1 OR sku=$2 LIMIT 1', [item.productId||item.slug||null,item.sku||null]);
+        const productId = productResult.rows[0]?.id || null;
+        await client.query('INSERT INTO shop_order_items(order_id,product_id,title,sku,unit_price,quantity,metadata) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)', [order.id,productId,item.title,item.sku||null,Number(item.price||0),Number(item.quantity||1),JSON.stringify({slug:item.slug||item.productId||null})]);
+      }
+    }
     await client.query('COMMIT');
     return order;
   } catch(error) { await client.query('ROLLBACK'); throw error; }
@@ -329,4 +336,113 @@ export const listAdminChangeHistory = async ({ entityType = null, entityId = nul
     [entityType,entityId,Math.min(500,Math.max(1,Number(limit)||100))]
   );
   return result.rows;
+};
+
+
+// Admin reads must use PostgreSQL as the source of truth. The in-memory store is
+// only a development fallback when DATABASE_URL is intentionally absent.
+export const listAdminOrders = async ({ status = null, limit = 100 } = {}) => {
+  if (!pool) return null;
+  const result = await pool.query(
+    `SELECT o.id,o.customer_name,o.phone,o.email,o.city,o.address,o.contact_method,
+      o.delivery_method,o.comment,o.status,o.currency,o.total_amount,o.source,o.created_at,o.updated_at,
+      COALESCE(json_agg(json_build_object(
+        'id',oi.id,'product_id',oi.product_id,'title',oi.title,'sku',oi.sku,
+        'unit_price',oi.unit_price,'quantity',oi.quantity
+      )) FILTER (WHERE oi.id IS NOT NULL), '[]'::json) AS items
+     FROM shop_orders o
+     LEFT JOIN shop_order_items oi ON oi.order_id=o.id
+     WHERE ($1::text IS NULL OR o.status=$1)
+     GROUP BY o.id
+     ORDER BY o.created_at DESC
+     LIMIT $2`,
+    [status, Math.min(500, Math.max(1, Number(limit) || 100))]
+  );
+  return result.rows;
+};
+
+export const getAdminOrderById = async (id) => {
+  if (!pool) return null;
+  const result = await pool.query(
+    `SELECT o.id,o.customer_name,o.phone,o.email,o.city,o.address,o.contact_method,
+      o.delivery_method,o.comment,o.status,o.currency,o.total_amount,o.source,o.metadata,o.created_at,o.updated_at,
+      COALESCE(json_agg(json_build_object(
+        'id',oi.id,'productId',oi.product_id,'title',oi.title,'sku',oi.sku,
+        'price',oi.unit_price,'quantity',oi.quantity,'metadata',oi.metadata
+      )) FILTER (WHERE oi.id IS NOT NULL), '[]'::json) AS items
+     FROM shop_orders o
+     LEFT JOIN shop_order_items oi ON oi.order_id=o.id
+     WHERE o.id=$1
+     GROUP BY o.id
+     LIMIT 1`,
+    [id]
+  );
+  return result.rows[0] || null;
+};
+
+export const updateAdminOrderCommerceMetadata = async (id, commerceMetadata = {}, status = null) => {
+  if (!pool) return null;
+  const result = await pool.query(
+    `UPDATE shop_orders
+     SET metadata=metadata || $2::jsonb,
+         status=COALESCE($3::text,status),
+         updated_at=now()
+     WHERE id=$1
+     RETURNING id`,
+    [id, JSON.stringify(commerceMetadata), status]
+  );
+  if (!result.rowCount) return null;
+  return getAdminOrderById(id);
+};
+
+export const updateAdminOrderStatus = async (id, status) => {
+  if (!pool) return null;
+  const result = await pool.query(
+    'UPDATE shop_orders SET status=$2,updated_at=now() WHERE id=$1 RETURNING id,status,updated_at',
+    [id, status]
+  );
+  return result.rows[0] || null;
+};
+
+export const listAdminAnalytics = async () => {
+  if (!pool) return null;
+  const [groups, totals] = await Promise.all([
+    pool.query(
+      `SELECT event_type,COUNT(*)::int AS total
+       FROM shop_analytics_events
+       WHERE created_at >= now() - interval '30 days'
+       GROUP BY event_type ORDER BY total DESC`
+    ),
+    pool.query(
+      `SELECT COUNT(*)::int AS events,
+        COUNT(DISTINCT session_id)::int AS sessions,
+        COUNT(*) FILTER (WHERE event_type IN ('product_view','product_viewed'))::int AS product_views,
+        COUNT(*) FILTER (WHERE event_type IN ('add_to_cart','cart_add'))::int AS add_to_cart,
+        COUNT(*) FILTER (WHERE event_type IN ('selection_request','selection_requested','selection_form_submitted'))::int AS selection_requests
+       FROM shop_analytics_events
+       WHERE created_at >= now() - interval '30 days'`
+    )
+  ]);
+  return { totals: totals.rows[0] || { events: 0, sessions: 0, product_views: 0, add_to_cart: 0, selection_requests: 0 }, events: groups.rows };
+};
+
+
+export const listAdminSelectionRequests = async ({ limit = 100 } = {}) => {
+  if (!pool) return null;
+  const result = await pool.query(
+    `SELECT id,name,phone,message,appliance_model,part_size,status,source,metadata,created_at,updated_at
+     FROM product_selection_requests ORDER BY created_at DESC
+     LIMIT $1`,
+    [Math.min(500, Math.max(1, Number(limit) || 100))]
+  );
+  return result.rows;
+};
+
+export const updateAdminSelectionRequestStatus = async (id, status) => {
+  if (!pool) return null;
+  const result = await pool.query(
+    'UPDATE product_selection_requests SET status=$2,updated_at=now() WHERE id=$1 RETURNING id,status,updated_at',
+    [id, status]
+  );
+  return result.rows[0] || null;
 };

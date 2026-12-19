@@ -455,7 +455,7 @@ shopRouter.get('/api/admin/shop/channels', requireAdminKey, async (_req, res) =>
 shopRouter.get('/api/admin/shop/history', requireAdminKey, async (req, res) => {
   try {
     const items = await shopDb.listAdminChangeHistory({
-      entityType: req.query.entityType || null,
+      entityType: req.query.entityType || req.query.entity_type || null,
       entityId: req.query.entityId || null,
       limit: req.query.limit,
     });
@@ -465,52 +465,138 @@ shopRouter.get('/api/admin/shop/history', requireAdminKey, async (req, res) => {
   }
 });
 
-shopRouter.get('/api/admin/shop/orders', requireAdminKey, (_req, res) => {
-  res.json({ success: true, items: shopStore.listOrders() });
+shopRouter.get('/api/admin/shop/selection-requests', requireAdminKey, async (req, res) => {
+  try {
+    const items = await shopDb.listAdminSelectionRequests({ limit: req.query.limit });
+    return res.json({ success: true, items: items || shopStore.listSelectionRequests() });
+  } catch (error) {
+    console.error('[shop.admin.selection_requests_error]', error);
+    return res.status(503).json({ success: false, message: 'Selection requests unavailable' });
+  }
 });
 
-shopRouter.patch('/api/admin/shop/orders/:id/status', requireAdminKey, (req, res) => {
-  const order = shopStore.updateOrderStatus(req.params.id, req.body.status, req.body.meta);
-  if (!order) {
-    return res.status(404).json({ success: false, message: 'Order not found' });
+shopRouter.patch('/api/admin/shop/selection-requests/:id', requireAdminKey, async (req, res) => {
+  const status = String(req.body?.status || '').trim();
+  const allowed = ['new', 'in_progress', 'completed', 'cancelled'];
+  if (!allowed.includes(status)) return res.status(400).json({ success: false, message: 'Invalid selection request status' });
+  try {
+    const saved = await shopDb.updateAdminSelectionRequestStatus(req.params.id, status);
+    if (saved) return res.json({ success: true, item: saved });
+    if (shopDb.isDatabaseConfigured()) return res.status(404).json({ success: false, message: 'Selection request not found' });
+    const item = shopStore.updateSelectionRequestStatus(req.params.id, status);
+    if (!item) return res.status(404).json({ success: false, message: 'Selection request not found' });
+    return res.json({ success: true, item });
+  } catch (error) {
+    console.error('[shop.admin.selection_request_status_error]', error);
+    return res.status(503).json({ success: false, message: 'Selection request status unavailable' });
   }
-  res.json({ success: true, order });
 });
+
+shopRouter.get('/api/admin/shop/orders', requireAdminKey, async (req, res) => {
+  try {
+    const items = await shopDb.listAdminOrders({ status: req.query.status || null, limit: req.query.limit });
+    return res.json({ success: true, items: items || shopStore.listOrders() });
+  } catch (error) {
+    console.error('[shop.admin.orders_error]', error);
+    return res.status(503).json({ success: false, message: 'Orders unavailable' });
+  }
+});
+
+shopRouter.patch('/api/admin/shop/orders/:id/status', requireAdminKey, async (req, res) => {
+  const status = String(req.body?.status || '').trim();
+  const allowed = ['new', 'confirmed', 'processing', 'shipped', 'completed', 'cancelled', 'refunded'];
+  if (!allowed.includes(status)) return res.status(400).json({ success: false, message: 'Invalid order status' });
+  try {
+    const saved = await shopDb.updateAdminOrderStatus(req.params.id, status);
+    if (saved) return res.json({ success: true, order: saved });
+    if (shopDb.isDatabaseConfigured()) return res.status(404).json({ success: false, message: 'Order not found' });
+    const order = shopStore.updateOrderStatus(req.params.id, status, req.body?.meta);
+    if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
+    return res.json({ success: true, order });
+  } catch (error) {
+    console.error('[shop.admin.order_status_error]', error);
+    return res.status(503).json({ success: false, message: 'Order status unavailable' });
+  }
+});
+
+const mapAdminCommerceOrder = (row) => {
+  if (!row) return null;
+  const metadata = row.metadata && typeof row.metadata === 'object' ? row.metadata : {};
+  return {
+    id: row.id,
+    customerName: row.customer_name,
+    phone: row.phone,
+    email: row.email,
+    city: row.city,
+    address: row.address,
+    contactMethod: row.contact_method,
+    deliveryMethod: row.delivery_method,
+    comment: row.comment,
+    status: row.status,
+    currency: row.currency,
+    totalAmount: Number(row.total_amount),
+    source: row.source,
+    vendureOrderId: metadata.vendureOrderId || null,
+    vendureOrderCode: metadata.vendureOrderCode || null,
+    vendureOrderState: metadata.vendureOrderState || null,
+    vendureCurrencyCode: metadata.vendureCurrencyCode || null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    items: row.items || [],
+  };
+};
 
 shopRouter.get('/api/admin/shop/orders/:id/commerce', requireAdminKey, async (req, res) => {
-  const localOrder = shopStore.getOrderById(req.params.id);
-  if (!localOrder) {
-    return res.status(404).json({ success: false, message: 'Order not found' });
-  }
-  if (!localOrder.vendureOrderId && !localOrder.vendureOrderCode) {
-    return res.json({ success: true, localOrder, vendure: { ok: false, reason: 'not_linked' } });
-  }
   try {
+    const persistedOrder = await shopDb.getAdminOrderById(req.params.id);
+    const localOrder = persistedOrder
+      ? mapAdminCommerceOrder(persistedOrder)
+      : shopDb.isDatabaseConfigured() ? null : shopStore.getOrderById(req.params.id);
+    if (!localOrder) return res.status(404).json({ success: false, message: 'Order not found' });
+
+    if (!localOrder.vendureOrderId && !localOrder.vendureOrderCode) {
+      return res.json({ success: true, localOrder, vendure: { ok: false, reason: 'not_linked' } });
+    }
+
     const vendure = await fetchVendureOrder({
       id: localOrder.vendureOrderId,
       code: localOrder.vendureOrderCode,
     });
-    if (vendure.ok) {
-      shopStore.attachVendureOrder(localOrder.id, vendure.order);
+    if (vendure.ok && vendure.order) {
+      const metadata = {
+        vendureOrderId: vendure.order.id || localOrder.vendureOrderId,
+        vendureOrderCode: vendure.order.code || localOrder.vendureOrderCode,
+        vendureOrderState: vendure.order.state || localOrder.vendureOrderState,
+        vendureCurrencyCode: vendure.order.currencyCode || localOrder.vendureCurrencyCode || null,
+      };
+      const updated = await shopDb.updateAdminOrderCommerceMetadata(req.params.id, metadata);
+      if (updated) return res.json({ success: true, localOrder: mapAdminCommerceOrder(updated), vendure });
+      if (!shopDb.isDatabaseConfigured()) shopStore.attachVendureOrder(localOrder.id, vendure.order);
     }
-    res.json({ success: true, localOrder: shopStore.getOrderById(req.params.id), vendure });
+    return res.json({
+      success: true,
+      localOrder: shopDb.isDatabaseConfigured() ? localOrder : shopStore.getOrderById(req.params.id),
+      vendure,
+    });
   } catch (error) {
     console.error('[shop.order.commerce_error]', error);
-    res.status(500).json({ success: false, message: error.message || 'Commerce order fetch failed' });
+    return res.status(500).json({ success: false, message: error.message || 'Commerce order fetch failed' });
   }
 });
 
 shopRouter.post('/api/admin/shop/orders/:id/commerce/actions', requireAdminKey, async (req, res) => {
-  const localOrder = shopStore.getOrderById(req.params.id);
-  if (!localOrder) {
-    return res.status(404).json({ success: false, message: 'Order not found' });
-  }
-  const vendureOrderId = req.body?.vendureOrderId || localOrder.vendureOrderId;
-  if (!vendureOrderId) {
-    return res.status(409).json({ success: false, message: 'Order is not linked to Vendure' });
-  }
-
   try {
+    const persistedOrder = await shopDb.getAdminOrderById(req.params.id);
+    const localOrder = persistedOrder
+      ? mapAdminCommerceOrder(persistedOrder)
+      : shopDb.isDatabaseConfigured() ? null : shopStore.getOrderById(req.params.id);
+    if (!localOrder) return res.status(404).json({ success: false, message: 'Order not found' });
+
+    const vendureOrderId = req.body?.vendureOrderId || localOrder.vendureOrderId;
+    if (!vendureOrderId) {
+      return res.status(409).json({ success: false, message: 'Order is not linked to Vendure' });
+    }
+
     const result = await applyVendureOrderAction({
       orderId: vendureOrderId,
       action: req.body?.action,
@@ -521,25 +607,52 @@ shopRouter.post('/api/admin/shop/orders/:id/commerce/actions', requireAdminKey, 
       fulfillmentMethod: req.body?.fulfillmentMethod,
       trackingCode: req.body?.trackingCode,
     });
+
+    let updatedLocalOrder = localOrder;
     if (result.ok && result.order) {
-      shopStore.attachVendureOrder(localOrder.id, result.order);
-      if (req.body?.localStatus) {
-        shopStore.updateOrderStatus(localOrder.id, req.body.localStatus, { vendureAction: req.body.action });
+      const metadata = {
+        vendureOrderId: result.order.id || vendureOrderId,
+        vendureOrderCode: result.order.code || localOrder.vendureOrderCode || null,
+        vendureOrderState: result.order.state || localOrder.vendureOrderState || null,
+        vendureCurrencyCode: result.order.currencyCode || localOrder.vendureCurrencyCode || null,
+        vendureAction: req.body?.action || null,
+        vendureTrackingCode: req.body?.trackingCode || null,
+      };
+      const updated = await shopDb.updateAdminOrderCommerceMetadata(
+        localOrder.id,
+        metadata,
+        req.body?.localStatus || null
+      );
+      if (updated) updatedLocalOrder = mapAdminCommerceOrder(updated);
+      else if (!shopDb.isDatabaseConfigured()) {
+        shopStore.attachVendureOrder(localOrder.id, result.order);
+        if (req.body?.localStatus) {
+          shopStore.updateOrderStatus(localOrder.id, req.body.localStatus, { vendureAction: req.body.action });
+        }
+        updatedLocalOrder = shopStore.getOrderById(localOrder.id);
       }
     }
-    res.status(result.ok ? 200 : 422).json({
+    return res.status(result.ok ? 200 : 422).json({
       success: result.ok,
       result,
-      localOrder: shopStore.getOrderById(localOrder.id),
+      localOrder: updatedLocalOrder,
     });
   } catch (error) {
     console.error('[shop.order.commerce_action_error]', error);
-    res.status(500).json({ success: false, message: error.message || 'Commerce action failed' });
+    return res.status(500).json({ success: false, message: error.message || 'Commerce action failed' });
   }
 });
 
-shopRouter.get('/api/admin/shop/analytics', requireAdminKey, (_req, res) => {
-  res.json({ success: true, items: shopStore.listAnalytics() });
+shopRouter.get('/api/admin/shop/analytics', requireAdminKey, async (_req, res) => {
+  try {
+    const analytics = await shopDb.listAdminAnalytics();
+    if (analytics) return res.json({ success: true, ...analytics });
+    const items = shopStore.listAnalytics();
+    return res.json({ success: true, items, totals: { events: items.length }, events: [] });
+  } catch (error) {
+    console.error('[shop.admin.analytics_error]', error);
+    return res.status(503).json({ success: false, message: 'Analytics unavailable' });
+  }
 });
 
 

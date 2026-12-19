@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/admin-cms-p0-adapted
+      - feature/admin-p0-1-persistence
   pull_request:
     branches:
       - main

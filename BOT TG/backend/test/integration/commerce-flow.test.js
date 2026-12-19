@@ -33,6 +33,7 @@ const request = async (path, requestOptions = {}) => {
     headers: {
       Accept: 'application/json',
       ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      'x-admin-dev-mode': 'true',
       ...(options.headers || {}),
     },
   });
@@ -67,9 +68,9 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
     assert.ok(body.persisted > 0, 'Expected Vendure products persisted to the local relational mapping');
   });
 
-  await t.test('catalog returns indexed products', async () => {
+  await t.test('catalog returns persisted Neon products', async () => {
     const { body } = await request('/api/shop/products?limit=5');
-    assert.equal(body.provider, 'opensearch');
+    assert.equal(body.provider, 'neon');
     assert.ok(Array.isArray(body.items));
     assert.ok(body.items.length > 0);
 
@@ -78,15 +79,15 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
     assert.equal(selectedProduct.currency, 'KZT');
   });
 
-  await t.test('search finds the selected catalog product', async () => {
+  await t.test('search finds the selected persisted catalog product', async () => {
     const query = encodeURIComponent(selectedProduct.sku);
     const { body } = await request(`/api/shop/search?q=${query}&limit=10`);
     assert.equal(body.success, true);
-    assert.equal(body.provider, 'opensearch');
+    assert.equal(body.provider, 'neon');
     assert.ok(body.items.some((item) => item.sku === selectedProduct.sku));
   });
 
-  await t.test('checkout quote is calculated by Vendure', async () => {
+  await t.test('checkout quote uses the persisted catalog price', async () => {
     const { body } = await request('/api/shop/checkout/quote', {
       method: 'POST',
       body: JSON.stringify({
@@ -96,7 +97,7 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
 
     assert.equal(body.success, true);
     assert.equal(body.quote.ok, true);
-    assert.equal(body.quote.source, 'vendure');
+    assert.equal(body.quote.source, 'neon');
     assert.equal(body.quote.currencyCode, 'KZT');
     assert.equal(body.quote.totalQuantity, 1);
     assert.ok(body.quote.totalWithTax > 0);
@@ -168,6 +169,8 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
     assert.equal(authorizedRetry.response.status, 200);
     assert.equal(authorizedRetry.body.duplicate, true);
     assert.equal(authorizedRetry.body.order.id, createdOrder.id);
+    assert.equal(authorizedRetry.body.order.vendureOrderId, createdOrder.vendureOrderId);
+    assert.equal(authorizedRetry.body.order.vendureCurrencyCode, 'KZT');
     assert.equal(authorizedRetry.body.customerAccessToken, customerAccessToken);
   });
 
