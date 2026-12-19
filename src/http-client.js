@@ -54,16 +54,40 @@ export const createHttpClient = ({
   const request = async (path, options = {}) => {
     const url = `${baseUrl}${path}`;
     const requestOptions = mergeRequestOptions(options, defaultHeaders);
+    const controller = new AbortController();
+    const externalSignal = options.signal;
+    let timeoutId = null;
+    if (Number.isFinite(timeoutMs) && timeoutMs > 0) {
+      timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+    }
+    if (externalSignal && typeof AbortSignal.any === 'function') {
+      requestOptions.signal = AbortSignal.any([externalSignal, controller.signal]);
+    } else {
+      requestOptions.signal = externalSignal || controller.signal;
+    }
+
     try {
       const response = await fetchImpl(url, requestOptions);
       return await readResponse(response, url);
     } catch (error) {
       if (error instanceof HttpError) throw error;
+      if (controller.signal.aborted && !externalSignal?.aborted) {
+        throw new HttpError('Сервер не ответил вовремя. Повторите попытку.', {
+          status: 408,
+          payload: null,
+          url,
+        });
+      }
+      if (externalSignal?.aborted) {
+        throw new HttpError('Запрос отменён.', { status: 0, payload: null, url });
+      }
       throw new HttpError('Не удалось связаться с сервером. Проверьте подключение и повторите попытку.', {
         status: 0,
         payload: null,
         url,
       });
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
     }
   };
 
