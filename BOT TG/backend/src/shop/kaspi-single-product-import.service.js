@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { pool } from './db.js';
 import { fetchKaspiProductPageDetails } from './integrations/kaspi/product-page.js';
+import { parseKaspiXmlOffer } from './integrations/kaspi/xml-offer.js';
 
 const MERCHANT_ID = '398005';
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -52,7 +53,8 @@ const normalizeInput = (input = {}) => {
 
 export const importKaspiSingleProduct = async (input = {}) => {
   if (!pool) throw new Error('Catalog database is not configured');
-  const item = normalizeInput(input);
+  const xmlFields = input.xmlOffer ? parseKaspiXmlOffer(input.xmlOffer) : {};
+  const item = normalizeInput({ ...input, ...xmlFields });
   const productId = item.sourceUrl.match(/-(\d{5,})\/?$/)?.[1];
   if (!productId) throw new Error('Kaspi product ID could not be extracted from URL');
 
