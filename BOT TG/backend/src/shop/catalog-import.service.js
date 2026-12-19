@@ -331,6 +331,7 @@ export const createKaspiCatalogImportPreview = async ({ limit = 10, page = 0, op
   if (!Number.isInteger(limit) || limit < 1 || limit > maxLimit) throw new Error('limit must be between 1 and ' + maxLimit + ' for resumable Kaspi page previews');
   if (!Number.isInteger(page) || page < 0 || page > 1000) throw new Error('page must be between 0 and 1000');
   const snapshot = await discoverKaspiMerchantOffers({ limit, page, includeDetails });
+  if (includeDetails && snapshot.rateLimited) throw new Error('Kaspi rate limit reached during product detail enrichment; preview was not created. Retry later.');
   if (!snapshot.offers.length) throw new Error('Kaspi returned no verified REZO offers for this preview');
   for (const row of snapshot.offers) {
     if (row.merchantId !== '398005' || row.ownershipVerified !== true
