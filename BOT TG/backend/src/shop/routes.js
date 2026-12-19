@@ -455,7 +455,7 @@ shopRouter.get('/api/admin/shop/channels', requireAdminKey, async (_req, res) =>
 shopRouter.get('/api/admin/shop/history', requireAdminKey, async (req, res) => {
   try {
     const items = await shopDb.listAdminChangeHistory({
-      entityType: req.query.entityType || null,
+      entityType: req.query.entityType || req.query.entity_type || null,
       entityId: req.query.entityId || null,
       limit: req.query.limit,
     });
