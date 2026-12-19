@@ -844,8 +844,8 @@ const renderCategory = async ({ params }) => {
       navigate(buildUrl(`/catalog/${encodeURIComponent(slug)}`, { ...values, page: 1 }));
     });
     const pagination = section.querySelector('[data-category-pagination]');
-    if (categoryFilters.page > 1) pagination.insertAdjacentHTML('beforeend', `<a class="button button-secondary" data-link href="${getRouteHref(buildUrl(`/catalog/${slug}`, { ...categoryFilters, page: categoryFilters.page - 1 }))}">← Назад</a>`);
-    if (categoryFilters.page < totalPages) pagination.insertAdjacentHTML('beforeend', `<a class="button button-primary" data-link href="${getRouteHref(buildUrl(`/catalog/${slug}`, { ...categoryFilters, page: categoryFilters.page + 1 }))}">Следующая →</a>`);
+    if (categoryFilters.page > 1) pagination.insertAdjacentHTML('beforeend', `<a class="button button-secondary" data-link href="${getRouteHref(buildUrl(`/catalog/${encodeURIComponent(slug)}`, { ...categoryFilters, page: categoryFilters.page - 1 }))}">← Назад</a>`);
+    if (categoryFilters.page < totalPages) pagination.insertAdjacentHTML('beforeend', `<a class="button button-primary" data-link href="${getRouteHref(buildUrl(`/catalog/${encodeURIComponent(slug)}`, { ...categoryFilters, page: categoryFilters.page + 1 }))}">Следующая →</a>`);
     setAppContent(section);
   } catch (error) {
     const category = (!IS_DEMO_MODE || state.hasRealCatalogProducts) ? null : DEMO_CATEGORIES.find(item => item.slug === slug);
@@ -1852,7 +1852,7 @@ const renderImportBatch = (batch) => {
         <tbody>${rows.map(row => {
           const item = row.normalized_payload || {};
           const errors = [...(row.errors || []), ...(row.warnings || [])];
-          return `<tr><td>${row.row_number}</td><td>${escapeHtml(item.title || 'Без названия')}</td><td>${escapeHtml(item.categoryTitle || 'Не сопоставлена')}</td><td>${item.price != null ? formatPrice(item.price) : '—'}</td><td>${escapeHtml(row.action)}</td><td>${escapeHtml(errors.join(', ') || 'OK')}</td></tr>`;
+          return `<tr><td>${Number(row.row_number) || 0}</td><td>${escapeHtml(item.title || 'Без названия')}</td><td>${escapeHtml(item.categoryTitle || 'Не сопоставлена')}</td><td>${item.price != null ? formatPrice(item.price) : '—'}</td><td>${escapeHtml(row.action)}</td><td>${escapeHtml(errors.join(', ') || 'OK')}</td></tr>`;
         }).join('')}</tbody></table>
       </div>
       <div class="admin-actions">
