@@ -47,8 +47,7 @@ const normalizeInput = (input = {}) => {
   if (!sku || sku.length > 160) throw new Error('Seller SKU from ACTIVE.xml is required');
   if (!Number.isFinite(price) || price <= 0) throw new Error('Price from ACTIVE.xml must be greater than zero');
   if (stockQuantity !== null && (!Number.isInteger(stockQuantity) || stockQuantity < 0)) throw new Error('Stock quantity must be a non-negative integer');
-  if (!categorySlug) throw new Error('REZO category slug is required');
-  return { sourceUrl, sku, price, stockQuantity, categorySlug, xmlTitle: String(input.title || '').trim(), xmlBrand: String(input.brand || '').trim() };
+  return { sourceUrl, sku, price, stockQuantity, categorySlug, categoryTitle: String(input.categoryTitle || '').trim(), xmlTitle: String(input.title || '').trim(), xmlBrand: String(input.brand || '').trim() };
 };
 
 export const importKaspiSingleProduct = async (input = {}) => {
@@ -77,8 +76,34 @@ export const importKaspiSingleProduct = async (input = {}) => {
   const slug = slugBase + '-' + productId;
   try {
     await client.query('BEGIN');
-    const category = await client.query('SELECT id FROM shop_categories WHERE slug=$1 AND is_active=true LIMIT 1', [item.categorySlug]);
-    if (!category.rows[0]) throw new Error('Selected REZO category does not exist or is inactive');
+    let category;
+    if (item.categorySlug) {
+      category = await client.query('SELECT id,title,slug FROM shop_categories WHERE slug=$1 AND is_active=true LIMIT 1', [item.categorySlug]);
+      if (!category.rows[0]) throw new Error('Selected REZO category does not exist or is inactive');
+    } else {
+      const categoryTitle = details.category || item.categoryTitle || 'Импорт Kaspi';
+      category = await client.query('SELECT id,title,slug FROM shop_categories WHERE lower(title)=lower($1) AND is_active=true LIMIT 1', [categoryTitle]);
+      if (!category.rows[0]) {
+        const categoryHash = createHash('sha1').update(categoryTitle.toLocaleLowerCase('ru')).digest('hex').slice(0, 10);
+        const categorySlug = 'kaspi-' + categoryHash;
+        const categoryId = 'kaspi_cat_' + categoryHash;
+        category = await client.query(
+          `INSERT INTO shop_categories(id,title,slug,description,sort_order,is_active)
+           VALUES($1,$2,$3,'Автоматически создано при импорте категории Kaspi',999,true)
+           ON CONFLICT(slug) DO UPDATE SET title=EXCLUDED.title,is_active=true,updated_at=now()
+           RETURNING id,title,slug`,
+          [categoryId, categoryTitle, categorySlug],
+        );
+      }
+      if (details.category) {
+        await client.query(
+          `INSERT INTO catalog_category_mappings(source_platform,source_category,category_id)
+           VALUES('kaspi',$1,$2)
+           ON CONFLICT(source_platform,source_category) DO UPDATE SET category_id=EXCLUDED.category_id,updated_at=now()`,
+          [details.category, category.rows[0].id],
+        );
+      }
+    }
 
     const existing = await client.query("SELECT id FROM shop_products WHERE id=$1 OR (sku=$2 AND is_demo=false) LIMIT 1", [productKey, item.sku]);
     const linked = existing.rows[0] ? null : await client.query("SELECT product_id AS id FROM product_channel_listings WHERE channel_id='kaspi' AND external_product_id=$1 LIMIT 1", [productId]);
@@ -116,7 +141,7 @@ export const importKaspiSingleProduct = async (input = {}) => {
        attributes=EXCLUDED.attributes,price=EXCLUDED.price,currency='KZT',stock_quantity=EXCLUDED.stock_quantity,
        sync_status='published',last_synced_at=now(),price_observed_at=now(),availability_observed_at=EXCLUDED.availability_observed_at,
        last_source_snapshot=EXCLUDED.last_source_snapshot,updated_at=now()`,
-      [savedId, productId, item.sku, item.sourceUrl, title, details.description, item.categorySlug, JSON.stringify(details.attributes),
+      [savedId, productId, item.sku, item.sourceUrl, title, details.description, category.rows[0].title, JSON.stringify(details.attributes),
         item.price, item.stockQuantity, JSON.stringify({ source: 'ACTIVE.xml', merchantId: MERCHANT_ID, ...item, ...details, imageCount: media.length })],
     );
     await client.query('COMMIT');
@@ -124,7 +149,7 @@ export const importKaspiSingleProduct = async (input = {}) => {
       productId: savedId, kaspiProductId: productId, sku: item.sku, title, brand,
       description: details.description, attributes: details.attributes, images: media,
       imageCount: media.length, price: item.price, stockQuantity: item.stockQuantity,
-      categorySlug: item.categorySlug, sourceUrl: item.sourceUrl,
+      categorySlug: category.rows[0].slug, categoryTitle: category.rows[0].title, sourceUrl: item.sourceUrl,
       imported: true,
     };
   } catch (error) {
