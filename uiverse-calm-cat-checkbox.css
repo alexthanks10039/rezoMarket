@@ -79,3 +79,35 @@ MIT License, Copyright (c) SelfMadeSystem (SelfMadeSystem)
 .rezo-uiverse-checkbox:has(input:disabled) {
   cursor: not-allowed;
 }
+
+
+/* Uiverse appearance for native checkboxes across the REZO MARKET SPA. */
+input.rezo-uiverse-checkbox-input {
+  appearance: none; -webkit-appearance: none; position: absolute;
+  width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+input.rezo-uiverse-checkbox-input + .rezo-uiverse-checkbox-mark {
+  position: relative; display: inline-block; flex: 0 0 1.3em;
+  width: 1.3em; height: 1.3em; vertical-align: middle;
+  border-radius: .25em; background: transparent; transition: background-color .25s;
+}
+input.rezo-uiverse-checkbox-input + .rezo-uiverse-checkbox-mark::after {
+  content: ""; position: absolute; left: 0; top: 0; width: 1.05em; height: 1.05em;
+  border: .1em solid var(--rezo-checkbox-border, #141b2d); border-radius: .25em;
+  transform: rotate(0deg); transition: all .25s, border-width .1s;
+}
+input.rezo-uiverse-checkbox-input:checked + .rezo-uiverse-checkbox-mark { background-color: var(--rezo-checkbox-accent, #2155ff); }
+input.rezo-uiverse-checkbox-input:checked + .rezo-uiverse-checkbox-mark::after {
+  left: .45em; top: .25em; width: .25em; height: .5em;
+  border-color: transparent #fff #fff transparent; border-width: 0 .15em .15em 0;
+  border-radius: 0; transform: rotate(45deg);
+}
+input.rezo-uiverse-checkbox-input:focus-visible + .rezo-uiverse-checkbox-mark {
+  outline: 3px solid var(--rezo-checkbox-focus, rgba(33, 85, 255, .28)); outline-offset: 3px;
+}
+input.rezo-uiverse-checkbox-input:disabled + .rezo-uiverse-checkbox-mark { opacity: .48; }
+
+.catalog-stock-filter { display: grid; align-content: start; gap: 10px; min-width: 0; }
+.catalog-stock-title { color: var(--accent-dark); font-weight: 600; }
+.catalog-stock-option { display: inline-flex; align-items: center; gap: 10px; min-height: 30px; color: var(--text); font-weight: 500; cursor: pointer; }
