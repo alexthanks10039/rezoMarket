@@ -98,7 +98,7 @@ const normalizeRow = (row, rowNumber, categoryMap, categories, sourcePlatform = 
   if (currency !== 'KZT') errors.push('unsupported_currency');
   if (!sourceExternalId && !sourceUrl) errors.push('missing_source_identity');
   if (!images.length && !noImageApproved) warnings.push('image_missing_requires_approval');
-  if (!row.sku && !row.vendorCode) warnings.push('sku_missing');
+  if (sourcePlatform === 'kaspi' ? !kaspiIdentity.merchantSku : (!row.sku && !row.vendorCode)) warnings.push('sku_missing');
 
   return {
     rowNumber,
@@ -110,7 +110,11 @@ const normalizeRow = (row, rowNumber, categoryMap, categories, sourcePlatform = 
     title,
     description: String(row.description || '').trim(),
     brand: String(row.brand || row.manufacturer || '').trim(),
-    sku: sourcePlatform === 'kaspi' ? kaspiIdentity.merchantSku : String(row.sku || row.vendorCode || row.vendor_code || '').trim(),\n    merchantId: sourcePlatform === 'kaspi' ? kaspiIdentity.merchantId : null,\n    merchantSku: sourcePlatform === 'kaspi' ? kaspiIdentity.merchantSku : null,\n    ownershipVerified: sourcePlatform === 'kaspi' && row.ownershipVerified === true,
+    sku: sourcePlatform === 'kaspi' ? kaspiIdentity.merchantSku : String(row.sku || row.vendorCode || row.vendor_code || '').trim(),
+    merchantId: sourcePlatform === 'kaspi' ? kaspiIdentity.merchantId : null,
+    merchantSku: sourcePlatform === 'kaspi' ? kaspiIdentity.merchantSku : null,
+    kaspiProductId: sourcePlatform === 'kaspi' ? kaspiIdentity.kaspiProductId : null,
+    ownershipVerified: sourcePlatform === 'kaspi' && row.ownershipVerified === true,
     price,
     currency: currency === 'KZT' ? 'KZT' : currency,
     stockQuantity,
@@ -247,6 +251,12 @@ export const approveCatalogImportBatch = async (batchId, { operator = 'admin' } 
     for (const record of rowResult.rows) {
       const item = record.normalized_payload || {};
       const errors = Array.isArray(record.errors) ? record.errors : [];
+      const kaspiIdentity = validateKaspiImportRow(item);
+      if (!kaspiIdentity.valid) {
+        skipped += 1;
+        await client.query('UPDATE catalog_import_rows SET action=\'skipped\',errors=$2::jsonb WHERE id=$1', [record.id, JSON.stringify([...errors, ...kaspiIdentity.errors])]);
+        continue;
+      }
       if (!['create','update'].includes(record.action) || errors.length || (!item.images?.length && !item.noImageApproved)) {
         skipped += 1;
         await client.query('UPDATE catalog_import_rows SET action=\'skipped\',errors=CASE WHEN jsonb_array_length(errors)=0 THEN \'["image_missing_requires_approval"]\'::jsonb ELSE errors END WHERE id=$1', [record.id]);
