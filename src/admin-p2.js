@@ -39,7 +39,7 @@ export const mountAdminP2 = async (body, adminRequest) => {
         </form>`)}
       ${card('Контентные страницы', `
         <form class="admin-cms-form" data-page-form>
-          <input type="hidden" name="id">
+          <input type="hidden" name="id"><input type="hidden" name="expected_version">
           <div class="admin-inline"><label>Заголовок<input name="title" required maxlength="200"></label><label>Slug<input name="slug" required maxlength="180" pattern="[a-z0-9]+(-[a-z0-9]+)*"></label><label>Статус<select name="publication_status"><option value="draft">Черновик</option><option value="published">Опубликована</option><option value="archived">Архив</option></select></label></div>
           <label>Содержимое<textarea name="content" rows="6" maxlength="50000"></textarea></label>
           <div class="admin-inline"><label>SEO title<input name="seo_title" maxlength="200"></label><label>SEO description<input name="seo_description" maxlength="500"></label></div>
@@ -124,6 +124,7 @@ export const mountAdminP2 = async (body, adminRequest) => {
       const page=items.find(item=>item.id===button.dataset.pageEdit); if(!page)return;
       const form=panel.querySelector('[data-page-form]');
       for(const field of ['id','title','slug','content','seo_title','seo_description','publication_status']) form.elements[field].value=page[field]??'';
+      form.elements.expected_version.value=String(page.version||1);
       form.scrollIntoView({behavior:'smooth',block:'start'});
     }));
     if (role === 'owner') target.querySelectorAll('[data-page-archive]').forEach(button=>button.addEventListener('click',async()=>{
@@ -254,10 +255,12 @@ export const mountAdminP2 = async (body, adminRequest) => {
   pageForm.addEventListener('submit',async event=>{
     event.preventDefault();
     const payload=Object.fromEntries(['title','slug','content','seo_title','seo_description','publication_status'].map(k=>[k,pageForm.elements[k].value]));
-    try{const id=pageForm.elements.id.value;await adminRequest('/api/admin/shop/pages'+(id?'/'+encodeURIComponent(id):''),{method:id?'PATCH':'POST',body:JSON.stringify(payload)});pageForm.reset();pageForm.elements.id.value='';await loadPages();report('Страница сохранена.');}
+    const currentVersion=Number(pageForm.elements.expected_version.value||0);
+    if(pageForm.elements.id.value) payload.expected_version=currentVersion;
+    try{const id=pageForm.elements.id.value;await adminRequest('/api/admin/shop/pages'+(id?'/'+encodeURIComponent(id):''),{method:id?'PATCH':'POST',body:JSON.stringify(payload)});pageForm.reset();pageForm.elements.id.value='';pageForm.elements.expected_version.value='';await loadPages();report('Страница сохранена.');}
     catch(error){report(error.message);}
   });
-  panel.querySelector('[data-page-reset]').addEventListener('click',()=>{pageForm.reset();pageForm.elements.id.value='';});
+  panel.querySelector('[data-page-reset]').addEventListener('click',()=>{pageForm.reset();pageForm.elements.id.value='';pageForm.elements.expected_version.value='';});
   panel.querySelector('[data-orders-refresh]').addEventListener('click',()=>loadOrders().catch(error=>report(error.message)));
   panel.querySelector('[data-crm-search]').addEventListener('submit',event=>{event.preventDefault();loadCustomers(event.currentTarget.elements.q.value.trim()).catch(error=>report(error.message));});
   panel.querySelector('[data-orders-filter]').addEventListener('change',()=>loadOrders().catch(error=>report(error.message)));
