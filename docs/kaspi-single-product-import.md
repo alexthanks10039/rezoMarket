@@ -23,7 +23,7 @@ Apply `database/migrations/014_kaspi_product_media.sql` to the target Neon datab
 
 Authentication: existing admin-key middleware.
 
-Example payload for the Tesori row present in the 2026-12-19 ACTIVE.xml snapshot (replace `categorySlug` with an existing active REZO category slug):
+Example payload for the Tesori row present in the 2026-12-19 ACTIVE.xml snapshot. Category is taken from Kaspi breadcrumbs; if Kaspi does not expose one, the importer creates an `Импорт Kaspi` fallback category. An existing REZO category slug can optionally be passed as `categorySlug`.
 
 ```json
 {
