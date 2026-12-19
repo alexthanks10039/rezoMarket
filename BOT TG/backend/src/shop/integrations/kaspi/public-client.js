@@ -82,40 +82,51 @@ export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0 } = {})
     throw new Error('Kaspi did not return a valid merchant catalog total/page size');
   }
 
-  const searchUrl = new URL(SEARCH_URL);
-  searchUrl.search = new URLSearchParams({
-    text: '', c: CITY_ID, sort: 'relevance', page: String(page),
-    q: `:allMerchants:${MERCHANT_ID}`,
-  }).toString();
-  const search = await requestJson(searchUrl);
-  const products = Array.isArray(search?.data) ? search.data : [];
   const result = [];
   const rejected = [];
+  const seenProductIds = new Set();
+  let productsSeen = 0;
+  let pagesFetched = 0;
+  const maxDiscoveryPages = Math.min(5, Math.ceil(total / pageSize));
 
-  for (const product of products) {
-    if (result.length >= limit) break;
-    const productId = String(product?.id || '');
-    if (!productId) continue;
-    try {
-      const offerPayload = {
-        cityId: CITY_ID, id: productId, merchantUID: [MERCHANT_ID],
-        limit: 60, page: 0, sortOption: 'PRICE', installationId: '-1',
-      };
-      const offerResponse = await requestJson(`${OFFERS_URL}/${encodeURIComponent(productId)}`, {
-        method: 'POST', body: JSON.stringify(offerPayload),
-      });
-      const ownOffers = (Array.isArray(offerResponse?.offers) ? offerResponse.offers : [])
-        .filter((offer) => String(offer?.merchantId || '') === MERCHANT_ID);
-      const normalized = ownOffers.map((offer) => normalizeProduct(product, offer)).filter(Boolean);
-      if (!normalized.length) {
-        rejected.push({ productId, reason: 'no_exact_rezo_offer_or_seller_sku' });
-      } else {
-        result.push(...normalized);
+  for (let currentPage = page; currentPage < page + maxDiscoveryPages && result.length < limit; currentPage += 1) {
+    const searchUrl = new URL(SEARCH_URL);
+    searchUrl.search = new URLSearchParams({
+      text: '', c: CITY_ID, sort: 'relevance', page: String(currentPage),
+      q: `:allMerchants:${MERCHANT_ID}`,
+    }).toString();
+    const search = await requestJson(searchUrl);
+    const products = Array.isArray(search?.data) ? search.data : [];
+    pagesFetched += 1;
+    productsSeen += products.length;
+    if (!products.length) break;
+
+    for (const product of products) {
+      if (result.length >= limit) break;
+      const productId = String(product?.id || '');
+      if (!productId || seenProductIds.has(productId)) continue;
+      seenProductIds.add(productId);
+      try {
+        const offerPayload = {
+          cityId: CITY_ID, id: productId, merchantUID: [MERCHANT_ID],
+          limit: 60, page: 0, sortOption: 'PRICE', installationId: '-1',
+        };
+        const offerResponse = await requestJson(`${OFFERS_URL}/${encodeURIComponent(productId)}`, {
+          method: 'POST', body: JSON.stringify(offerPayload),
+        });
+        const ownOffers = (Array.isArray(offerResponse?.offers) ? offerResponse.offers : [])
+          .filter((offer) => String(offer?.merchantId || '') === MERCHANT_ID);
+        const normalized = ownOffers.map((offer) => normalizeProduct(product, offer)).filter(Boolean);
+        if (!normalized.length) {
+          rejected.push({ productId, reason: 'no_exact_rezo_offer_or_seller_sku' });
+        } else {
+          result.push(...normalized);
+        }
+      } catch (error) {
+        rejected.push({ productId, reason: error.message });
       }
-    } catch (error) {
-      rejected.push({ productId, reason: error.message });
+      await new Promise((resolve) => setTimeout(resolve, 300));
     }
-    await new Promise((resolve) => setTimeout(resolve, 300));
   }
 
   return {
@@ -124,7 +135,8 @@ export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0 } = {})
     catalogTotal: total,
     pageSize,
     page,
-    productsSeen: products.length,
+    productsSeen,
+    pagesFetched,
     offers: result.slice(0, limit),
     rejected,
     complete: false,
