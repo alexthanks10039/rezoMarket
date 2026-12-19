@@ -1,4 +1,5 @@
 import * as api from './api.js?v=2.4.0';
+import { cssUrl } from './safe-url.js';
 import * as adminP2 from './admin-p2.js?v=2.2.0';
 import * as cartStore from './cart-store.js?v=1.6.0';
 import { REZO_MARKET_PRODUCTS } from './rezo-market-products.js?v=1.5.0';
@@ -558,7 +559,7 @@ const renderProductCard = (product) => {
   card.innerHTML = `
     <a class="product-card-link" data-link href="${escapeHtml(getRouteHref(`/product/${encodeURIComponent(product.slug)}`))}" aria-label="Подробнее: ${escapeHtml(product.title)}"></a>
     <div class="product-card-visual">
-      <div class="product-card-image" role="img" aria-label="${escapeHtml(product.title)}" style="background-image:url('${escapeHtml(getImageUrl(product.images?.[0], 'Фото нет', 520, 420))}')"></div>
+      <div class="product-card-image" role="img" aria-label="${escapeHtml(product.title)}" style="background-image:${escapeHtml(cssUrl(getImageUrl(product.images?.[0], 'Фото нет', 520, 420)))}"></div>
       <span class="product-card-status ${product.isDemo ? 'is-demo' : product.inStock === true ? 'is-stock' : 'is-order'}"><i></i>${product.isDemo ? 'Демо' : product.inStock === true ? 'В наличии' : 'Уточнить наличие'}</span>
       ${product.brand ? `<span class="product-card-brand">${escapeHtml(product.brand)}</span>` : ''}
     </div>
@@ -878,7 +879,7 @@ const renderProduct = async ({ params }) => {
     section.className = 'section product-page';
     section.innerHTML = `
       <div class="product-header">
-        <div class="product-image" style="background-image:url('${escapeHtml(getImageUrl(product.images?.[0], 'Фото нет', 520, 360))}')"></div>
+        <div class="product-image" style="background-image:${escapeHtml(cssUrl(getImageUrl(product.images?.[0], 'Фото нет', 520, 360)))}"></div>
         <div class="product-details">
           <span class="badge ${product.isDemo ? 'badge-warning' : product.inStock === true ? 'badge-success' : 'badge-warning'}">${product.isDemo ? 'Демо-позиция' : product.inStock === true ? 'В наличии' : 'Уточнить наличие'}</span>
           <h1>${escapeHtml(product.title)}</h1>
@@ -1041,7 +1042,7 @@ const renderCart = async () => {
       itemCard.className = 'cart-item';
       itemCard.innerHTML = `
         <div class="cart-item-info">
-          <div class="cart-item-image" style="background-image:url('${escapeHtml(getImageUrl(item.image, 'Фото', 160, 120))}')"></div>
+          <div class="cart-item-image" style="background-image:${escapeHtml(cssUrl(getImageUrl(item.image, 'Фото', 160, 120)))}"></div>
           <div>
             <h4>${escapeHtml(item.title)}</h4>
             <p>${escapeHtml(item.sku)}</p>
