@@ -1,0 +1,140 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+const baseUrl = process.env.FRONTEND_BASE_URL || 'http://127.0.0.1:4173';
+const product = {
+  id: 'product-1',
+  slug: 'test-product',
+  title: 'Тестовый товар',
+  sku: 'TEST-001',
+  brand: 'REZO',
+  category: { id: 'category-1', slug: 'test-category', title: 'Тестовая категория' },
+  categoryTitle: 'Тестовая категория',
+  description: 'Описание тестового товара',
+  price: 1200,
+  inStock: true,
+  images: [],
+  specs: { Материал: 'Тест' },
+  isDemo: false,
+};
+const category = {
+  id: 'category-1',
+  slug: 'test-category',
+  title: 'Тестовая категория',
+  description: 'Категория для браузерной проверки',
+  productsCount: 1,
+};
+let browser;
+
+test.before(async () => {
+  browser = await chromium.launch({ headless: true });
+});
+
+test.after(async () => {
+  await browser?.close();
+});
+
+const openMockedStore = async () => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  let cart = { sessionId: 'test-session', items: [], totalAmount: 0, itemCount: 0 };
+
+  await page.route('**/api/shop/**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const method = request.method();
+    const path = url.pathname;
+    const json = (payload, status = 200) => route.fulfill({
+      status,
+      contentType: 'application/json',
+      body: JSON.stringify(payload),
+    });
+
+    if (path === '/api/shop/categories' && method === 'GET') {
+      return json({ items: [category] });
+    }
+    if (path === '/api/shop/products' && method === 'GET') {
+      return json({ items: [product], total: 1, page: 1, limit: 24 });
+    }
+    if (path === '/api/shop/products/test-product' && method === 'GET') {
+      return json({ product });
+    }
+    if (path === '/api/shop/categories/test-category' && method === 'GET') {
+      return json({ category, products: [product] });
+    }
+    if (path === '/api/shop/filters' && method === 'GET') {
+      return json({ brands: [] });
+    }
+    if (path === '/api/shop/cart' && method === 'POST') {
+      return json({ sessionId: 'test-session', cart });
+    }
+    if (path === '/api/shop/cart/test-session' && method === 'GET') {
+      return json({ sessionId: 'test-session', cart });
+    }
+    if (path === '/api/shop/cart/items' && method === 'POST') {
+      cart = {
+        sessionId: 'test-session',
+        items: [{
+          id: 'cart-item-1',
+          productId: product.id,
+          title: product.title,
+          sku: product.sku,
+          price: product.price,
+          quantity: 1,
+          subtotal: product.price,
+          image: null,
+        }],
+        totalAmount: product.price,
+        itemCount: 1,
+      };
+      return json({ cart });
+    }
+    return json({ success: false, message: `Unmocked endpoint: ${method} ${path}` }, 501);
+  });
+
+  await page.goto(baseUrl, { waitUntil: 'networkidle' });
+  return { context, page };
+};
+
+test('home page renders real catalog data and opens product details', async () => {
+  const { context, page } = await openMockedStore();
+  try {
+    await page.getByRole('heading', { name: 'Товары для дома, работы и повседневных задач' }).waitFor();
+    await page.getByRole('heading', { name: product.title }).first().waitFor();
+    await page.locator('.product-details-link').first().click();
+    await page.getByRole('heading', { name: product.title, level: 1 }).waitFor();
+    await page.getByText(product.description).waitFor();
+    assert.match(new URL(page.url()).pathname, /\/product\/test-product$/);
+  } finally {
+    await context.close();
+  }
+});
+
+test('category page loads its product list and filter form', async () => {
+  const { context, page } = await openMockedStore();
+  try {
+    await page.getByRole('link', { name: 'Каталог' }).first().click();
+    await page.getByRole('heading', { name: 'Каталог REZO MARKET' }).waitFor();
+    await page.locator('.catalog-sidebar').getByText(category.title).waitFor();
+    await page.locator('.catalog-product-grid').getByRole('heading', { name: product.title }).waitFor();
+    assert.ok(await page.locator('[data-catalog-filters]').count());
+  } finally {
+    await context.close();
+  }
+});
+
+test('product can be added to cart and is visible in checkout', async () => {
+  const { context, page } = await openMockedStore();
+  try {
+    await page.locator('.product-details-link').first().click();
+    await page.getByRole('heading', { name: product.title, level: 1 }).waitFor();
+    await page.getByRole('button', { name: 'В корзину' }).click();
+    await page.getByRole('link', { name: 'Корзина' }).first().click();
+    await page.getByRole('heading', { name: 'Соберите заказ для подтверждения менеджером' }).waitFor();
+    await page.getByRole('heading', { name: product.title, level: 4 }).waitFor();
+    await page.getByRole('button', { name: 'Оформить заказ без оплаты' }).waitFor();
+  } finally {
+    await context.close();
+  }
+});
