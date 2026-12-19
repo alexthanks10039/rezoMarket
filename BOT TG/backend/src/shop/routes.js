@@ -34,7 +34,7 @@ const parseNumber = (value) => {
 shopRouter.get('/api/shop/categories', async (_req, res) => {
   try {
     const categories = await shopDb.listCategories();
-    return res.json({ items: categories || shopStore.listCategories() });
+    return res.json({ items: categories ?? (shopDb.isDatabaseConfigured() ? [] : shopStore.listCategories()) });
   } catch (error) {
     console.error('[shop.categories.db_error]', error);
     return res.status(503).json({ success: false, message: 'Catalog database unavailable' });
@@ -44,7 +44,7 @@ shopRouter.get('/api/shop/categories', async (_req, res) => {
 shopRouter.get('/api/shop/filters', async (_req, res) => {
   try {
     const filters = await shopDb.getCatalogFilters();
-    return res.json(filters || shopStore.getCatalogFilters());
+    return res.json(filters ?? (shopDb.isDatabaseConfigured() ? {} : shopStore.getCatalogFilters()));
   } catch (error) {
     console.error('[shop.filters.db_error]', error);
     return res.status(503).json({ success: false, message: 'Catalog database unavailable' });
@@ -67,7 +67,7 @@ shopRouter.post('/api/shop/checkout/quote', async (req, res) => {
     return res.status(quote.ok ? 200 : 422).json({ success: quote.ok, quote });
   } catch (error) {
     console.error('[shop.checkout.quote_error]', error);
-    return res.status(500).json({ success: false, message: error.message || 'Checkout quote failed' });
+    return res.status(503).json({ success: false, message: 'Checkout pricing service unavailable' });
   }
 });
 
@@ -78,6 +78,7 @@ shopRouter.get('/api/shop/categories/:slug', async (req, res) => {
       const result = await shopDb.searchCatalog({ category: dbCategory.slug, page: 1, limit: 100 });
       return res.json({ category: dbCategory, products: result?.items || [] });
     }
+    if (shopDb.isDatabaseConfigured()) return res.status(404).json({ success: false, message: 'Category not found' });
     const category = shopStore.getCategoryBySlug(req.params.slug);
     if (!category) return res.status(404).json({ success: false, message: 'Category not found' });
     const products = (await searchCatalog({ category: category.slug, page: 1, limit: 100 })).items;
@@ -100,6 +101,7 @@ shopRouter.get('/api/shop/products', async (req, res) => {
   try {
     const databaseResult = await shopDb.searchCatalog(filters);
     if (databaseResult) return res.json(databaseResult);
+    if (shopDb.isDatabaseConfigured()) return res.json({ items: [], total: 0, page: filters.page, limit: filters.limit, provider: 'neon' });
     const response = await searchCatalog(filters);
     return res.json(response);
   } catch (error) {
@@ -112,6 +114,7 @@ shopRouter.get('/api/shop/products/:slug', async (req, res) => {
   try {
     const databaseProduct = await shopDb.getProductBySlug(req.params.slug);
     if (databaseProduct) return res.json({ product: databaseProduct });
+    if (shopDb.isDatabaseConfigured()) return res.status(404).json({ success: false, message: 'Product not found' });
     const indexed = await searchCatalog({ slug: req.params.slug, page: 1, limit: 1 });
     if (indexed.items?.[0]) return res.json({ product: { ...indexed.items[0], images: indexed.items[0].images || [], analogs: [] } });
     const product = shopStore.getProductBySlug(req.params.slug);
@@ -167,7 +170,8 @@ shopRouter.patch('/api/shop/cart/items/:id', async (req, res) => {
   const { sessionId, quantity } = req.body || {};
   if (!sessionId || quantity == null) return res.status(400).json(formatValidationError('sessionId and quantity are required'));
   try {
-    const cart = await shopDb.updateCartItem(sessionId, req.params.id, quantity) || shopStore.updateCartItem(sessionId, req.params.id, quantity);
+    const databaseCart = await shopDb.updateCartItem(sessionId, req.params.id, quantity);
+    const cart = shopDb.isDatabaseConfigured() ? databaseCart : (databaseCart || shopStore.updateCartItem(sessionId, req.params.id, quantity));
     if (!cart) return res.status(404).json(formatValidationError('Cart item not found or invalid quantity'));
     return res.json({ success:true, cart });
   } catch (error) {
@@ -180,7 +184,8 @@ shopRouter.delete('/api/shop/cart/items/:id', async (req, res) => {
   const sessionId = String(req.query.sessionId || req.body?.sessionId || '').trim();
   if (!sessionId) return res.status(400).json(formatValidationError('sessionId is required'));
   try {
-    const cart = await shopDb.removeCartItem(sessionId, req.params.id) || shopStore.removeCartItem(sessionId, req.params.id);
+    const databaseCart = await shopDb.removeCartItem(sessionId, req.params.id);
+    const cart = shopDb.isDatabaseConfigured() ? databaseCart : (databaseCart || shopStore.removeCartItem(sessionId, req.params.id));
     if (!cart) return res.status(404).json(formatValidationError('Cart item not found'));
     return res.json({ success:true, cart });
   } catch (error) {
@@ -216,7 +221,8 @@ shopRouter.get('/api/admin/shop/products', requireAdminKey, async (req, res) => 
 
 shopRouter.post('/api/admin/shop/products', requireAdminKey, async (req, res) => {
   try {
-    const product = await shopDb.saveAdminProduct(req.body || {}) || shopStore.createProduct(req.body || {});
+    const databaseProduct = await shopDb.saveAdminProduct(req.body || {});
+    const product = shopDb.isDatabaseConfigured() ? databaseProduct : (databaseProduct || shopStore.createProduct(req.body || {}));
     return res.status(201).json({ success: true, product });
   } catch (error) {
     return res.status(400).json({ success: false, message: error.message || 'Product creation failed' });
@@ -225,7 +231,8 @@ shopRouter.post('/api/admin/shop/products', requireAdminKey, async (req, res) =>
 
 shopRouter.patch('/api/admin/shop/products/:id', requireAdminKey, async (req, res) => {
   try {
-    const product = await shopDb.saveAdminProduct(req.body || {}, req.params.id) || shopStore.updateProduct(req.params.id, req.body || {});
+    const databaseProduct = await shopDb.saveAdminProduct(req.body || {}, req.params.id);
+    const product = shopDb.isDatabaseConfigured() ? databaseProduct : (databaseProduct || shopStore.updateProduct(req.params.id, req.body || {}));
     if (!product) return res.status(404).json({ success: false, message: 'Product not found' });
     return res.json({ success: true, product });
   } catch (error) {
@@ -235,7 +242,8 @@ shopRouter.patch('/api/admin/shop/products/:id', requireAdminKey, async (req, re
 
 shopRouter.delete('/api/admin/shop/products/:id', requireAdminKey, async (req, res) => {
   try {
-    const removed = await shopDb.removeAdminProduct(req.params.id) || shopStore.deleteProduct(req.params.id);
+    const databaseRemoved = await shopDb.removeAdminProduct(req.params.id);
+    const removed = shopDb.isDatabaseConfigured() ? databaseRemoved : (databaseRemoved || shopStore.deleteProduct(req.params.id));
     if (!removed) return res.status(404).json({ success: false, message: 'Product not found' });
     return res.json({ success: true, archived: Boolean(removed.id) });
   } catch (error) {
@@ -254,7 +262,8 @@ shopRouter.get('/api/admin/shop/categories', requireAdminKey, async (_req, res) 
 
 shopRouter.post('/api/admin/shop/categories', requireAdminKey, async (req, res) => {
   try {
-    const category = await shopDb.saveAdminCategory(req.body || {}) || shopStore.createCategory(req.body || {});
+    const databaseCategory = await shopDb.saveAdminCategory(req.body || {});
+    const category = shopDb.isDatabaseConfigured() ? databaseCategory : (databaseCategory || shopStore.createCategory(req.body || {}));
     return res.status(201).json({ success: true, category });
   } catch (error) {
     return res.status(400).json({ success: false, message: error.message || 'Category creation failed' });
@@ -263,7 +272,8 @@ shopRouter.post('/api/admin/shop/categories', requireAdminKey, async (req, res) 
 
 shopRouter.patch('/api/admin/shop/categories/:id', requireAdminKey, async (req, res) => {
   try {
-    const category = await shopDb.saveAdminCategory(req.body || {}, req.params.id) || shopStore.updateCategory(req.params.id, req.body || {});
+    const databaseCategory = await shopDb.saveAdminCategory(req.body || {}, req.params.id);
+    const category = shopDb.isDatabaseConfigured() ? databaseCategory : (databaseCategory || shopStore.updateCategory(req.params.id, req.body || {}));
     if (!category) return res.status(404).json({ success: false, message: 'Category not found' });
     return res.json({ success: true, category });
   } catch (error) {
@@ -273,7 +283,8 @@ shopRouter.patch('/api/admin/shop/categories/:id', requireAdminKey, async (req, 
 
 shopRouter.delete('/api/admin/shop/categories/:id', requireAdminKey, async (req, res) => {
   try {
-    const removed = await shopDb.removeAdminCategory(req.params.id) || shopStore.deleteCategory(req.params.id);
+    const databaseRemoved = await shopDb.removeAdminCategory(req.params.id);
+    const removed = shopDb.isDatabaseConfigured() ? databaseRemoved : (databaseRemoved || shopStore.deleteCategory(req.params.id));
     if (!removed) return res.status(404).json({ success: false, message: 'Category not found' });
     return res.json({ success: true, archived: Boolean(removed.id) });
   } catch (error) {
