@@ -118,7 +118,15 @@ export const fetchKaspiProductPageDetails = async ({ productId, sourceUrl, signa
     },
     signal: signal || AbortSignal.timeout(20000),
   });
-  if (!response.ok) throw new Error('Kaspi product page returned HTTP ' + response.status);
+  if (!response.ok) {
+    const error = new Error('Kaspi product page returned HTTP ' + response.status);
+    error.status = response.status;
+    if (response.status === 429) {
+      error.rateLimited = true;
+      error.retryAfter = response.headers.get('retry-after');
+    }
+    throw error;
+  }
   const contentType = response.headers.get('content-type') || '';
   if (!contentType.includes('text/html')) throw new Error('Kaspi product page returned an unexpected content type');
 
