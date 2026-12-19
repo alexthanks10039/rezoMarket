@@ -3,6 +3,7 @@ const CITY_ID = '750000000';
 const SEARCH_URL = 'https://kaspi.kz/yml/product-view/pl/results';
 const FILTERS_URL = 'https://kaspi.kz/yml/product-view/pl/filters';
 const OFFERS_URL = 'https://kaspi.kz/yml/offer-view/offers';
+import { fetchKaspiProductPageDetails } from './product-page.js';
 const MAX_RETRIES = 2;
 const MAX_RETRY_DELAY_MS = 10000;
 
@@ -101,9 +102,10 @@ const normalizeProduct = (product, offer) => {
   };
 };
 
-export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0 } = {}) => {
+export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0, includeDetails = false } = {}) => {
   if (!Number.isInteger(limit) || limit < 1 || limit > 1400) throw new Error('limit must be between 1 and 1400');
   if (!Number.isInteger(page) || page < 0 || page > 1000) throw new Error('page must be between 0 and 1000');
+  if (includeDetails && limit > 10) throw new Error('Product-page enrichment is capped at 10 products per run');
 
   const filtersUrl = new URL(FILTERS_URL);
   filtersUrl.search = new URLSearchParams({
@@ -123,6 +125,8 @@ export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0 } = {})
   let productsSeen = 0;
   let pagesFetched = 0;
   let rateLimited = false;
+  let detailsEnriched = 0;
+  const detailErrors = [];
   const remainingPages = Math.max(0, Math.ceil(total / pageSize) - page);
   const maxDiscoveryPages = Math.min(remainingPages, Math.max(1, Math.ceil(limit / pageSize)));
 
@@ -157,7 +161,26 @@ export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0 } = {})
         if (!normalized.length) {
           rejected.push({ productId, reason: 'no_exact_rezo_offer_or_seller_sku' });
         } else {
-          result.push(...normalized);
+          for (const item of normalized) {
+            if (includeDetails && result.length < limit) {
+              try {
+                const details = await fetchKaspiProductPageDetails({
+                  productId: item.kaspiProductId,
+                  sourceUrl: item.source_url,
+                });
+                item.description = details.description || item.description;
+                item.attributes = Object.keys(details.attributes).length ? details.attributes : item.attributes;
+                item.detailSource = 'public_product_page';
+                item.detailsEnriched = Boolean(item.description || Object.keys(item.attributes || {}).length);
+                if (item.detailsEnriched) detailsEnriched += 1;
+              } catch (detailError) {
+                detailErrors.push({ productId: item.kaspiProductId, reason: detailError.message });
+                if (detailError.message.includes('HTTP 429')) rateLimited = true;
+              }
+              if (!rateLimited) await new Promise((resolve) => setTimeout(resolve, 750));
+            }
+            result.push(item);
+          }
         }
       } catch (error) {
         rejected.push({ productId, reason: error.message });
@@ -178,6 +201,9 @@ export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0 } = {})
     offers: result,
     rejected,
     rateLimited,
+    includeDetails,
+    detailsEnriched,
+    detailErrors,
     complete: false,
     note: rateLimited
       ? 'Sample stopped after Kaspi rate limiting. Retry later; no limit bypass attempted.'
