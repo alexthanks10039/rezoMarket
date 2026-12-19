@@ -43,9 +43,9 @@ P0 is not accepted until all applicable items pass:
 
 | PR | Head branch | Base | Scope | Disposition |
 |---|---|---|---|---|
-| #9 | `fix/admin-auth-login-devmode-fullscreen` | Verify live PR base | Admin auth/Dev Mode | Compare against #12; avoid duplicate merge |
-| #10 | `feature/demo-catalog-products-land` | Verify live PR base | Demo catalog | Optional demo content; not a P0 blocker |
-| #11 | `fix/ui-responsive-product-cards` | Verify live PR base | Responsive product cards | Accept only after browser/viewport check |
+| #9 | `fix/admin-auth-login-devmode-fullscreen` | `main` | Admin auth/Dev Mode | Compare against #12; avoid duplicate merge |
+| #10 | `feature/demo-catalog-products-land` | `main` | Demo catalog | Optional demo content; not a P0 blocker |
+| #11 | `fix/ui-responsive-product-cards` | `main` | Responsive product cards | Accept only after browser/viewport check |
 | #12 | `fix/full-ui-ux-audit` | `main` | UI/UX, auth safety, includes #9–#11 changes by PR description | Candidate consolidated PR; inspect diff and checks before merge |
 | #13 | `feature/import-kaspi-catalog-dec19` | #12 branch | Kaspi feed data additions | Keep as data patch; verify data source and no fabricated fields |
 | #14 | `feature/kaspi-xml-import-p0` | #13 branch | Kaspi XML importer | Validate independently on isolated DB |
