@@ -81,8 +81,9 @@ export const importKaspiSingleProduct = async (input = {}) => {
     const category = await client.query('SELECT id FROM shop_categories WHERE slug=$1 AND is_active=true LIMIT 1', [item.categorySlug]);
     if (!category.rows[0]) throw new Error('Selected REZO category does not exist or is inactive');
 
-    const existing = await client.query('SELECT id FROM shop_products WHERE id=$1 OR sku=$2 LIMIT 1', [productKey, item.sku]);
-    const savedId = existing.rows[0]?.id || productKey;
+    const existing = await client.query("SELECT id FROM shop_products WHERE id=$1 OR (sku=$2 AND is_demo=false) LIMIT 1", [productKey, item.sku]);
+    const linked = existing.rows[0] ? null : await client.query("SELECT product_id AS id FROM product_channel_listings WHERE channel_id='kaspi' AND external_product_id=$1 LIMIT 1", [productId]);
+    const savedId = existing.rows[0]?.id || linked?.rows[0]?.id || productKey;
     const title = details.title || item.xmlTitle;
     const brand = details.brand || item.xmlBrand || null;
     await client.query(
