@@ -1,5 +1,5 @@
 import * as api from './api.js?v=2.2.0';
-import { showGlobalLoader, hideGlobalLoader } from './uiverse-loader.js?v=1.0.0';
+import { showGlobalLoader, hideGlobalLoader, mountLoader } from './uiverse-loader.js?v=1.0.0';
 import * as adminP2 from './admin-p2.js?v=2.2.0';
 import * as cartStore from './cart-store.js?v=1.5.0';
 import { REZO_MARKET_PRODUCTS } from './rezo-market-products.js?v=1.5.0';
@@ -504,7 +504,7 @@ const renderProductCard = (product) => {
   card.querySelector('[data-action="add-to-cart"]')?.addEventListener('click', async (event) => {
     event.preventDefault();
     event.stopPropagation();
-    await handleAddToCart(product.id);
+    await handleAddToCart(product.id, event.currentTarget);
   });
   card.querySelector('[data-action="add-favorite"]')?.addEventListener('click', async (event) => {
     event.preventDefault();
@@ -2276,7 +2276,10 @@ const renderRoute = () => {
   syncViewportWidth();
 };
 
-const handleAddToCart = async (productId) => {
+const handleAddToCart = async (productId, button = null) => {
+  const previousBusy = button?.getAttribute('aria-busy');
+  if (button) button.setAttribute('aria-busy', 'true');
+  const removeLoader = button ? mountLoader(button, { size: 18, color: '#2155ff' }) : null;
   try {
     await cartStore.addToCart(productId, 1);
     state.currentCart = cartStore.getCart();
@@ -2285,6 +2288,12 @@ const handleAddToCart = async (productId) => {
     addAnalytics({ eventType: 'add_to_cart', productId, source: 'frontend' });
   } catch (error) {
     showToast(error.message || 'Не удалось добавить товар', 'error');
+  } finally {
+    removeLoader?.();
+    if (button) {
+      if (previousBusy == null) button.removeAttribute('aria-busy');
+      else button.setAttribute('aria-busy', previousBusy);
+    }
   }
 };
 
