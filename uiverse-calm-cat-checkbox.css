@@ -1,0 +1,80 @@
+/*
+From Uiverse.io by SelfMadeSystem - https://uiverse.io/SelfMadeSystem/calm-cat-84
+MIT License, Copyright (c) SelfMadeSystem (SelfMadeSystem)
+*/
+
+.rezo-uiverse-checkbox {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 1.3em;
+  height: 1.3em;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.rezo-uiverse-checkbox input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.rezo-uiverse-checkbox .rezo-uiverse-checkbox-mark {
+  position: relative;
+  display: block;
+  width: 1.3em;
+  height: 1.3em;
+  border-radius: .25em;
+  background-color: transparent;
+  transition: background-color .25s;
+}
+
+.rezo-uiverse-checkbox .rezo-uiverse-checkbox-mark::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1.05em;
+  height: 1.05em;
+  border: .1em solid var(--rezo-checkbox-border, #141b2d);
+  border-radius: .25em;
+  transform: rotate(0deg);
+  transition: all .25s, border-width .1s;
+}
+
+.rezo-uiverse-checkbox input:checked + .rezo-uiverse-checkbox-mark {
+  background-color: var(--rezo-checkbox-accent, #2155ff);
+}
+
+.rezo-uiverse-checkbox input:checked + .rezo-uiverse-checkbox-mark::after {
+  left: .45em;
+  top: .25em;
+  width: .25em;
+  height: .5em;
+  border-color: transparent #fff #fff transparent;
+  border-width: 0 .15em .15em 0;
+  border-radius: 0;
+  transform: rotate(45deg);
+}
+
+.rezo-uiverse-checkbox input:focus-visible + .rezo-uiverse-checkbox-mark {
+  outline: 3px solid var(--rezo-checkbox-focus, rgba(33, 85, 255, .28));
+  outline-offset: 3px;
+}
+
+.rezo-uiverse-checkbox input:disabled + .rezo-uiverse-checkbox-mark {
+  opacity: .48;
+}
+
+.rezo-uiverse-checkbox:has(input:disabled) {
+  cursor: not-allowed;
+}
