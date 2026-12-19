@@ -11,5 +11,10 @@
     "dotenv": "16.4.7",
     "express": "4.21.2",
     "pg": "8.16.3"
+  },
+  "scripts": {
+    "test:frontend": "node --test test/frontend/*.test.js",
+    "check:frontend": "for file in script.js src/*.js; do node --check \"$file\" || exit 1; done",
+    "test": "npm run check:frontend && npm run test:frontend"
   }
 }
