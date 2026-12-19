@@ -62,6 +62,16 @@ const externalIdFrom = (row, url) => {
 
 const expectedKaspiMerchantId = () => '398005';
 
+export const createKaspiJobPreviewBatchId = ({ jobId, page, productOffset } = {}) => {
+  const normalizedJobId = String(jobId || '').trim();
+  if (!normalizedJobId || !Number.isInteger(page) || page < 0
+    || !Number.isInteger(productOffset) || productOffset < 0) {
+    throw new Error('A valid jobId, page and productOffset are required for a Kaspi preview batch ID');
+  }
+  const cursorKey = `${normalizedJobId}:${page}:${productOffset}`;
+  return `imp_kaspi_job_${createHash('sha256').update(cursorKey).digest('hex').slice(0, 40)}`;
+};
+
 export const validateKaspiImportRow = (row = {}, merchantId = expectedKaspiMerchantId()) => {
   const rawOffer = row.rawOffer && typeof row.rawOffer === 'object' ? row.rawOffer : null;
   const actualMerchantId = String(row.merchantId ?? row.merchant_id ?? rawOffer?.merchantId ?? rawOffer?.merchant_id ?? '').trim();
@@ -408,7 +418,7 @@ export const runKaspiCatalogImportJob = async (jobId, { operator = 'admin' } = {
       productOffset: Number(job.product_offset),
       includeDetails: job.include_details === true,
       operator,
-      batchId: `imp_kaspi_job_${createHash('sha256').update(`${job.id}:${job.next_page}:${job.product_offset}`).digest('hex').slice(0, 40)}`,
+      batchId: createKaspiJobPreviewBatchId({ jobId: job.id, page: Number(job.next_page), productOffset: Number(job.product_offset) }),
     });
     const cursor = batch.discovery.nextCursor;
     const status = batch.discovery.hasMore ? 'ready' : 'completed';
