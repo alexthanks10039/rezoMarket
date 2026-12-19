@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import axe from 'axe-core';
 
 const baseUrl = process.env.FRONTEND_BASE_URL || 'http://127.0.0.1:4173';
 const product = {
@@ -229,6 +230,29 @@ test('untrusted product titles render as text in cards and cart', async () => {
     assert.equal(await cartTitle.textContent(), maliciousTitle);
     assert.equal(await page.locator('.cart-item img').count(), 0);
     assert.equal(await page.evaluate(() => window.__rezoXss), undefined);
+    assert.deepEqual(pageErrors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('home storefront meets automated WCAG 2.1 A/AA checks', async () => {
+  const { context, page, pageErrors } = await openMockedStore();
+  try {
+    await page.getByRole('heading', { name: 'Всё нужное. В одном месте.' }).waitFor();
+    await page.addScriptTag({ content: axe.source });
+    const violations = await page.evaluate(async () => {
+      const result = await window.axe.run(document, {
+        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+      });
+      return result.violations.map(violation => ({
+        id: violation.id,
+        impact: violation.impact,
+        help: violation.help,
+        targets: violation.nodes.map(node => node.target),
+      }));
+    });
+    assert.deepEqual(violations, []);
     assert.deepEqual(pageErrors, []);
   } finally {
     await context.close();
