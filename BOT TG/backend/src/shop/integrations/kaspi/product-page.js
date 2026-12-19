@@ -6,7 +6,7 @@ const decodeHtml = (value) => String(value || '')
   .replace(/&quot;/gi, '"')
   .replace(/&#39;|&apos;/gi, "'")
   .replace(/&lt;/gi, '<')
-  .replace(/&gt;/gi, ' ')
+  .replace(/&gt;/gi, '>')
   .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
   .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)));
 
