@@ -220,9 +220,13 @@ export const mountAdminP2 = async (body, adminRequest) => {
       const result = await adminRequest("/api/admin/shop/imports/xml-preview", { method:"POST", headers:{"Content-Type":"application/xml"}, body:xml });
       kaspiPreviewBatchId = result.batch?.id || null;
       const counts = result.batch?.counts || {};
+      const issues = (result.batch?.rows || []).filter(row => ['invalid','duplicate'].includes(row.action)).slice(0, 12);
+      const issueHtml = issues.length
+        ? "<ul>" + issues.map(row => "<li>#" + escapeHtml(row.row_number) + " · " + escapeHtml(row.normalized_payload?.sku || 'SKU отсутствует') + " · " + escapeHtml((row.errors || []).join(', ')) + "</li>").join('') + "</ul>"
+        : "<p>Ошибок и дублей нет.</p>";
       kaspiPreviewNode.innerHTML = "<strong>Фид: " + escapeHtml(result.feed?.offers || counts.total || 0) + " позиций</strong><br>" +
         "Новые: " + escapeHtml(counts.create || 0) + " · Обновления: " + escapeHtml(counts.update || 0) + " · Дубли: " + escapeHtml(counts.duplicate || 0) + " · Ошибки: " + escapeHtml(counts.invalid || 0) +
-        "<p>Сверка по SKU. Для существующих карточек обновятся цена и остаток. Описания и фотографии сохраняются. Отсутствующие в фиде товары деактивируются после подтверждения.</p>";
+        "<p>Сверка по SKU. Для существующих карточек обновятся цена и остаток. Описания и фотографии сохраняются. Отсутствующие в фиде товары деактивируются после подтверждения.</p>" + issueHtml;
       kaspiActions.hidden = !kaspiPreviewBatchId || !(Number(counts.create || 0) + Number(counts.update || 0));
       report("Предварительная проверка завершена. Проверьте отчёт перед подтверждением.");
     } catch (error) { kaspiPreviewNode.textContent = error.message; report(error.message); }
