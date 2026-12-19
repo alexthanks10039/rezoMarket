@@ -8,6 +8,8 @@ on:
     paths:
       - 'BOT TG/backend/src/shop/integrations/kaspi/product-page.js'
       - 'BOT TG/backend/scripts/kaspi-product-detail-dry-run.mjs'
+      - 'BOT TG/backend/scripts/kaspi-enriched-sample-dry-run.mjs'
+      - 'BOT TG/backend/src/shop/integrations/kaspi/public-client.js'
       - 'BOT TG/backend/test/unit/kaspi-product-page.test.js'
       - '.github/workflows/kaspi-product-page-probe.yml'
 
@@ -29,3 +31,6 @@ jobs:
       - name: Fetch one public product page (read-only)
         working-directory: BOT TG/backend
         run: node scripts/kaspi-product-detail-dry-run.mjs
+      - name: Enrich 10 REZO offers (read-only)
+        working-directory: BOT TG/backend
+        run: node scripts/kaspi-enriched-sample-dry-run.mjs
