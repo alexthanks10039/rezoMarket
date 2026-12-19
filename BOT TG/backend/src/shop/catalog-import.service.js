@@ -59,16 +59,20 @@ const externalIdFrom = (row, url) => {
   return match?.[1] || null;
 };
 
-const expectedKaspiMerchantId = () => String(process.env.KASPI_MERCHANT_ID || '398005').trim();
+const expectedKaspiMerchantId = () => '398005';
 
 export const validateKaspiImportRow = (row = {}, merchantId = expectedKaspiMerchantId()) => {
-  const actualMerchantId = String(row.merchantId ?? row.merchant_id ?? '').trim();
+  const rawOffer = row.rawOffer && typeof row.rawOffer === 'object' ? row.rawOffer : null;
+  const actualMerchantId = String(row.merchantId ?? row.merchant_id ?? rawOffer?.merchantId ?? rawOffer?.merchant_id ?? '').trim();
   const merchantSku = String(row.merchantSku ?? row.merchant_sku ?? '').trim();
+  const rawMerchantId = String(rawOffer?.merchantId ?? rawOffer?.merchant_id ?? '').trim();
+  const rawMerchantSku = String(rawOffer?.merchantSku ?? rawOffer?.merchant_sku ?? '').trim();
   const kaspiProductId = String(row.kaspiProductId ?? row.productId ?? row.product_id ?? row.id ?? '').trim();
   const errors = [];
-  if (actualMerchantId !== String(merchantId).trim()) errors.push('kaspi_merchant_mismatch');
+  if (actualMerchantId !== String(merchantId).trim() || rawMerchantId !== String(merchantId).trim()) errors.push('kaspi_merchant_mismatch');
   if (row.ownershipVerified !== true) errors.push('kaspi_ownership_not_verified');
-  if (!merchantSku) errors.push('kaspi_merchant_sku_missing');
+  if (!rawOffer) errors.push('kaspi_raw_offer_missing');
+  if (!merchantSku || !rawMerchantSku || merchantSku !== rawMerchantSku) errors.push('kaspi_merchant_sku_missing_or_mismatch');
   if (!kaspiProductId) errors.push('kaspi_product_id_missing');
   return { valid: errors.length === 0, errors, merchantId: actualMerchantId, merchantSku, kaspiProductId };
 };
