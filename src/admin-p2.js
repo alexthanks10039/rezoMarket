@@ -53,7 +53,7 @@ export const mountAdminP2 = async (body, adminRequest) => {
 
   const moduleCards = [...panel.querySelectorAll('.admin-p2-card')];
   if (role === 'editor') moduleCards.forEach(node => { if (!node.querySelector('[data-page-form]')) node.hidden = true; });
-  if (role !== 'admin') panel.querySelector('[data-kaspi-import-form]')?.closest('.admin-p2-card')?.setAttribute('hidden','');
+  if (role !== 'owner') panel.querySelector('[data-kaspi-import-form]')?.closest('.admin-p2-card')?.setAttribute('hidden','');
   if (role === 'manager') panel.querySelector('[data-store-settings]')?.closest('.admin-p2-card')?.setAttribute('hidden','');
   if (role === 'editor') panel.querySelector('[data-page-archive]')?.setAttribute('hidden','');
   const statusNode = body.querySelector('[data-admin-status]');
