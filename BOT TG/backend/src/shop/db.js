@@ -12,6 +12,17 @@ export const pool = process.env.DATABASE_URL ? new Pool({
 
 export const isDatabaseConfigured = () => Boolean(pool);
 
+const databaseUnavailable = () => {
+  if (pool) return false;
+  const productionRuntime = process.env.NODE_ENV === 'production'
+    || process.env.VERCEL_ENV === 'production'
+    || process.env.REZO_ENVIRONMENT === 'production';
+  if (productionRuntime) {
+    throw new Error('DATABASE_URL is required; refusing to use in-memory shop data in production');
+  }
+  return true;
+};
+
 const mapProduct = (r) => ({
   id: r.id, categoryId: r.category_id, title: r.title, slug: r.slug, sku: r.sku,
   description: r.description, brand: r.brand, price: r.price == null ? null : Number(r.price),
@@ -35,19 +46,19 @@ const catalogListingOrder = "CASE WHEN pcl.channel_id='website' AND (pcl.price I
 const selectProducts = `SELECT p.*, c.title AS category_title, c.slug AS category_slug, l.price, l.currency, l.stock_quantity, l.external_url, l.channel_id AS purchase_channel, l.price_observed_at, l.availability_observed_at FROM shop_products p LEFT JOIN shop_categories c ON c.id=p.category_id LEFT JOIN LATERAL (SELECT pcl.* FROM product_channel_listings pcl WHERE pcl.product_id=p.id AND pcl.channel_id IN ('website','kaspi') ORDER BY ${catalogListingOrder} LIMIT 1) l ON true WHERE p.is_active=true AND p.is_demo=false AND COALESCE(p.publication_status,'published')='published'`;
 
 export const listCategories = async () => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   const r = await pool.query("SELECT c.*, COUNT(p.id)::int AS products_count FROM shop_categories c LEFT JOIN shop_products p ON p.category_id=c.id AND p.is_active=true AND p.is_demo=false AND COALESCE(p.publication_status,'published')='published' WHERE c.is_active=true GROUP BY c.id ORDER BY c.sort_order,c.title");
   return r.rows.map(x => ({ ...x, productsCount: x.products_count }));
 };
 
 export const getCategoryBySlug = async (slug) => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   const r = await pool.query('SELECT * FROM shop_categories WHERE slug=$1 AND is_active=true LIMIT 1', [slug]);
   return r.rows[0] || null;
 };
 
 export const getCatalogFilters = async () => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   const r = await pool.query("SELECT p.brand,p.material,p.appliance_type,p.compatibility,l.price FROM shop_products p LEFT JOIN LATERAL (SELECT pcl.price FROM product_channel_listings pcl WHERE pcl.product_id=p.id AND pcl.channel_id IN ('website','kaspi') ORDER BY CASE WHEN pcl.channel_id='website' THEN 0 ELSE 1 END LIMIT 1) l ON true WHERE p.is_active=true AND p.is_demo=false AND COALESCE(p.publication_status,'published')='published'");
   if (!r.rows.length) return { brands: [], materials: [], applianceTypes: [], compatibility: [], minPrice: 0, maxPrice: 0 };
   const unique = a => [...new Set(a.flat().filter(Boolean).map(String))].sort((a,b)=>a.localeCompare(b,'ru'));
@@ -56,7 +67,7 @@ export const getCatalogFilters = async () => {
 };
 
 export const searchCatalog = async (filters = {}) => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   const r = await pool.query(selectProducts + ' ORDER BY p.title');
   let items = r.rows.map(mapProduct);
   const has = (v,t) => String(v ?? '').toLowerCase().includes(String(t).toLowerCase());
@@ -76,7 +87,7 @@ export const searchCatalog = async (filters = {}) => {
 };
 
 export const getProductBySlug = async (slug) => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   const r = await pool.query(selectProducts + ' AND p.slug=$1 LIMIT 1', [slug]);
   return r.rows[0] ? mapProduct(r.rows[0]) : null;
 };
@@ -90,14 +101,14 @@ const loadCart = async (sessionId) => {
 };
 
 export const getOrCreateCart = async (sessionId) => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   const id = 'cart_' + Date.now() + '_' + Math.random().toString(36).slice(2,8);
   await pool.query('INSERT INTO shop_carts(session_id,id) VALUES($1,$2) ON CONFLICT(session_id) DO NOTHING', [sessionId,id]);
   return loadCart(sessionId);
 };
 
 export const addCartItem = async (sessionId, productId, quantity=1) => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   const found = await pool.query("SELECT id FROM shop_products WHERE (id=$1 OR slug=$1 OR sku=$1) AND is_active=true AND is_demo=false AND COALESCE(publication_status,'published')='published' LIMIT 1", [productId]);
   if (!found.rows[0]) return null;
   const id = 'ci_' + Date.now() + '_' + Math.random().toString(36).slice(2,8);
@@ -106,26 +117,26 @@ export const addCartItem = async (sessionId, productId, quantity=1) => {
 };
 
 export const updateCartItem = async (sessionId,itemId,quantity) => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   if (Number(quantity)<=0) await pool.query('DELETE FROM shop_cart_items WHERE session_id=$1 AND id=$2',[sessionId,itemId]);
   else await pool.query('UPDATE shop_cart_items SET quantity=$3,updated_at=now() WHERE session_id=$1 AND id=$2',[sessionId,itemId,Math.floor(Number(quantity))]);
   return loadCart(sessionId);
 };
 
 export const removeCartItem = async (sessionId,itemId) => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   await pool.query('DELETE FROM shop_cart_items WHERE session_id=$1 AND id=$2',[sessionId,itemId]);
   return loadCart(sessionId);
 };
 
 export const clearCart = async (sessionId) => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   await pool.query('DELETE FROM shop_cart_items WHERE session_id=$1',[sessionId]);
   return loadCart(sessionId);
 };
 
 export const saveOrder = async (order) => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -145,19 +156,19 @@ export const saveOrder = async (order) => {
 };
 
 export const saveSelectionRequest = async (item) => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   await pool.query("INSERT INTO product_selection_requests(id,name,phone,message,appliance_model,part_size,status,source,metadata) VALUES($1,$2,$3,$4,$5,$6,'new',$7,$8::jsonb)", [item.id,item.name,item.phone,item.message||item.comment||null,item.applianceModel||null,item.partSize||null,item.source||'website',JSON.stringify({comment:item.comment||null})]);
   return item;
 };
 
 export const saveAnalyticsEvent = async (event) => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   await pool.query('INSERT INTO shop_analytics_events(event_type,session_id,product_id,search_query,source,value,metadata) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)', [event.eventType,event.sessionId||null,event.productId||null,event.searchQuery||null,event.source||'website',event.value==null?null:Number(event.value),JSON.stringify(event)]);
   return event;
 };
 
 export const quoteCheckout = async (items=[]) => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   if (!Array.isArray(items) || !items.length) return {ok:false,source:'neon',lines:[],unavailable:[],totalQuantity:0,subTotalWithTax:0,shippingWithTax:0,totalWithTax:0,currencyCode:'KZT',message:'Cart is empty'};
   const lines=[], unavailable=[];
   for (const item of Array.isArray(items)?items:[]) {
@@ -189,7 +200,7 @@ export const quoteCheckout = async (items=[]) => {
 // P2 admin CMS persistence. Public catalog queries intentionally remain separate
 // and continue to expose only active, published, non-demo products.
 export const listAdminProducts = async ({ limit = 200, includeDrafts = true } = {}) => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   const result = await pool.query(
     `SELECT p.*, c.title AS category_title, c.slug AS category_slug,
       COALESCE(json_agg(json_build_object(
@@ -222,7 +233,7 @@ const cleanJsonArray = (value) => Array.isArray(value) ? value : [];
 const cleanJsonObject = (value) => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
 
 export const saveAdminProduct = async (payload = {}, productId = null) => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   const title = String(payload.title || '').trim();
   const slug = String(payload.slug || '').trim().toLowerCase();
   if (!title || !slug) throw new Error('Название и slug обязательны');
@@ -302,19 +313,19 @@ export const saveAdminProduct = async (payload = {}, productId = null) => {
 };
 
 export const removeAdminProduct = async (id) => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   const result = await pool.query("UPDATE shop_products SET is_active=false,publication_status='archived',updated_at=now() WHERE id=$1 RETURNING id", [id]);
   return result.rows[0] || null;
 };
 
 export const listAdminCategories = async () => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   const result = await pool.query('SELECT id,title,slug,description,image_url,sort_order,is_active,created_at,updated_at FROM shop_categories ORDER BY sort_order,title');
   return result.rows.map(row => ({ id:row.id,title:row.title,slug:row.slug,description:row.description,image:row.image_url,sortOrder:row.sort_order,isActive:row.is_active,createdAt:row.created_at,updatedAt:row.updated_at }));
 };
 
 export const saveAdminCategory = async (payload = {}, categoryId = null) => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   const title = String(payload.title || '').trim();
   const slug = String(payload.slug || '').trim().toLowerCase();
   if (!title || !slug) throw new Error('Название и slug категории обязательны');
@@ -331,13 +342,13 @@ export const saveAdminCategory = async (payload = {}, categoryId = null) => {
 };
 
 export const removeAdminCategory = async (id) => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   const result = await pool.query('UPDATE shop_categories SET is_active=false,updated_at=now() WHERE id=$1 RETURNING id', [id]);
   return result.rows[0] || null;
 };
 
 export const listAdminChangeHistory = async ({ entityType = null, entityId = null, limit = 100 } = {}) => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   const result = await pool.query(
     `SELECT id,entity_type,entity_id,action,actor,before_data,after_data,created_at
      FROM shop_admin_change_log
@@ -352,7 +363,7 @@ export const listAdminChangeHistory = async ({ entityType = null, entityId = nul
 // Admin reads must use PostgreSQL as the source of truth. The in-memory store is
 // only a development fallback when DATABASE_URL is intentionally absent.
 export const listAdminOrders = async ({ status = null, limit = 100 } = {}) => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   const result = await pool.query(
     `SELECT o.id,o.customer_name,o.phone,o.email,o.city,o.address,o.contact_method,
       o.delivery_method,o.comment,o.status,o.currency,o.total_amount,o.source,o.created_at,o.updated_at,
@@ -372,7 +383,7 @@ export const listAdminOrders = async ({ status = null, limit = 100 } = {}) => {
 };
 
 export const getAdminOrderById = async (id) => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   const result = await pool.query(
     `SELECT o.id,o.customer_name,o.phone,o.email,o.city,o.address,o.contact_method,
       o.delivery_method,o.comment,o.status,o.currency,o.total_amount,o.source,o.metadata,o.created_at,o.updated_at,
@@ -391,7 +402,7 @@ export const getAdminOrderById = async (id) => {
 };
 
 export const updateAdminOrderCommerceMetadata = async (id, commerceMetadata = {}, status = null) => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   const result = await pool.query(
     `UPDATE shop_orders
      SET metadata=metadata || $2::jsonb,
@@ -406,7 +417,7 @@ export const updateAdminOrderCommerceMetadata = async (id, commerceMetadata = {}
 };
 
 export const updateAdminOrderStatus = async (id, status) => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   const result = await pool.query(
     'UPDATE shop_orders SET status=$2,updated_at=now() WHERE id=$1 RETURNING id,status,updated_at',
     [id, status]
@@ -415,7 +426,7 @@ export const updateAdminOrderStatus = async (id, status) => {
 };
 
 export const listAdminAnalytics = async () => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   const [groups, totals] = await Promise.all([
     pool.query(
       `SELECT event_type,COUNT(*)::int AS total
@@ -438,7 +449,7 @@ export const listAdminAnalytics = async () => {
 
 
 export const listAdminSelectionRequests = async ({ limit = 100 } = {}) => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   const result = await pool.query(
     `SELECT id,name,phone,message,appliance_model,part_size,status,source,metadata,created_at,updated_at
      FROM product_selection_requests ORDER BY created_at DESC
@@ -449,7 +460,7 @@ export const listAdminSelectionRequests = async ({ limit = 100 } = {}) => {
 };
 
 export const updateAdminSelectionRequestStatus = async (id, status) => {
-  if (!pool) return null;
+  if (databaseUnavailable()) return null;
   const result = await pool.query(
     'UPDATE product_selection_requests SET status=$2,updated_at=now() WHERE id=$1 RETURNING id,status,updated_at',
     [id, status]
