@@ -7,6 +7,10 @@ on:
       - main
       - feat/p0-frontend-quality-100
 
+concurrency:
+  group: frontend-quality-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
