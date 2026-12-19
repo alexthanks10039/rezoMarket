@@ -46,10 +46,6 @@ jobs:
       - name: Run backend unit suite
         working-directory: BOT TG/backend
         run: npm run test:unit
-      - name: One-time public Kaspi endpoint probe
-        if: github.event.head_commit.message == 'ci(kaspi): verify final page and ten seller offers'
-        working-directory: BOT TG/backend
-        run: node scripts/kaspi-public-smoke.mjs
       - name: Syntax-check Kaspi connector and import service
         working-directory: BOT TG/backend
         run: |
