@@ -1,4 +1,5 @@
 import * as api from './api.js?v=2.2.0';
+import { showGlobalLoader, hideGlobalLoader } from './uiverse-loader.js?v=1.0.0';
 import * as adminP2 from './admin-p2.js?v=2.2.0';
 import * as cartStore from './cart-store.js?v=1.5.0';
 import { REZO_MARKET_PRODUCTS } from './rezo-market-products.js?v=1.5.0';
@@ -2232,6 +2233,7 @@ const navigate = (path, options = {}) => {
     else window.history.pushState({}, '', route);
   }
   renderRoute();
+  hideGlobalLoader();
 };
 
 const handleLinkClick = (event) => {
@@ -2310,6 +2312,7 @@ const initRouter = () => {
 };
 
 export const initApp = async () => {
+  showGlobalLoader('Загружаем магазин…');
   syncViewportWidth();
   renderShell();
   initRouter();
