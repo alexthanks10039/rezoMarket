@@ -1,6 +1,6 @@
 # Kaspi catalog import — REZO MARKET
 
-Status: P0 CSV/JSON import exists. Kaspi XML feed parsing is being added on an isolated feature branch. The XML feed contains 1,323 offers, but no product URLs, categories or images; these rows must remain in preview until enrichment and mapping are complete.
+Status: P0 Kaspi XML import is implemented on an isolated feature branch with file upload, preview, explicit confirmation, SKU-based upsert, price/stock/availability observations, and safe deactivation of missing SKUs. The source feed does not contain product URLs or images; new products use the explicit `Без категории` bucket and the storefront's no-image fallback. No descriptions or images are fabricated.
 
 ## Current repository findings
 
