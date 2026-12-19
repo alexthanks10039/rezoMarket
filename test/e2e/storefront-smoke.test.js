@@ -35,7 +35,7 @@ test.after(async () => {
   await browser?.close();
 });
 
-const openMockedStore = async ({ failFirstOrder = false } = {}) => {
+const openMockedStore = async ({ failFirstOrder = false, productOverride = product } = {}) => {
   const context = await browser.newContext();
   const page = await context.newPage();
   const pageErrors = [];
@@ -58,13 +58,13 @@ const openMockedStore = async ({ failFirstOrder = false } = {}) => {
       return json({ items: [category] });
     }
     if (path === '/api/shop/products' && method === 'GET') {
-      return json({ items: [product], total: 1, page: 1, limit: 24 });
+      return json({ items: [productOverride], total: 1, page: 1, limit: 24 });
     }
     if (path === '/api/shop/products/test-product' && method === 'GET') {
-      return json({ product });
+      return json({ product: productOverride });
     }
     if (path === '/api/shop/categories/test-category' && method === 'GET') {
-      return json({ category, products: [product] });
+      return json({ category, products: [productOverride] });
     }
     if (path === '/api/shop/filters' && method === 'GET') {
       return json({ brands: [] });
@@ -80,15 +80,15 @@ const openMockedStore = async ({ failFirstOrder = false } = {}) => {
         sessionId: 'test-session',
         items: [{
           id: 'cart-item-1',
-          productId: product.id,
-          title: product.title,
-          sku: product.sku,
-          price: product.price,
+          productId: productOverride.id,
+          title: productOverride.title,
+          sku: productOverride.sku,
+          price: productOverride.price,
           quantity: 1,
-          subtotal: product.price,
+          subtotal: productOverride.price,
           image: null,
         }],
-        totalAmount: product.price,
+        totalAmount: productOverride.price,
         itemCount: 1,
       };
       return json({ cart });
@@ -202,6 +202,33 @@ test('storefront has no horizontal overflow at common mobile widths', async () =
         `Horizontal overflow at ${width}px: document=${dimensions.document}px`,
       );
     }
+    assert.deepEqual(pageErrors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('untrusted product titles render as text in cards and cart', async () => {
+  const maliciousTitle = '<img src=x onerror="window.__rezoXss=true">';
+  const { context, page, pageErrors } = await openMockedStore({
+    productOverride: { ...product, title: maliciousTitle },
+  });
+  try {
+    const cardTitle = page.locator('.product-card h3').first();
+    await cardTitle.waitFor();
+    assert.equal(await cardTitle.textContent(), maliciousTitle);
+    assert.equal(await page.locator('.product-card img').count(), 0);
+    assert.equal(await page.evaluate(() => window.__rezoXss), undefined);
+
+    await page.locator('.product-details-link').first().click();
+    await page.getByRole('heading', { name: maliciousTitle, level: 1 }).waitFor();
+    await page.getByRole('button', { name: 'В корзину' }).click();
+    await page.getByRole('link', { name: 'Корзина' }).first().click();
+    const cartTitle = page.locator('.cart-item h4').first();
+    await cartTitle.waitFor();
+    assert.equal(await cartTitle.textContent(), maliciousTitle);
+    assert.equal(await page.locator('.cart-item img').count(), 0);
+    assert.equal(await page.evaluate(() => window.__rezoXss), undefined);
     assert.deepEqual(pageErrors, []);
   } finally {
     await context.close();
