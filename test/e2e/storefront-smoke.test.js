@@ -93,7 +93,7 @@ const openMockedStore = async () => {
     return json({ success: false, message: `Unmocked endpoint: ${method} ${path}` }, 501);
   });
 
-  await page.goto(baseUrl, { waitUntil: 'networkidle' });
+  await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
   return { context, page };
 };
 
