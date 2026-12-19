@@ -24,6 +24,25 @@ async function requestJson(url, options = {}) {
   }
 }
 
+
+async function probeSearch(label, params) {
+  const url = new URL('https://kaspi.kz/yml/product-view/pl/results');
+  url.search = new URLSearchParams({ c: cityId, sort: 'relevance', page: '0', ...params }).toString();
+  console.log(label + '_REQUEST', url.toString());
+  const result = await requestJson(url);
+  if (!result) return;
+  const rows = Array.isArray(result.data) ? result.data : [];
+  console.log(label + '_RESULT', JSON.stringify({
+    topLevelKeys: Object.keys(result),
+    resultCount: rows.length,
+    firstProduct: rows[0] ? {
+      id: rows[0].id, configSku: rows[0].configSku, title: rows[0].title,
+      bestMerchant: rows[0].bestMerchant, categoryId: rows[0].categoryId,
+    } : null,
+    lastProductId: rows.length ? rows[rows.length - 1].id : null,
+  }));
+}
+
 const searchUrl = new URL('https://kaspi.kz/yml/product-view/pl/results');
 searchUrl.search = new URLSearchParams({
   text: productId,
@@ -45,6 +64,29 @@ if (search) {
       bestMerchant: x.bestMerchant, categoryId: x.categoryId,
     })),
     firstResultKeys: rows[0] ? Object.keys(rows[0]) : [],
+  }));
+}
+
+
+await probeSearch('MERCHANT_EMPTY_TEXT_PAGE_0', { text: '', q: `:allMerchants:${merchantId}`, page: '0' });
+await probeSearch('MERCHANT_EMPTY_TEXT_PAGE_1', { text: '', q: `:allMerchants:${merchantId}`, page: '1' });
+await probeSearch('MERCHANT_CATEGORY_PAGE_0', { text: '', q: `:category:02616:allMerchants:${merchantId}:availableInZones:Magnum_ZONE1`, page: '0' });
+
+const filtersUrl = new URL('https://kaspi.kz/yml/product-view/pl/filters');
+filtersUrl.search = new URLSearchParams({
+  q: `:allMerchants:${merchantId}`, text: '', all: 'false',
+  sort: 'relevance', ui: 'd', i: '-1', c: cityId,
+}).toString();
+console.log('MERCHANT_FILTERS_REQUEST', filtersUrl.toString());
+const filters = await requestJson(filtersUrl);
+if (filters) {
+  const tree = filters.data?.treeCategory;
+  console.log('MERCHANT_FILTERS_RESULT', JSON.stringify({
+    topLevelKeys: Object.keys(filters),
+    dataKeys: Object.keys(filters.data || {}),
+    treeKeys: Object.keys(tree || {}),
+    treeItemCount: Array.isArray(tree?.items) ? tree.items.length : null,
+    treeItems: Array.isArray(tree?.items) ? tree.items.slice(0, 10).map(x => ({ id: x.id, title: x.title, count: x.count })) : null,
   }));
 }
 
