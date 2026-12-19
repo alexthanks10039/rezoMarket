@@ -103,7 +103,7 @@ if (filters) {
 
 if (Array.isArray(page0)) {
   const sample = page0.slice(0, 10);
-  console.log('TEN_PRODUCT_OFFER_CHECK_START', JSON.stringify(sample.map(x => ({ id: x.id, title: x.title, bestMerchant: x.bestMerchant }))));
+  console.log('TEN_PRODUCT_OFFER_CHECK_START', JSON.stringify(sample.map(x => ({ id: x.id, title: x.title, brand: x.brand, category: x.category, categoryRu: x.categoryRu, categoryId: x.categoryId, shopLink: x.shopLink, previewImages: x.previewImages, stock: x.stock, unitPrice: x.unitPrice, unitSalePrice: x.unitSalePrice, bestMerchant: x.bestMerchant }))));
   for (const item of sample) {
     const url = `https://kaspi.kz/yml/offer-view/offers/${encodeURIComponent(item.id)}`;
     const response = await requestJson(url, {
@@ -118,7 +118,7 @@ if (Array.isArray(page0)) {
     console.log('TEN_PRODUCT_OFFER_CHECK', JSON.stringify({
       productId: item.id, title: item.title, offersReturned: offers.length,
       ownOfferCount: own.length,
-      ownOffers: own.map(x => ({ merchantId: x.merchantId, merchantName: x.merchantName, merchantSku: x.merchantSku, price: x.price })),
+      ownOffers: own.map(x => ({ merchantId: x.merchantId, merchantName: x.merchantName, merchantSku: x.merchantSku, title: x.title, price: x.price, delivery: x.delivery, availabilityDate: x.availabilityDate, pickup: x.pickup, kaspiDelivery: x.kaspiDelivery })),
     }));
     await new Promise(resolve => setTimeout(resolve, 350));
   }
