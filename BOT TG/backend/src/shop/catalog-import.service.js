@@ -121,6 +121,7 @@ const normalizeRow = (row, rowNumber, categoryMap, categories, sourcePlatform = 
     merchantSku: sourcePlatform === 'kaspi' ? kaspiIdentity.merchantSku : null,
     kaspiProductId: sourcePlatform === 'kaspi' ? kaspiIdentity.kaspiProductId : null,
     ownershipVerified: sourcePlatform === 'kaspi' && row.ownershipVerified === true,
+    rawOffer: sourcePlatform === 'kaspi' ? row.rawOffer : null,
     price,
     currency: currency === 'KZT' ? 'KZT' : currency,
     stockQuantity,
