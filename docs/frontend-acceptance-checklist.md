@@ -13,8 +13,7 @@ This checklist is the acceptance contract for storefront frontend completion. A 
 - [x] Cart add/update/remove browser flow.
 - [ ] Cart session persistence across a real browser reload and a new browser context.
 - [x] CSS URL serialization regression test for CSS delimiter payloads.
-- [x] XSS payload rendering in product cards, product detail and cart title.
-- [ ] XSS payload rendering in category and admin values.
+- [x] XSS payload rendering in product cards, product detail, cart, category and admin CMS title.
 
 ## Manual browser acceptance (required before 100/100)
 - [ ] Desktop: 1440, 1280, 1024 px.
