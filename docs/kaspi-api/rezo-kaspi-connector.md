@@ -57,7 +57,7 @@ This first implementation is transport-agnostic. It does **not** guess Kaspi's p
 ### Current decision
 `398005` is now the configured merchant identity candidate. No live transport is accepted yet. The next experiment must test public storefront discovery against several known REZO listings and compare coverage with the seller cabinet's authoritative product count. Never infer absence/removal from a partial search result.
 
-No credentials or merchant IDs should be committed to Git.
+Never commit Kaspi API tokens, Apify tokens, cookies, session IDs, or other secrets. The public storefront merchant ID `398005` is not an authentication secret.
 
 ## DTO identity
 Preferred offer identity:
