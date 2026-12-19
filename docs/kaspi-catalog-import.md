@@ -1,6 +1,6 @@
 # Kaspi catalog import — REZO MARKET
 
-Status: P0 import pipeline implemented in code and migrated on the isolated Neon preview branch. No real Kaspi product data has been imported yet because the supplied short shop URL is not readable in the connected session; an authorized CSV/JSON export or accessible product list is still required.
+Status: P0 CSV/JSON import exists. Kaspi XML feed parsing is being added on an isolated feature branch. The XML feed contains 1,323 offers, but no product URLs, categories or images; these rows must remain in preview until enrichment and mapping are complete.
 
 ## Current repository findings
 
@@ -55,7 +55,7 @@ Never use product title alone as a unique key. Prefer stable source ID + seller 
 Admin UI: `/admin` on the REZO MARKET Preview deployment. Enter the preview `ADMIN_KEY`, upload the CSV/JSON export or paste its contents, map Kaspi categories to REZO MARKET category slugs, inspect the dry-run report, then explicitly approve publication. The key is scoped to the `rezo-market` Preview branch only.
 
 API contracts:
-- `POST /api/admin/shop/imports/preview`
+- `POST /api/admin/shop/imports/preview` (JSON/CSV-normalized rows)\n- `POST /api/admin/shop/imports/xml-preview` (`Content-Type: application/xml` or `text/xml`, admin key required; accepts up to 5 MB and up to 5,000 offers)
 - `GET /api/admin/shop/imports` and `GET /api/admin/shop/imports/:id`
 - `GET /api/admin/shop/imports/category-mappings`
 - `PUT /api/admin/shop/imports/category-mappings`
@@ -93,7 +93,7 @@ API contracts:
 - [x] Public catalog queries exclude demo/legacy records.
 - [x] Unknown stock remains distinct from confirmed out-of-stock.
 - [x] Import rejects non-KZT prices and non-HTTPS image URLs.
-- [ ] Import the real Kaspi assortment after an accessible export/source is provided.
+- [x] Parse Kaspi XML offers, merchant ID, SKU, model, brand, city price, availability and stock count into an import preview.\n- [ ] Enrich XML rows with canonical Kaspi product URLs, categories and permitted images before publication.
 - [ ] Authenticated end-to-end import and publication test with a real Kaspi export.
 
 ## P1 storefront status
