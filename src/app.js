@@ -124,7 +124,7 @@ const isExternalPlaceholder = (url) => {
 const getImageUrl = (url, label, width = 520, height = 360) => {
   if (typeof url !== 'string' || !url.trim() || isExternalPlaceholder(url)) return makePlaceholderImage(label, width, height);
   const candidate = url.trim();
-  if (/^data:image\/(?:png|jpe?g|gif|webp|svg\+xml);/i.test(candidate)) return candidate;
+  if (/^data:image\/(?:png|jpe?g|gif|webp);/i.test(candidate)) return candidate;
   try {
     const parsed = new URL(candidate, window.location.origin);
     if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.href;
