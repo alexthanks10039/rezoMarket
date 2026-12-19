@@ -53,10 +53,79 @@ const normalizeUrl = (value) => {
   } catch { return null; }
 };
 const externalIdFrom = (row, url) => {
-  const explicit = row.source_external_id ?? row.externalId ?? row.external_id ?? row.productId ?? row.id;
+  const explicit = row.source_external_id ?? row.externalId ?? row.external_id ?? row.productId ?? row.id ?? row.sku ?? row.vendorCode ?? row.vendor_code;
   if (explicit != null && String(explicit).trim()) return String(explicit).trim();
   const match = String(url || '').match(/-(\d{5,})(?:\/?$)/);
   return match?.[1] || null;
+};
+
+
+const decodeXml = (value) => String(value || '')
+  .replace(/&#x([\da-f]+);/gi, (_m, code) => String.fromCodePoint(parseInt(code, 16)))
+  .replace(/&#(\d+);/g, (_m, code) => String.fromCodePoint(Number(code)))
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
+  .replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+
+const xmlText = (source, tag) => {
+  const match = source.match(new RegExp('<' + tag + '(?:\\s[^>]*)?>([\\s\\S]*?)<\\/' + tag + '>', 'i'));
+  return match ? decodeXml(match[1].replace(/<[^>]+>/g, '').trim()) : '';
+};
+
+const xmlAttributes = (source) => Object.fromEntries(
+  [...String(source || '').matchAll(/([\\w:-]+)\\s*=\\s*"([^"]*)"/g)].map((match) => [match[1], decodeXml(match[2])]),
+);
+
+export const parseKaspiXmlFeed = (xml) => {
+  if (typeof xml !== 'string' || !xml.trim()) throw new Error('XML feed is empty');
+  if (xml.length > 5 * 1024 * 1024) throw new Error('XML feed exceeds 5 MB');
+  if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Error('DOCTYPE and custom XML entities are not allowed');
+  if (!/<kaspi_catalog\\b/i.test(xml)) throw new Error('Invalid Kaspi XML: kaspi_catalog root not found');
+  const merchantId = xmlText(xml, 'merchantid') || xmlText(xml, 'company');
+  if (!merchantId) throw new Error('Kaspi merchantid/company is missing');
+  const offers = [...xml.matchAll(/<offer\\b([^>]*)>([\\s\\S]*?)<\\/offer>/gi)];
+  if (!offers.length) throw new Error('Kaspi XML contains no offers');
+  const rows = offers.map((match) => {
+    const attrs = xmlAttributes(match[1]);
+    const body = match[2];
+    const sku = String(attrs.sku || '').trim();
+    const availabilityNodes = [...body.matchAll(/<availability\\b([^>]*)\\/?\\s*>/gi)].map((item) => xmlAttributes(item[1]));
+    const availableNodes = availabilityNodes.filter((item) => item.available === 'yes');
+    const stockValues = availableNodes.map((item) => Number(item.stockCount)).filter((value) => Number.isFinite(value) && value >= 0);
+    const stockQuantity = availableNodes.length
+      ? (stockValues.length ? Math.round(stockValues.reduce((sum, value) => sum + value, 0)) : 0)
+      : 0;
+    const cityPrices = [...body.matchAll(/<cityprice\\b([^>]*)>([\\s\\S]*?)<\\/cityprice>/gi)].map((item) => ({
+      attrs: xmlAttributes(item[1]), price: Number(decodeXml(item[2]).trim()),
+    })).filter((item) => Number.isFinite(item.price) && item.price > 0);
+    const selectedPrice = cityPrices.find((item) => item.attrs.cityId === '750000000') || cityPrices[0];
+    return {
+      source_external_id: sku ? `${merchantId}:${sku}` : '',
+      sku,
+      title: xmlText(body, 'model'),
+      brand: xmlText(body, 'brand'),
+      price: selectedPrice?.price ?? null,
+      currency: 'KZT',
+      stock_quantity: stockQuantity,
+      availability: availableNodes.length > 0 ? 'yes' : 'no',
+      source_category: '',
+      source_url: '',
+      image_urls: [],
+      attributes: {
+        merchantId,
+        kaspiSku: sku,
+        availability: availabilityNodes,
+        cityPrices,
+        selectedCityId: selectedPrice?.attrs.cityId || null,
+      },
+      raw: { sku, model: xmlText(body, 'model'), brand: xmlText(body, 'brand'), availabilities: availabilityNodes, cityprices: cityPrices },
+    };
+  });
+  const unique = new Set();
+  for (const row of rows) {
+    if (row.source_external_id && unique.has(row.source_external_id)) row.duplicate_in_feed = true;
+    if (row.source_external_id) unique.add(row.source_external_id);
+  }
+  return { merchantId, feedDate: xml.match(/<kaspi_catalog\\b[^>]*\\bdate="([^"]+)"/i)?.[1] || null, rows };
 };
 
 const normalizeRow = (row, rowNumber, categoryMap, categories) => {
@@ -78,7 +147,7 @@ const normalizeRow = (row, rowNumber, categoryMap, categories) => {
   const warnings = [];
 
   if (!title) errors.push('missing_title');
-  if (!sourceUrl) errors.push('invalid_kaspi_product_url');
+  if (!sourceUrl) errors.push('missing_kaspi_product_url');
   if (!category) errors.push('category_unmapped');
   if (price == null) errors.push('missing_or_invalid_price');
   if (currency !== 'KZT') errors.push('unsupported_currency');
@@ -156,7 +225,7 @@ export const createCatalogImportPreview = async ({ sourcePlatform = 'kaspi', sou
   if (!pool) throw new Error('Catalog database is not configured');
   if (sourcePlatform !== 'kaspi') throw new Error('Only Kaspi source is supported in P0');
   if (!Array.isArray(rows) || !rows.length) throw new Error('rows must be a non-empty array');
-  if (rows.length > 500) throw new Error('Maximum 500 rows per import preview');
+  if (rows.length > 5000) throw new Error('Maximum 5000 rows per import preview');
 
   const [categoryResult, mappingResult] = await Promise.all([
     pool.query('SELECT id,title,slug FROM shop_categories WHERE is_active=true'),
@@ -181,7 +250,7 @@ export const createCatalogImportPreview = async ({ sourcePlatform = 'kaspi', sou
       let action = item.errors.length ? 'invalid' : 'create';
       let matchedProductId = null;
       const identity = item.sourceExternalId ? `id:${item.sourceExternalId}` : `url:${item.sourceUrl}`;
-      if (!item.errors.length && seen.has(identity)) {
+      if (item.raw?.duplicate_in_feed || (!item.errors.length && seen.has(identity))) {
         action = 'duplicate';
         item.errors.push('duplicate_in_import_file');
       } else if (!item.errors.length) {
