@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseKaspiProductPage } from '../../src/shop/integrations/kaspi/product-page.js';
+
+const html = '<html><head><script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","id":"105712676","productID":"105712676","name":"Портативная колонка Lenovo K3 черный","description":"<p>Усовершенствованный чип BT5.0 &amp; звук.</p>","brand":"Lenovo","image":"https://resources.cdn-kaspi.kz/img/test.jpg"}</script></head><body><dl class="specifications-list__spec"><dt><span class="specifications-list__spec-term-text">Тип</span></dt><dd class="specifications-list__spec-definition">стерео</dd></dl><dl class="specifications-list__spec"><dt><span class="specifications-list__spec-term-text">Время работы</span></dt><dd class="specifications-list__spec-definition">4 ч</dd></dl></body></html>';
+
+test('parses Kaspi JSON-LD description and visible specifications', () => {
+  const result = parseKaspiProductPage({
+    html,
+    expectedProductId: '105712676',
+    sourceUrl: 'https://kaspi.kz/shop/p/portativnaja-kolonka-lenovo-k3-chernyi-105712676/',
+  });
+  assert.equal(result.title, 'Портативная колонка Lenovo K3 черный');
+  assert.equal(result.brand, 'Lenovo');
+  assert.equal(result.description, 'Усовершенствованный чип BT5.0 & звук.');
+  assert.deepEqual(result.attributes, { Тип: 'стерео', 'Время работы': '4 ч' });
+});
+
+test('rejects a product ID mismatch and non-Kaspi URLs', () => {
+  assert.throws(() => parseKaspiProductPage({ html, expectedProductId: '12345678' }), /ID mismatch/);
+  assert.throws(() => parseKaspiProductPage({ html, expectedProductId: '105712676', sourceUrl: 'https://example.com/product' }), /not an allowed Kaspi/);
+});
