@@ -185,7 +185,7 @@ export const createCatalogImportPreview = async ({ sourcePlatform = 'kaspi', sou
   if (!pool) throw new Error('Catalog database is not configured');
   if (sourcePlatform !== 'kaspi') throw new Error('Only Kaspi source is supported in P0');
   if (!Array.isArray(rows) || !rows.length) throw new Error('rows must be a non-empty array');
-  if (rows.length > 500) throw new Error('Maximum 500 rows per import preview');
+  if (rows.length > 1400) throw new Error('Maximum 1400 rows per import preview');
 
   const [categoryResult, mappingResult] = await Promise.all([
     pool.query('SELECT id,title,slug FROM shop_categories WHERE is_active=true'),
