@@ -102,7 +102,7 @@ const normalizeProduct = (product, offer) => {
 };
 
 export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0 } = {}) => {
-  if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new Error('limit must be between 1 and 50');
+  if (!Number.isInteger(limit) || limit < 1 || limit > 1400) throw new Error('limit must be between 1 and 1400');
   if (!Number.isInteger(page) || page < 0 || page > 1000) throw new Error('page must be between 0 and 1000');
 
   const filtersUrl = new URL(FILTERS_URL);
@@ -123,7 +123,7 @@ export const discoverKaspiMerchantOffers = async ({ limit = 10, page = 0 } = {})
   let productsSeen = 0;
   let pagesFetched = 0;
   let rateLimited = false;
-  const maxDiscoveryPages = Math.min(5, Math.ceil(total / pageSize));
+  const remainingPages = Math.max(0, Math.ceil(total / pageSize) - page);\n  const maxDiscoveryPages = Math.min(remainingPages, Math.max(5, Math.ceil(limit / pageSize)));
 
   for (let currentPage = page; currentPage < page + maxDiscoveryPages && result.length < limit && !rateLimited; currentPage += 1) {
     const searchUrl = new URL(SEARCH_URL);
