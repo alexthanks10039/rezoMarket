@@ -5,7 +5,7 @@ This checklist is the acceptance contract for storefront frontend completion. A 
 ## Automated CI
 - [x] JavaScript syntax check for `script.js` and all top-level `src/*.js`.
 - [x] HTTP client unit tests: headers, JSON success, HTTP errors, 204, malformed payload, network failure.
-- [x] Playwright browser smoke: homepage → product, catalog → category, product → cart, checkout retry after 503.
+- [x] Playwright browser smoke: homepage → product, catalog → category, product → cart, quantity update, item removal and checkout retry after 503.
 - [x] Checkout idempotency unit tests: success, network loss/retry with the same key, invalid success payload and changed basket.
 - [x] Checkout integration: 503 retry with the same idempotency key.
 - [ ] Checkout integration: validation-error rendering and correction flow.
