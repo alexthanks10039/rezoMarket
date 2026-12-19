@@ -34,6 +34,22 @@ This first implementation is transport-agnostic. It does **not** guess Kaspi's p
 
 ### Strongest public-source candidate: Crawloop actor
 - The public `crawloop/kaspi-scraper` description says it accepts `merchantIds` and merchant URLs, reads public Kaspi catalog JSON endpoints, supports product details/specifications/gallery and seller offers, and paginates listings at 12 products per page with a configurable page cap.
+- Its current Actor page explicitly lists “Merchant catalog — All public listings for a Kaspi shop ID” and accepts `merchantIds`, `startUrls`, `productIds`, `scrapeProductDetails`, `scrapeOffers`, `maxOffersPerProduct` (up to 64), and `maxPagesPerQuery` (`0` means until empty). This makes it the first candidate for the full-storefront experiment, ahead of category-only search.
+- The published output schema exposes product `id`, `configSku`, `url`, `title`, `brand`, `images`, `description`, `specifications`, `offers`, and `offersCount`. It does not document a seller-specific `merchantSku` field. `configSku` is a Kaspi configuration/variant identifier and must not be mistaken for REZO's seller SKU.
+- The actor page is explicit that it is unofficial, reads publicly accessible pages, and provides no warranty. Its visible community metrics are still very small (zero rating/reviews and two monthly active users at the time checked); this is an unverified dependency, not a production-grade SLA.
+- Candidate smoke input for REZO's storefront (one run, bounded output, details and offers enabled):
+\`\`\`json
+{
+  "merchantIds": ["398005"],
+  "city": "750000000",
+  "maxItems": 20,
+  "maxPagesPerQuery": 2,
+  "scrapeProductDetails": true,
+  "scrapeOffers": true,
+  "maxOffersPerProduct": 64
+}
+\`\`\`
+- This input is an experiment template taken from the documented fields, not a completed run. If the Actor ignores `merchantIds` unless a merchant URL is also supplied, the fallback is `startUrls` with the exact public storefront URL `https://kaspi.kz/shop/m/398005/products` and the same low caps. Confirm the run's SUMMARY/log and every returned product/offer before trusting the filter.
 - This is a useful implementation reference and a candidate for a controlled coverage experiment, not a production dependency or a verified completeness guarantee. Its page describes a public-data scraper, not a Kaspi-supported seller-catalog API.
 - Acceptance experiment for merchant `398005`: run the merchant-specific input and compare the returned distinct product IDs + merchant SKUs against an authoritative REZO seller-cabinet export/count; sample-check product details and images; confirm every offer has `merchantId=398005`; repeat the scan to test stable pagination and disappearance handling. A capped/failed scan must never mark unseen products as removed.
 - Prefer implementing our own adapter/transport after observing and validating the public response contract. Do not copy third-party source code or depend on undocumented behavior without a separate license and operational review.
@@ -70,11 +86,12 @@ This first implementation is transport-agnostic. It does **not** guess Kaspi's p
 - This one-product test is a schema/ownership smoke test only. It does not test catalog discovery or completeness.
 
 ### Candidate comparison and experiment order
-1. Test Yadroo first with `merchantId=398005`, a known REZO category, Almaty city, and a deliberately low item cap for the first smoke test. Inspect its `SUMMARY`, product rows, and seller offers.
-2. Test Crawloop separately with `merchantIds=["398005"]` and the exact merchant storefront URL. Confirm whether its output actually includes a seller offer row and seller SKU, not merely a shared product card.
-3. For both, compare distinct `(productId, merchantSku)` pairs against an authoritative count/list from the REZO seller cabinet. Check multiple categories and repeat scans.
-4. If the actor exposes only the Kaspi product ID and offers but not merchant SKU, do not silently use the product ID as a seller SKU. Keep it as a provisional identity requiring reconciliation.
-5. A successful sample run proves connectivity and field shape only. It does not prove complete catalog coverage.
+1. Test Crawloop first with `merchantIds=["398005"]`, Almaty, `maxItems=20`, `maxPagesPerQuery=2`, details and offers enabled. Inspect run logs/SUMMARY, product rows, seller offers, and whether the exact storefront URL is needed.
+2. Check whether every row is genuinely from REZO and whether the output provides a REZO seller SKU. `configSku` is not an acceptable substitute.
+3. Test Yadroo on the known product `120476063` with `myMerchantId=398005` as a separate seller-presence and data-quality check.
+4. Compare distinct product IDs and verified seller SKUs against an authoritative count/list from the REZO seller cabinet. Repeat the full scan and inspect stable pagination.
+5. If the actors expose only Kaspi product IDs/config SKUs and no merchant SKU, do not silently use those as a seller SKU. Keep identity provisional and block production publication until a safe reconciliation source is found.
+6. A successful sample run proves connectivity and field shape only. It does not prove complete catalog coverage.
 
 ### Current decision
 `398005` is now the configured merchant identity candidate. No live transport is accepted yet. The next experiment must test public storefront discovery against several known REZO listings and compare coverage with the seller cabinet's authoritative product count. Never infer absence/removal from a partial search result.
