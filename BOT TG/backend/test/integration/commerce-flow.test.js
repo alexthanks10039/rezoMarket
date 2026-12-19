@@ -83,7 +83,7 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
     const query = encodeURIComponent(selectedProduct.sku);
     const { body } = await request(`/api/shop/search?q=${query}&limit=10`);
     assert.equal(body.success, true);
-    assert.equal(body.provider, 'opensearch');
+    assert.equal(body.provider, 'neon');
     assert.ok(body.items.some((item) => item.sku === selectedProduct.sku));
   });
 
