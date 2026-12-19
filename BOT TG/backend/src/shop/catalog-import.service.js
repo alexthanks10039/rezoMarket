@@ -406,7 +406,7 @@ export const createKaspiXmlImportPreview = async ({ parsed, sourceUrl = null, op
         const existing = await client.query(
           `SELECT p.id FROM product_channel_listings l
            JOIN shop_products p ON p.id=l.product_id
-           WHERE l.channel_id='kaspi' AND (l.external_product_id=$1 OR l.external_sku=$2)
+           WHERE l.channel_id='kaspi' AND l.external_product_id=$1
            LIMIT 1`,
           [identity, sku],
         );
