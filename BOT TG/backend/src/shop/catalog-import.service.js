@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { pool } from './db.js';
+import { discoverKaspiMerchantOffers } from './integrations/kaspi/public-client.js';
 
 const normalizeKey = (value) => String(value || '').trim().toLocaleLowerCase('ru-RU');
 const parseJsonObject = (value) => {
@@ -315,4 +316,40 @@ export const approveCatalogImportBatch = async (batchId, { operator = 'admin' } 
   } finally {
     client.release();
   }
+};
+
+
+/**
+ * Server-side only entry point: data is fetched from Kaspi here, never accepted
+ * from a browser payload. The public preview endpoint must call this function.
+ */
+export const createKaspiCatalogImportPreview = async ({ limit = 10, operator = 'admin' } = {}) => {
+  const snapshot = await discoverKaspiMerchantOffers({ limit });
+  if (!snapshot.offers.length) throw new Error('Kaspi returned no verified REZO offers for this preview');
+  for (const row of snapshot.offers) {
+    if (row.merchantId !== '398005' || row.ownershipVerified !== true
+      || String(row.rawOffer?.merchantId || '') !== '398005'
+      || !row.merchantSku || String(row.rawOffer?.merchantSku || '') !== row.merchantSku) {
+      throw new Error('Kaspi server-side ownership verification failed; preview blocked');
+    }
+  }
+  const batch = await createCatalogImportPreview({
+    sourcePlatform: 'kaspi',
+    sourceUrl: 'https://kaspi.kz/shop/m/398005/products',
+    rows: snapshot.offers,
+    operator,
+  });
+  return {
+    ...batch,
+    discovery: {
+      merchantId: snapshot.merchantId,
+      cityId: snapshot.cityId,
+      catalogTotal: snapshot.catalogTotal,
+      pageSize: snapshot.pageSize,
+      productsSeen: snapshot.productsSeen,
+      verifiedOffers: snapshot.offers.length,
+      rejected: snapshot.rejected,
+      completeCatalog: false,
+    },
+  };
 };
