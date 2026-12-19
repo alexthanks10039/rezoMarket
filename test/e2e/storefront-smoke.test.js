@@ -116,9 +116,11 @@ test('category page loads its product list and filter form', async () => {
   try {
     await page.getByRole('link', { name: 'Каталог' }).first().click();
     await page.getByRole('heading', { name: 'Каталог REZO MARKET' }).waitFor();
-    await page.locator('.catalog-sidebar').getByText(category.title).waitFor();
-    await page.locator('.catalog-product-grid').getByRole('heading', { name: product.title }).waitFor();
-    assert.ok(await page.locator('[data-catalog-filters]').count());
+    const categoryLink = page.locator('.catalog-sidebar').getByRole('link', { name: new RegExp(category.title) });
+    await categoryLink.click();
+    await page.getByRole('heading', { name: new RegExp(category.title) }).waitFor();
+    await page.locator('[data-product-grid]').getByRole('heading', { name: product.title }).waitFor();
+    assert.ok(await page.locator('[data-category-filter]').count());
   } finally {
     await context.close();
   }
