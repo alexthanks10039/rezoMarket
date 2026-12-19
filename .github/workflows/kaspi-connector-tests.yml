@@ -31,6 +31,7 @@ on:
       - 'BOT TG/backend/src/shop/integrations/kaspi/**'
       - 'BOT TG/backend/test/unit/kaspi-merchant-catalog.test.js'
       - 'BOT TG/backend/test/unit/kaspi-import-guard.test.js'
+      - 'BOT TG/backend/test/unit/admin-auth.test.js'
       - 'BOT TG/backend/test/unit/kaspi-public-client.test.js'
       - 'BOT TG/backend/src/shop/catalog-import.service.js'
       - 'BOT TG/backend/src/shop/kaspi-single-product-import.service.js'
