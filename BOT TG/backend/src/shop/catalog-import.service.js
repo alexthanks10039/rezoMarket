@@ -67,34 +67,34 @@ const decodeXml = (value) => String(value || '')
   .replace(/&apos;/g, "'").replace(/&amp;/g, '&');
 
 const xmlText = (source, tag) => {
-  const match = source.match(new RegExp('<' + tag + '(?:\\s[^>]*)?>([\\s\\S]*?)<\\/' + tag + '>', 'i'));
+  const match = source.match(new RegExp('<' + tag + '(?:\s[^>]*)?>([\s\S]*?)<\/' + tag + '>', 'i'));
   return match ? decodeXml(match[1].replace(/<[^>]+>/g, '').trim()) : '';
 };
 
 const xmlAttributes = (source) => Object.fromEntries(
-  [...String(source || '').matchAll(/([\\w:-]+)\\s*=\\s*"([^"]*)"/g)].map((match) => [match[1], decodeXml(match[2])]),
+  [...String(source || '').matchAll(/([\w:-]+)\s*=\s*"([^"]*)"/g)].map((match) => [match[1], decodeXml(match[2])]),
 );
 
 export const parseKaspiXmlFeed = (xml) => {
   if (typeof xml !== 'string' || !xml.trim()) throw new Error('XML feed is empty');
   if (xml.length > 5 * 1024 * 1024) throw new Error('XML feed exceeds 5 MB');
   if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Error('DOCTYPE and custom XML entities are not allowed');
-  if (!/<kaspi_catalog\\b/i.test(xml)) throw new Error('Invalid Kaspi XML: kaspi_catalog root not found');
+  if (!/<kaspi_catalog\b/i.test(xml)) throw new Error('Invalid Kaspi XML: kaspi_catalog root not found');
   const merchantId = xmlText(xml, 'merchantid') || xmlText(xml, 'company');
   if (!merchantId) throw new Error('Kaspi merchantid/company is missing');
-  const offers = [...xml.matchAll(/<offer\\b([^>]*)>([\\s\\S]*?)<\\/offer>/gi)];
+  const offers = [...xml.matchAll(/<offer\b([^>]*)>([\s\S]*?)<\/offer>/gi)];
   if (!offers.length) throw new Error('Kaspi XML contains no offers');
   const rows = offers.map((match) => {
     const attrs = xmlAttributes(match[1]);
     const body = match[2];
     const sku = String(attrs.sku || '').trim();
-    const availabilityNodes = [...body.matchAll(/<availability\\b([^>]*)\\/?\\s*>/gi)].map((item) => xmlAttributes(item[1]));
+    const availabilityNodes = [...body.matchAll(/<availability\b([^>]*)\/?\s*>/gi)].map((item) => xmlAttributes(item[1]));
     const availableNodes = availabilityNodes.filter((item) => item.available === 'yes');
     const stockValues = availableNodes.map((item) => Number(item.stockCount)).filter((value) => Number.isFinite(value) && value >= 0);
     const stockQuantity = availableNodes.length
       ? (stockValues.length ? Math.round(stockValues.reduce((sum, value) => sum + value, 0)) : 0)
       : 0;
-    const cityPrices = [...body.matchAll(/<cityprice\\b([^>]*)>([\\s\\S]*?)<\\/cityprice>/gi)].map((item) => ({
+    const cityPrices = [...body.matchAll(/<cityprice\b([^>]*)>([\s\S]*?)<\/cityprice>/gi)].map((item) => ({
       attrs: xmlAttributes(item[1]), price: Number(decodeXml(item[2]).trim()),
     })).filter((item) => Number.isFinite(item.price) && item.price > 0);
     const selectedPrice = cityPrices.find((item) => item.attrs.cityId === '750000000') || cityPrices[0];
@@ -124,8 +124,9 @@ export const parseKaspiXmlFeed = (xml) => {
   for (const row of rows) {
     if (row.source_external_id && unique.has(row.source_external_id)) row.duplicate_in_feed = true;
     if (row.source_external_id) unique.add(row.source_external_id);
+    if (row.duplicate_in_feed) row.raw.duplicate_in_feed = true;
   }
-  return { merchantId, feedDate: xml.match(/<kaspi_catalog\\b[^>]*\\bdate="([^"]+)"/i)?.[1] || null, rows };
+  return { merchantId, feedDate: xml.match(/<kaspi_catalog\b[^>]*\bdate="([^"]+)"/i)?.[1] || null, rows };
 };
 
 const normalizeRow = (row, rowNumber, categoryMap, categories) => {
