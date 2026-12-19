@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { discoverMerchantCatalog, assertCompleteMerchantSnapshot } from '../src/shop/integrations/kaspi/merchant-catalog.js';
+import { discoverMerchantCatalog, assertCompleteMerchantSnapshot } from '../../src/shop/integrations/kaspi/merchant-catalog.js';
 
 test('keeps only offers belonging to configured merchant', async () => {
   const snapshot = await discoverMerchantCatalog({
