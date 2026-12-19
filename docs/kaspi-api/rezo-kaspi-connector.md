@@ -22,6 +22,10 @@ This first implementation is transport-agnostic. It does **not** guess Kaspi's p
 
 ## Research findings (2026-12-19)
 ### Official Kaspi Shop API
+- The official Kaspi Partner Guide says the Shop API is used to add products and process/read orders; it does not document a general endpoint to enumerate a seller's entire active catalog. Sources: [API overview](https://guide.kaspi.kz/partner/ru/shop/api/general/q3193), [product import schema](https://guide.kaspi.kz/partner/ru/shop/api/goods/q3223), [product creation](https://guide.kaspi.kz/partner/ru/shop/api/goods/q3219).
+- The documented `GET /shop/api/v2/masterproducts/{id}/merchantProduct` resolves a seller product from a known order/master-product context; it is not a catalog discovery endpoint. Source: [merchant product from order](https://guide.kaspi.kz/partner/ru/shop/api/orders/q3208).
+- Therefore the official API documentation currently does not establish a supported full-catalog read path. Seller-cabinet XLSX/XML export remains the official documented way to download own catalog/price-list data: [Kaspi price-list download](https://guide.kaspi.kz/partner/ru/shop/goods/price_list/q4025).
+
 - Public partner documentation describes API capabilities for adding products and processing/reading order data, but does not document a general endpoint to enumerate the seller's complete active catalog.
 - The documented `GET /shop/api/v2/masterproducts/{id}/merchantProduct` resolves a seller product from a known order/master-product context; it is not a catalog discovery endpoint.
 - Therefore the official API documentation currently does not establish a supported full-catalog read path.
