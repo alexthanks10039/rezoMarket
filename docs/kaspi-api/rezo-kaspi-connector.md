@@ -14,9 +14,25 @@ This first implementation is transport-agnostic. It does **not** guess Kaspi's p
 - Raw product and offer payloads are retained for later audit.
 - Unit tests cover merchant isolation and incomplete pagination.
 
-## Required environment
-- `KASPI_MERCHANT_ID`: exact REZO seller ID, verified by the shop owner.
-- A transport implementing `fetchPage({ cursor, page, pageSize, merchantId, signal })` and returning `{ items, nextCursor, hasMore }`.
+## Verified REZO merchant reference
+- Merchant storefront URL supplied by the owner: `https://kaspi.kz/shop/m/398005/products`.
+- `KASPI_MERCHANT_ID=398005` is the merchant identifier embedded in that storefront route.
+- A product offer URL supplied from the same storefront contains `productCode=120476063`, `masterSku=120476063`, and `merchantSku=120476063_201890721`. These are separate identifiers and must not be collapsed into one field.
+- The `sessionId` query parameter is session/tracking context, not part of the merchant identity; do not persist it.
+
+## Research findings (2026-12-19)
+### Official Kaspi Shop API
+- Public partner documentation describes API capabilities for adding products and processing/reading order data, but does not document a general endpoint to enumerate the seller's complete active catalog.
+- The documented `GET /shop/api/v2/masterproducts/{id}/merchantProduct` resolves a seller product from a known order/master-product context; it is not a catalog discovery endpoint.
+- Therefore the official API documentation currently does not establish a supported full-catalog read path.
+
+### Public storefront/search discovery lead
+- Third-party Kaspi scraper documentation exposes a `merchantId` filter mapped to Kaspi's `:allMerchants:<id>` search facet. This is evidence that public product-search results can be filtered by seller ID; it is **not** proof that every product in a seller's storefront can be enumerated.
+- Another public scraper documents seller-profile URLs and search/category pagination constraints, but does not establish support for the `/shop/m/{id}/products` route as a complete, unbounded catalog feed.
+- Search-based discovery may omit products outside the traversed categories/search result pages. It cannot pass the completeness gate until a full inventory count and pagination behavior are independently verified.
+
+### Current decision
+`398005` is now the configured merchant identity candidate. No live transport is accepted yet. The next experiment must test public storefront discovery against several known REZO listings and compare coverage with the seller cabinet's authoritative product count. Never infer absence/removal from a partial search result.
 
 No credentials or merchant IDs should be committed to Git.
 
