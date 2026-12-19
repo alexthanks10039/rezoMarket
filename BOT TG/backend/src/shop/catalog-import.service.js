@@ -302,6 +302,11 @@ export const approveCatalogImportBatch = async (batchId, { operator = 'admin' } 
     if (!batch) throw new Error('Import batch not found');
     if (batch.status !== 'preview') throw new Error('Only a preview batch can be approved');
     const rowResult = await client.query('SELECT * FROM catalog_import_rows WHERE batch_id=$1 ORDER BY row_number FOR UPDATE', [batchId]);
+    if (String(batch.source_url || '').startsWith('kaspi-feed://')) {
+      const counts = await approveKaspiXmlImportBatch(client, batch, rowResult, operator);
+      await client.query('COMMIT');
+      return getCatalogImportBatch(batchId);
+    }
     let imported = 0, updated = 0, skipped = 0;
     for (const record of rowResult.rows) {
       const item = record.normalized_payload || {};
@@ -441,7 +446,7 @@ const approveKaspiXmlImportBatch = async (client, batch, rowResult, operator) =>
   if (!merchantId) throw new Error('Kaspi merchant identity is missing from this batch');
   const validRows = rowResult.rows.filter((record) => ['create', 'update'].includes(record.action) && !(record.errors || []).length);
   if (!validRows.length) throw new Error('No valid Kaspi XML rows to import');
-  const importedSkus = [];
+  const importedSkus = rowResult.rows.map((record) => record.source_external_id).filter(Boolean);
   let imported = 0, updated = 0, skipped = rowResult.rows.length - validRows.length;
   for (const record of validRows) {
     const item = record.normalized_payload || {};
@@ -495,13 +500,12 @@ const approveKaspiXmlImportBatch = async (client, batch, rowResult, operator) =>
          last_source_snapshot=EXCLUDED.last_source_snapshot,
          updated_at=now()
        RETURNING id`,
-      [productId, externalKey, sku, item.title, JSON.stringify(item.attributes || {}), item.price, item.availability ? 'published' : 'out_of_stock', JSON.stringify(item.raw || item)],
+      [productId, externalKey, sku, item.title, JSON.stringify({ ...(item.attributes || {}), availability: item.availability, preOrder: item.preOrder, storeIds: item.storeIds }), item.price, 'published', JSON.stringify(item.raw || item)],
     );
     await client.query(
       'INSERT INTO product_source_observations(listing_id,import_batch_id,price,currency,stock_quantity,snapshot) VALUES($1,$2,$3,\'KZT\',$4,$5::jsonb)',
       [listing.rows[0].id, batch.id, item.price, item.stockQuantity, JSON.stringify(item.raw || item)],
     );
-    importedSkus.push(sku);
     await client.query("UPDATE catalog_import_rows SET action='imported',matched_product_id=$2 WHERE id=$1", [record.id, productId]);
   }
 
