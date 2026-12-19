@@ -322,6 +322,108 @@ export const approveCatalogImportBatch = async (batchId, { operator = 'admin' } 
 };
 
 
+export const createKaspiCatalogImportJob = async ({ limit = 10, includeDetails = true, operator = 'admin' } = {}) => {
+  if (!pool) throw new Error('Catalog database is not configured');
+  const maxLimit = includeDetails ? 10 : 12;
+  if (!Number.isInteger(limit) || limit < 1 || limit > maxLimit) {
+    throw new Error('limit must be between 1 and ' + maxLimit);
+  }
+  const id = `kaspi_job_${randomUUID()}`;
+  const result = await pool.query(
+    `INSERT INTO kaspi_catalog_import_jobs
+      (id,merchant_id,city_id,status,next_page,product_offset,sample_limit,include_details,stats)
+     VALUES($1,'398005','750000000','ready',0,0,$2,$3,$4::jsonb)
+     RETURNING *`,
+    [id, limit, includeDetails, JSON.stringify({ operator })],
+  );
+  return result.rows[0];
+};
+
+export const getKaspiCatalogImportJob = async (jobId) => {
+  if (!pool) throw new Error('Catalog database is not configured');
+  const result = await pool.query(
+    'SELECT * FROM kaspi_catalog_import_jobs WHERE id=$1 LIMIT 1',
+    [String(jobId || '')],
+  );
+  return result.rows[0] || null;
+};
+
+export const runKaspiCatalogImportJob = async (jobId, { operator = 'admin' } = {}) => {
+  if (!pool) throw new Error('Catalog database is not configured');
+  const claimed = await pool.query(
+    `UPDATE kaspi_catalog_import_jobs
+     SET status='running',last_error=NULL,updated_at=now()
+     WHERE id=$1 AND status IN ('ready','waiting_rate_limit')
+       AND (retry_at IS NULL OR retry_at <= now())
+     RETURNING *`,
+    [String(jobId || '')],
+  );
+  if (!claimed.rows[0]) {
+    const existing = await getKaspiCatalogImportJob(jobId);
+    if (!existing) throw new Error('Kaspi import job not found');
+    const error = new Error(existing.status === 'running'
+      ? 'Kaspi import job is already running'
+      : existing.status === 'completed'
+        ? 'Kaspi import job is already completed'
+        : existing.retry_at && new Date(existing.retry_at) > new Date()
+          ? 'Kaspi retry cooldown has not expired'
+          : 'Kaspi import job cannot be resumed from its current status');
+    if (existing.status === 'waiting_rate_limit' && existing.retry_at) {
+      error.status = 429;
+      error.retryAt = existing.retry_at;
+      error.retryAfterMs = Math.max(0, new Date(existing.retry_at).getTime() - Date.now());
+    }
+    throw error;
+  }
+
+  const job = claimed.rows[0];
+  try {
+    const batch = await createKaspiCatalogImportPreview({
+      limit: Number(job.sample_limit),
+      page: Number(job.next_page),
+      productOffset: Number(job.product_offset),
+      includeDetails: job.include_details === true,
+      operator,
+    });
+    const cursor = batch.discovery.nextCursor;
+    const status = batch.discovery.hasMore ? 'ready' : 'completed';
+    const updated = await pool.query(
+      `UPDATE kaspi_catalog_import_jobs
+       SET status=$2,next_page=$3,product_offset=$4,last_batch_id=$5,
+           retry_at=NULL,stats=$6::jsonb,updated_at=now(),
+           completed_at=CASE WHEN $2='completed' THEN now() ELSE NULL END
+       WHERE id=$1 RETURNING *`,
+      [job.id, status, cursor.page, cursor.productOffset, batch.id, JSON.stringify({
+        operator,
+        catalogTotal: batch.discovery.catalogTotal,
+        pageSize: batch.discovery.pageSize,
+        verifiedOffers: batch.discovery.verifiedOffers,
+        lastBatchId: batch.id,
+      })],
+    );
+    return { job: updated.rows[0], batch };
+  } catch (error) {
+    if (error.status === 429 && error.resume) {
+      const retryAt = error.retryAt || new Date(Date.now() + (error.retryAfterMs || 60000)).toISOString();
+      await pool.query(
+        `UPDATE kaspi_catalog_import_jobs
+         SET status='waiting_rate_limit',next_page=$2,product_offset=$3,
+             retry_at=$4,last_error=$5,updated_at=now()
+         WHERE id=$1`,
+        [job.id, error.resume.page, error.resume.productOffset, retryAt, error.message],
+      );
+      error.jobId = job.id;
+    } else {
+      await pool.query(
+        `UPDATE kaspi_catalog_import_jobs SET status='failed',last_error=$2,updated_at=now() WHERE id=$1`,
+        [job.id, String(error.message || 'Kaspi import job failed').slice(0, 1000)],
+      );
+    }
+    throw error;
+  }
+};
+
+
 /**
  * Server-side only entry point: data is fetched from Kaspi here, never accepted
  * from a browser payload. The public preview endpoint must call this function.
@@ -363,8 +465,9 @@ export const createKaspiCatalogImportPreview = async ({ limit = 10, page = 0, pr
       page: snapshot.page,
       productOffset: snapshot.resume?.productOffset ?? 0,
       pageSize: snapshot.pageSize,
-      nextPage: snapshot.page + snapshot.pagesFetched,
-      hasMore: snapshot.page + snapshot.pagesFetched < Math.ceil(snapshot.catalogTotal / snapshot.pageSize),
+      nextPage: snapshot.resume?.page ?? (snapshot.page + snapshot.pagesFetched),
+      nextCursor: snapshot.resume || { page: snapshot.page + snapshot.pagesFetched, productOffset: 0 },
+      hasMore: (snapshot.resume?.page ?? (snapshot.page + snapshot.pagesFetched)) < Math.ceil(snapshot.catalogTotal / snapshot.pageSize),
       productsSeen: snapshot.productsSeen,
       verifiedOffers: snapshot.offers.length,
       rejected: snapshot.rejected,
