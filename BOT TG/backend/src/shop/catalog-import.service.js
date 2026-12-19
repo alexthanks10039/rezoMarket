@@ -460,7 +460,7 @@ const approveKaspiXmlImportBatch = async (client, batch, rowResult, operator) =>
     let productId = record.matched_product_id;
     if (!productId) {
       const found = await client.query(
-        "SELECT p.id FROM product_channel_listings l JOIN shop_products p ON p.id=l.product_id WHERE l.channel_id='kaspi' AND (l.external_product_id=$1 OR l.external_sku=$2) LIMIT 1 FOR UPDATE OF p",
+        "SELECT p.id FROM product_channel_listings l JOIN shop_products p ON p.id=l.product_id WHERE l.channel_id='kaspi' AND (l.external_product_id=$1 OR (l.external_product_id IS NULL AND l.external_sku=$2)) LIMIT 1 FOR UPDATE OF p",
         [externalKey, sku],
       );
       productId = found.rows[0]?.id || null;
@@ -518,7 +518,7 @@ const approveKaspiXmlImportBatch = async (client, batch, rowResult, operator) =>
        AND split_part(l.external_product_id,':',1)=$1
        AND NOT (l.external_product_id = ANY($2::text[]))
      RETURNING p.id`,
-    [merchantId, importedSkus.map((sku) => `${merchantId}:${sku}`)],
+    [merchantId, importedSkus],
   );
   const counts = { ...(batch.counts || {}), imported, updated, skipped, deactivatedMissing: missing.rowCount };
   await client.query(
