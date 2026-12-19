@@ -22,7 +22,7 @@ fi
 psql --username "$SVET_DB_USER" --dbname "$SVET_DB_NAME" -v ON_ERROR_STOP=1 <<'SQL'
 CREATE TABLE IF NOT EXISTS public.shop_schema_migrations (
   name text PRIMARY KEY,
-  checksum text NOT NULL CHECK (checksum ~ '^[a-f0-9]{64}
+  checksum text NOT NULL CHECK (length(checksum) = 64 AND checksum !~ '[^a-f0-9]'),
   applied_at timestamptz NOT NULL DEFAULT now()
 );
 SQL
