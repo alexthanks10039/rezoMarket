@@ -401,18 +401,20 @@ export const createKaspiXmlImportPreview = async ({ parsed, sourceUrl = null, op
       if (identity && seen.has(identity)) {
         action = 'duplicate';
         errors.push('duplicate_in_import_file');
-      } else if (identity) {
-        seen.add(identity);
-        const existing = await client.query(
-          `SELECT p.id FROM product_channel_listings l
-           JOIN shop_products p ON p.id=l.product_id
-           WHERE l.channel_id='kaspi' AND l.external_product_id=$1
-           LIMIT 1`,
-          [identity],
-        );
-        if (existing.rows[0]) {
-          action = 'update';
-          matchedProductId = existing.rows[0].id;
+      } else {
+        if (identity) seen.add(identity);
+        if (!errors.length && identity) {
+          const existing = await client.query(
+            `SELECT p.id FROM product_channel_listings l
+             JOIN shop_products p ON p.id=l.product_id
+             WHERE l.channel_id='kaspi' AND l.external_product_id=$1
+             LIMIT 1`,
+            [identity],
+          );
+          if (existing.rows[0]) {
+            action = 'update';
+            matchedProductId = existing.rows[0].id;
+          }
         }
       }
       counts[action] = (counts[action] || 0) + 1;
