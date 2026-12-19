@@ -1,4 +1,4 @@
-name: Kaspi product page probe
+name: Kaspi product detail dry run
 
 on:
   workflow_dispatch:
@@ -6,14 +6,16 @@ on:
     branches:
       - feature/rezo-kaspi-connector-p0
     paths:
+      - 'BOT TG/backend/src/shop/integrations/kaspi/product-page.js'
+      - 'BOT TG/backend/scripts/kaspi-product-detail-dry-run.mjs'
+      - 'BOT TG/backend/test/unit/kaspi-product-page.test.js'
       - '.github/workflows/kaspi-product-page-probe.yml'
-      - 'BOT TG/backend/scripts/kaspi-product-page-probe.mjs'
 
 permissions:
   contents: read
 
 jobs:
-  product-page-probe:
+  product-detail-dry-run:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -21,6 +23,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Probe one public product page (read-only)
+      - name: Run parser unit tests
         working-directory: BOT TG/backend
-        run: node scripts/kaspi-product-page-probe.mjs
+        run: node --test test/unit/kaspi-product-page.test.js
+      - name: Fetch one public product page (read-only)
+        working-directory: BOT TG/backend
+        run: node scripts/kaspi-product-detail-dry-run.mjs
