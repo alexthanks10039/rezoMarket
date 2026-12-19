@@ -376,6 +376,7 @@ export const listAdminAnalytics = async () => {
     pool.query(
       `SELECT event_type,COUNT(*)::int AS total
        FROM shop_analytics_events
+       WHERE created_at >= now() - interval '30 days'
        GROUP BY event_type ORDER BY total DESC`
     ),
     pool.query(
@@ -384,7 +385,8 @@ export const listAdminAnalytics = async () => {
         COUNT(*) FILTER (WHERE event_type IN ('product_view','product_viewed'))::int AS product_views,
         COUNT(*) FILTER (WHERE event_type IN ('add_to_cart','cart_add'))::int AS add_to_cart,
         COUNT(*) FILTER (WHERE event_type IN ('selection_request','selection_requested','selection_form_submitted'))::int AS selection_requests
-       FROM shop_analytics_events`
+       FROM shop_analytics_events
+       WHERE created_at >= now() - interval '30 days'`
     )
   ]);
   return { totals: totals.rows[0] || { events: 0, sessions: 0, product_views: 0, add_to_cart: 0, selection_requests: 0 }, events: groups.rows };
