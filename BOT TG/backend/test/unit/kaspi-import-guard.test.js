@@ -30,7 +30,7 @@ test('rejects an offer without explicit ownership verification', () => {
 
 test('does not treat generic sku as merchantSku', () => {
   const result = validateKaspiImportRow({ ...validRow, merchantSku: undefined, sku: '120476063_201890721' }, '398005');
-  assert.ok(result.errors.includes('kaspi_merchant_sku_missing'));
+  assert.ok(result.errors.includes('kaspi_merchant_sku_missing_or_mismatch'));
 });
 
 test('requires a Kaspi product ID separately from seller SKU', () => {
