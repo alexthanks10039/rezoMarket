@@ -1,0 +1,69 @@
+name: REZO MARKET database quality
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - feat/p0-database-integrity-100
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rezo-market-database-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  postgres-schema:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: rezo_market_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d rezo_market_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      APPLY_SHOP_MIGRATIONS: "true"
+      SVET_DB_USER: postgres
+      SVET_DB_NAME: rezo_market_test
+      SHOP_MIGRATIONS_DIR: ${{ github.workspace }}/database/migrations
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: rezo_market_test
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/rezo_market_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: BOT TG/backend/package-lock.json
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Install backend dependencies
+        working-directory: BOT TG/backend
+        run: npm ci
+      - name: Apply all migrations to a clean PostgreSQL database
+        run: bash infra/postgres/initdb/02-apply-shop-migrations.sh
+      - name: Verify migration rerun and checksum protection
+        run: bash infra/postgres/initdb/02-apply-shop-migrations.sh
+      - name: Run live PostgreSQL schema and integrity tests
+        working-directory: BOT TG/backend
+        run: node --test test/integration/database-schema.test.js
+      - name: Run backend unit regression tests
+        working-directory: BOT TG/backend
+        run: npm run test:unit
