@@ -444,7 +444,7 @@ test('admin editor session exposes only permitted CMS module', async () => {
       modalBody: Boolean(document.querySelector('[data-admin-modal-body]')),
       modalClass: document.querySelector('[data-admin-backdrop]')?.className || null,
     }));
-    assert.ok(adminDiagnostics.status?.includes('роль: editor'), JSON.stringify(adminDiagnostics));
+    assert.ok(adminDiagnostics.status?.includes('Роль: editor'), JSON.stringify(adminDiagnostics));
     const visibleModules = await page.locator('.admin-p2-card:not([hidden])').count();
     assert.equal(visibleModules, 1);
     assert.equal(await page.locator('[data-page-form]').count(), 1);
