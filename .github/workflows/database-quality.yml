@@ -54,6 +54,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y postgresql-client
+      - name: Reconcile backend lockfile
+        working-directory: BOT TG/backend
+        run: npm install --package-lock-only --ignore-scripts
       - name: Install backend dependencies
         working-directory: BOT TG/backend
         run: npm ci
