@@ -361,6 +361,40 @@ export const listAdminOrders = async ({ status = null, limit = 100 } = {}) => {
   return result.rows;
 };
 
+export const getAdminOrderById = async (id) => {
+  if (!pool) return null;
+  const result = await pool.query(
+    `SELECT o.id,o.customer_name,o.phone,o.email,o.city,o.address,o.contact_method,
+      o.delivery_method,o.comment,o.status,o.currency,o.total_amount,o.source,o.metadata,o.created_at,o.updated_at,
+      COALESCE(json_agg(json_build_object(
+        'id',oi.id,'productId',oi.product_id,'title',oi.title,'sku',oi.sku,
+        'price',oi.unit_price,'quantity',oi.quantity,'metadata',oi.metadata
+      )) FILTER (WHERE oi.id IS NOT NULL), '[]'::json) AS items
+     FROM shop_orders o
+     LEFT JOIN shop_order_items oi ON oi.order_id=o.id
+     WHERE o.id=$1
+     GROUP BY o.id
+     LIMIT 1`,
+    [id]
+  );
+  return result.rows[0] || null;
+};
+
+export const updateAdminOrderCommerceMetadata = async (id, commerceMetadata = {}, status = null) => {
+  if (!pool) return null;
+  const result = await pool.query(
+    `UPDATE shop_orders
+     SET metadata=metadata || $2::jsonb,
+         status=COALESCE($3::text,status),
+         updated_at=now()
+     WHERE id=$1
+     RETURNING id`,
+    [id, JSON.stringify(commerceMetadata), status]
+  );
+  if (!result.rowCount) return null;
+  return getAdminOrderById(id);
+};
+
 export const updateAdminOrderStatus = async (id, status) => {
   if (!pool) return null;
   const result = await pool.query(
