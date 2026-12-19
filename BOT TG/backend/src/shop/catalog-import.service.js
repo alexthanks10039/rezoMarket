@@ -405,6 +405,26 @@ export const runKaspiCatalogImportJob = async (jobId, { operator = 'admin' } = {
     );
     return { job: updated.rows[0], batch };
   } catch (error) {
+    if (error.emptyDiscovery) {
+      const cursor = error.emptyDiscovery.resume;
+      const status = error.emptyDiscovery.hasMore ? 'ready' : 'completed';
+      const updated = await pool.query(
+        `UPDATE kaspi_catalog_import_jobs
+         SET status=$2,next_page=$3,product_offset=$4,lease_expires_at=NULL,
+             stats=$5::jsonb,updated_at=now(),
+             completed_at=CASE WHEN $2='completed' THEN now() ELSE NULL END
+         WHERE id=$1 RETURNING *`,
+        [job.id, status, cursor.page, cursor.productOffset, JSON.stringify({
+          operator,
+          catalogTotal: error.emptyDiscovery.catalogTotal,
+          pageSize: error.emptyDiscovery.pageSize,
+          productsSeen: error.emptyDiscovery.productsSeen,
+          rejected: error.emptyDiscovery.rejected,
+          lastBatchId: job.last_batch_id,
+        })],
+      );
+      return { job: updated.rows[0], batch: null, message: 'No verified offers in this segment; checkpoint advanced safely.' };
+    }
     if (error.status === 429 && error.resume) {
       const retryAt = error.retryAt || new Date(Date.now() + (error.retryAfterMs || 60000)).toISOString();
       await pool.query(
@@ -444,7 +464,18 @@ export const createKaspiCatalogImportPreview = async ({ limit = 10, page = 0, pr
     error.resume = snapshot.resume;
     throw error;
   }
-  if (!snapshot.offers.length) throw new Error('Kaspi returned no verified REZO offers for this preview');
+  if (!snapshot.offers.length) {
+    const error = new Error('Kaspi returned no verified REZO offers for this preview');
+    error.emptyDiscovery = {
+      resume: snapshot.resume,
+      catalogTotal: snapshot.catalogTotal,
+      pageSize: snapshot.pageSize,
+      hasMore: (snapshot.resume?.page ?? (snapshot.page + snapshot.pagesFetched)) < Math.ceil(snapshot.catalogTotal / snapshot.pageSize),
+      productsSeen: snapshot.productsSeen,
+      rejected: snapshot.rejected,
+    };
+    throw error;
+  }
   for (const row of snapshot.offers) {
     if (row.merchantId !== '398005' || row.ownershipVerified !== true
       || String(row.rawOffer?.merchantId || '') !== '398005'
