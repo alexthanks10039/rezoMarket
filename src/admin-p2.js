@@ -44,7 +44,7 @@ export const mountAdminP2 = async (body, adminRequest) => {
           <label>Содержимое<textarea name="content" rows="6" maxlength="50000"></textarea></label>
           <div class="admin-inline"><label>SEO title<input name="seo_title" maxlength="200"></label><label>SEO description<input name="seo_description" maxlength="500"></label></div>
           <div class="admin-actions"><button class="button button-primary" type="submit">Сохранить страницу</button><button class="button button-secondary" type="button" data-page-reset>Новая страница</button></div>
-        </form><div data-admin-pages>Загрузка страниц…</div>`)}
+        </form><div data-admin-pages>Загрузка страниц…</div><div data-page-versions></div>`)}
       ${card('Каналы продаж', `<div data-admin-channels>Загрузка каналов…</div>`)}
       ${card('Заявки на подбор', `<div data-admin-selection-requests>Загрузка заявок…</div>`)}
       ${card('Аналитика за 30 дней', `<div data-admin-analytics>Загрузка аналитики…</div>`)}
@@ -114,12 +114,29 @@ export const mountAdminP2 = async (body, adminRequest) => {
     for(const field of ['company_name','phone','whatsapp','telegram','email','manager_name','address','working_hours']) form.elements[field].value=settings[field]||'';
     form.elements.demo_mode.checked=settings.demo_mode!==false;
   };
+  const loadPageVersions = async (pageId) => {
+    const target=panel.querySelector('[data-page-versions]');
+    const result=await adminRequest('/api/admin/shop/pages/'+encodeURIComponent(pageId)+'/versions');
+    target.innerHTML='<h4>История версий</h4>'+(result.items||[]).map(v=>'<div class="admin-history-item"><span><strong>Версия '+Number(v.version)+'</strong><small>'+escapeHtml(v.created_by)+' · '+new Date(v.created_at).toLocaleString('ru-RU')+' · '+escapeHtml(v.note||'Сохранение')+'</small></span>'+(role==='editor'?'':'<button class="button button-secondary" type="button" data-page-restore="'+escapeHtml(pageId)+'" data-version="'+Number(v.version)+'">Восстановить</button>')+'</div>').join('')||'<p>История пока пуста.</p>';
+    target.querySelectorAll('[data-page-restore]').forEach(button=>button.addEventListener('click',async()=>{
+      const form=panel.querySelector('[data-page-form]');
+      const expected=Number(form.elements.expected_version.value||0);
+      if(!expected){report('Сначала откройте страницу через кнопку «Изменить».');return;}
+      if(!window.confirm('Восстановить версию '+button.dataset.version+'? Текущая версия сохранится в истории.'))return;
+      try{
+        const result=await adminRequest('/api/admin/shop/pages/'+encodeURIComponent(pageId)+'/restore/'+button.dataset.version,{method:'POST',body:JSON.stringify({expected_version:expected})});
+        form.elements.expected_version.value=String(result.page.version);
+        await loadPages();await loadPageVersions(pageId);report('Восстановлена версия '+button.dataset.version+'. Создан новый снимок.');
+      }catch(error){report(error.message);}
+    }));
+  };
   const loadPages = async () => {
     const target=panel.querySelector('[data-admin-pages]');
     const result=await adminRequest('/api/admin/shop/pages');
     const items=result.items||[];
     target.innerHTML=items.map(page=>`
-      <div class="admin-history-item"><span><strong>${escapeHtml(page.title)}</strong><small>/${escapeHtml(page.slug)} · ${escapeHtml(page.publication_status)}</small>${page.publication_status==='published'?'<a data-link href="/page/'+encodeURIComponent(page.slug)+'">Открыть страницу</a>':''}</span><div class="admin-actions"><button class="button button-secondary" type="button" data-page-edit="${escapeHtml(page.id)}">Изменить</button>${role === 'owner' ? '<button class="button button-ghost" type="button" data-page-archive="'+escapeHtml(page.id)+'">В архив</button>' : ''}</div></div>`).join('')||'<p>Страниц пока нет.</p>';
+      <div class="admin-history-item"><span><strong>${escapeHtml(page.title)}</strong><small>/${escapeHtml(page.slug)} · ${escapeHtml(page.publication_status)}</small>${page.publication_status==='published'?'<a data-link href="/page/'+encodeURIComponent(page.slug)+'">Открыть страницу</a>':''}</span><div class="admin-actions"><button class="button button-secondary" type="button" data-page-edit="${escapeHtml(page.id)}">Изменить</button><button class="button button-secondary" type="button" data-page-versions-open="${escapeHtml(page.id)}">Версии</button>${role === 'owner' ? '<button class="button button-ghost" type="button" data-page-archive="'+escapeHtml(page.id)+'">В архив</button>' : ''}</div></div>`).join('')||'<p>Страниц пока нет.</p>';
+    target.querySelectorAll('[data-page-versions-open]').forEach(button=>button.addEventListener('click',()=>loadPageVersions(button.dataset.pageVersionsOpen).catch(error=>report(error.message))));
     target.querySelectorAll('[data-page-edit]').forEach(button=>button.addEventListener('click',()=>{
       const page=items.find(item=>item.id===button.dataset.pageEdit); if(!page)return;
       const form=panel.querySelector('[data-page-form]');
