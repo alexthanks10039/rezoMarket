@@ -18,7 +18,7 @@ const validProductUrl = (value) => {
   try {
     const url = new URL(String(value || ''));
     return url.protocol === 'https:' && (url.hostname === 'kaspi.kz' || url.hostname.endsWith('.kaspi.kz'))
-      && url.pathname.startsWith('/shop/p/');
+      && (/^\/(?:shop\/)?p\//.test(url.pathname));
   } catch {
     return false;
   }
@@ -30,7 +30,14 @@ const parseJsonLd = (html) => {
     try {
       const parsed = JSON.parse(match[1].trim());
       const candidates = Array.isArray(parsed) ? parsed : [parsed];
-      const product = candidates.find((item) => item && item['@type'] === 'Product');
+      const flattened = candidates.flatMap((item) => [
+        item,
+        ...(Array.isArray(item?.['@graph']) ? item['@graph'] : []),
+      ]);
+      const product = flattened.find((item) => {
+        const type = item?.['@type'];
+        return type === 'Product' || (Array.isArray(type) && type.includes('Product'));
+      });
       if (product) return product;
     } catch {
       // Ignore unrelated or malformed JSON-LD blocks.
@@ -69,7 +76,11 @@ export const parseKaspiProductPage = ({ html, expectedProductId, sourceUrl } = {
     brand: plainText(typeof product.brand === 'string' ? product.brand : product.brand?.name || ''),
     description,
     attributes,
-    image: typeof product.image === 'string' ? product.image : null,
+    image: typeof product.image === 'string'
+      ? product.image
+      : Array.isArray(product.image)
+        ? (typeof product.image[0] === 'string' ? product.image[0] : product.image[0]?.url || null)
+        : product.image?.url || null,
     sourceUrl: sourceUrl || null,
     descriptionFound: Boolean(description),
     attributesFound: Object.keys(attributes).length > 0,
