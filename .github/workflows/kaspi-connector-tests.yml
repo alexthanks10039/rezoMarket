@@ -46,6 +46,8 @@ jobs:
       - name: Run backend unit suite
         working-directory: BOT TG/backend
         run: npm run test:unit
-      - name: Syntax-check Kaspi connector
+      - name: Syntax-check Kaspi connector and import service
         working-directory: BOT TG/backend
-        run: node --check src/shop/integrations/kaspi/merchant-catalog.js
+        run: |
+          node --check src/shop/integrations/kaspi/merchant-catalog.js
+          node --check src/shop/catalog-import.service.js
