@@ -348,6 +348,21 @@ export const getKaspiCatalogImportJob = async (jobId) => {
   return result.rows[0] || null;
 };
 
+export const listKaspiCatalogImportJobs = async ({ limit = 20 } = {}) => {
+  if (!pool) throw new Error('Catalog database is not configured');
+  const safeLimit = Math.min(50, Math.max(1, Number.isInteger(limit) ? limit : 20));
+  const result = await pool.query(
+    `SELECT id,merchant_id,city_id,status,next_page,product_offset,sample_limit,
+            include_details,retry_at,lease_expires_at,last_batch_id,stats,last_error,
+            created_at,updated_at,completed_at
+     FROM kaspi_catalog_import_jobs
+     ORDER BY updated_at DESC
+     LIMIT $1`,
+    [safeLimit],
+  );
+  return result.rows;
+};
+
 export const runKaspiCatalogImportJob = async (jobId, { operator = 'admin' } = {}) => {
   if (!pool) throw new Error('Catalog database is not configured');
   const claimed = await pool.query(
