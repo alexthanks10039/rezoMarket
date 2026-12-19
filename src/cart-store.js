@@ -29,7 +29,7 @@ const createSessionId = () => {
 };
 
 const assertCartResponse = (response) => {
-  if (!response || typeof response !== 'object' || !response.cart || typeof response.cart !== 'object') {
+  if (!response || typeof response !== 'object' || !response.cart || typeof response.cart !== 'object' || !Array.isArray(response.cart.items)) {
     throw new Error('Сервер вернул некорректные данные корзины. Обновите страницу и повторите попытку.');
   }
   return response;
