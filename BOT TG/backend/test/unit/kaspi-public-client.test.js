@@ -2,33 +2,27 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { discoverKaspiMerchantOffers } from '../../src/shop/integrations/kaspi/public-client.js';
 
-const json = (payload) => new Response(JSON.stringify(payload), {
-  status: 200,
-  headers: { 'content-type': 'application/json' },
+const json = (payload, status = 200, headers = {}) => new Response(JSON.stringify(payload), {
+  status,
+  headers: { 'content-type': 'application/json', ...headers },
 });
 
-test('fetches a server-side REZO offer and preserves seller SKU evidence', async () => {
+test('fetches a server-side REZO offer, seller SKU, large image and category hierarchy', async () => {
   const originalFetch = globalThis.fetch;
   const calls = [];
   globalThis.fetch = async (url, options = {}) => {
     calls.push({ url: String(url), options });
-    if (String(url).includes('/pl/filters?')) {
-      return json({ data: { total: 859, limit: 12 } });
-    }
-    if (String(url).includes('/pl/results?')) {
-      return json({ data: [{
-        id: '120476063', configSku: '120476063', title: 'Test product',
-        brand: 'Test brand', categoryRu: 'Тестовая категория',
-        shopLink: '/p/test-120476063/?c=750000000',
-        previewImages: ['https://resources.cdn-kaspi.kz/img/test.jpg'],
-      }] });
-    }
-    if (String(url).includes('/offer-view/offers/120476063')) {
-      return json({ offers: [
-        { merchantId: '777', merchantSku: 'FOREIGN', price: 1 },
-        { merchantId: '398005', merchantName: 'REZO MARKET', merchantSku: '120476063_201890721', price: 2950 },
-      ] });
-    }
+    if (String(url).includes('/pl/filters?')) return json({ data: { total: 859, limit: 12 } });
+    if (String(url).includes('/pl/results?')) return json({ data: [{
+      id: '120476063', configSku: '120476063', title: 'Test product',
+      brand: 'Test brand', category: ['Автотовары', 'Аксессуары', 'Для салона'],
+      shopLink: '/p/test-120476063/?c=750000000',
+      previewImages: [{ large: 'https://resources.cdn-kaspi.kz/img/test-large.jpg' }],
+    }] });
+    if (String(url).includes('/offer-view/offers/120476063')) return json({ offers: [
+      { merchantId: '777', merchantSku: 'FOREIGN', price: 1 },
+      { merchantId: '398005', merchantName: 'REZO MARKET', merchantSku: '120476063_201890721', price: 2950 },
+    ] });
     throw new Error(`Unexpected URL: ${url}`);
   };
   try {
@@ -39,33 +33,27 @@ test('fetches a server-side REZO offer and preserves seller SKU evidence', async
     assert.equal(result.offers[0].merchantSku, '120476063_201890721');
     assert.equal(result.offers[0].rawOffer.merchantId, '398005');
     assert.equal(result.offers[0].ownershipVerified, true);
-    assert.deepEqual(result.offers[0].image_urls, ['https://resources.cdn-kaspi.kz/img/test.jpg']);
+    assert.deepEqual(result.offers[0].image_urls, ['https://resources.cdn-kaspi.kz/img/test-large.jpg']);
+    assert.equal(result.offers[0].source_category, 'Автотовары > Аксессуары > Для салона');
     assert.equal(result.offers[0].source_url, 'https://kaspi.kz/p/test-120476063/?c=750000000');
     assert.equal(result.complete, false);
     assert.equal(calls.length, 3);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+  } finally { globalThis.fetch = originalFetch; }
 });
 
 test('does not accept an offer with missing seller SKU', async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
     if (String(url).includes('/pl/filters?')) return json({ data: { total: 1, limit: 12 } });
-    if (String(url).includes('/pl/results?')) return json({ data: [{
-      id: '999', title: 'No seller SKU', shopLink: '/p/no-sku-999/',
-    }] });
+    if (String(url).includes('/pl/results?')) return json({ data: [{ id: '999', title: 'No seller SKU', shopLink: '/p/no-sku-999/' }] });
     return json({ offers: [{ merchantId: '398005', price: 100 }] });
   };
   try {
     const result = await discoverKaspiMerchantOffers({ limit: 1 });
     assert.equal(result.offers.length, 0);
     assert.equal(result.rejected[0].reason, 'no_exact_rezo_offer_or_seller_sku');
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+  } finally { globalThis.fetch = originalFetch; }
 });
-
 
 test('continues to the next catalog page to fill a verified sample', async () => {
   const originalFetch = globalThis.fetch;
@@ -81,9 +69,7 @@ test('continues to the next catalog page to fill a verified sample', async () =>
         : json({ data: [{ id: 'valid-next-page', title: 'Verified offer', shopLink: '/p/verified-next-page/' }] });
     }
     if (value.includes('/offer-view/offers/empty-offer')) return json({ offers: [] });
-    if (value.includes('/offer-view/offers/valid-next-page')) return json({
-      offers: [{ merchantId: '398005', merchantSku: 'SKU-NEXT', price: 150 }],
-    });
+    if (value.includes('/offer-view/offers/valid-next-page')) return json({ offers: [{ merchantId: '398005', merchantSku: 'SKU-NEXT', price: 150 }] });
     throw new Error(`Unexpected URL: ${value}`);
   };
   try {
@@ -92,7 +78,30 @@ test('continues to the next catalog page to fill a verified sample', async () =>
     assert.equal(result.offers.length, 1);
     assert.equal(result.offers[0].merchantSku, 'SKU-NEXT');
     assert.equal(result.pagesFetched, 2);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('retries 429 only within the bounded policy and stops discovery when still rate limited', async () => {
+  const originalFetch = globalThis.fetch;
+  let offerCalls = 0;
+  globalThis.fetch = async (url) => {
+    const value = String(url);
+    if (value.includes('/pl/filters?')) return json({ data: { total: 100, limit: 12 } });
+    if (value.includes('/pl/results?')) return json({ data: [
+      { id: 'rate-limited', title: 'Limited', shopLink: '/p/limited/' },
+      { id: 'must-not-be-requested', title: 'Later', shopLink: '/p/later/' },
+    ] });
+    if (value.includes('/offer-view/offers/')) {
+      offerCalls += 1;
+      return json({ error: 'rate limited' }, 429, { 'retry-after': '0' });
+    }
+    throw new Error(`Unexpected URL: ${value}`);
+  };
+  try {
+    const result = await discoverKaspiMerchantOffers({ limit: 2 });
+    assert.equal(offerCalls, 3);
+    assert.equal(result.rateLimited, true);
+    assert.equal(result.offers.length, 0);
+    assert.equal(result.rejected.length, 1);
+  } finally { globalThis.fetch = originalFetch; }
 });
