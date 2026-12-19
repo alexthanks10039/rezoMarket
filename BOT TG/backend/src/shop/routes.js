@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { createLeadRecord } from '../leads.store.js';
 import { importSeedCatalogToVendure } from '../modules/integrations/vendure/vendure.import.service.js';
 import {
@@ -573,6 +573,29 @@ shopRouter.put('/api/admin/shop/imports/category-mappings', requireAdminKey, asy
     res.status(400).json({ success: false, message: error.message || 'Category mapping failed' });
   }
 });
+
+
+shopRouter.post('/api/admin/shop/imports/xml-preview', requireAdminKey,
+  express.text({ type: ['application/xml', 'text/xml'], limit: '5mb' }),
+  async (req, res) => {
+    try {
+      const parsed = catalogImport.parseKaspiXmlFeed(req.body);
+      const batch = await catalogImport.createKaspiXmlImportPreview({
+        parsed,
+        sourceUrl: `kaspi-feed://${parsed.merchantId}/${parsed.feedDate || 'undated'}`,
+        operator: 'admin',
+      });
+      return res.status(201).json({
+        success: true,
+        feed: { merchantId: parsed.merchantId, feedDate: parsed.feedDate, offers: parsed.rows.length },
+        batch,
+      });
+    } catch (error) {
+      const status = /XML|feed|maximum|non-empty|must be/i.test(error.message) ? 400 : 503;
+      return res.status(status).json({ success: false, message: error.message || 'Kaspi XML preview failed' });
+    }
+  },
+);
 
 shopRouter.post('/api/admin/shop/imports/preview', requireAdminKey, async (req, res) => {
   try {

@@ -11,6 +11,14 @@ export const mountAdminP2 = async (body, adminRequest) => {
   panel.querySelector('[data-admin-p2]')?.remove();
   panel.insertAdjacentHTML('beforeend', `
     <div class="admin-p2" data-admin-p2>
+      ${card('Импорт Kaspi XML', `
+        <form class="admin-cms-form" data-kaspi-import-form>
+          <label>Файл ACTIVE.xml<input type="file" name="xml" accept=".xml,application/xml,text/xml" required></label>
+          <div class="admin-actions"><button class="button button-primary" type="submit">Проверить файл</button></div>
+        </form>
+        <div data-kaspi-import-preview aria-live="polite">Выберите XML-файл для предварительной проверки. Товары не будут изменены до подтверждения.</div>
+        <div class="admin-actions" data-kaspi-import-actions hidden><button class="button button-primary" type="button" data-kaspi-import-confirm>Подтвердить импорт</button></div>
+      `)}
       ${card('CRM клиентов', `<form class="admin-inline" data-crm-search><input name="q" placeholder="Имя, телефон или email"><button class="button button-secondary" type="submit">Найти</button></form><div data-crm-list>Загрузка клиентов…</div><div data-crm-detail></div>`)}
       ${card('Автоматизация продаж', `
         <div class="admin-inline"><select data-automation-segment><option value="all">Все сегменты</option><option value="new">Новые</option><option value="repeat">Повторные</option><option value="vip">VIP</option><option value="dormant">Неактивные 90+ дней</option></select><button class="button button-secondary" type="button" data-automation-refresh>Обновить</button></div>
@@ -45,6 +53,7 @@ export const mountAdminP2 = async (body, adminRequest) => {
 
   const moduleCards = [...panel.querySelectorAll('.admin-p2-card')];
   if (role === 'editor') moduleCards.forEach(node => { if (!node.querySelector('[data-page-form]')) node.hidden = true; });
+  if (role !== 'owner') panel.querySelector('[data-kaspi-import-form]')?.closest('.admin-p2-card')?.setAttribute('hidden','');
   if (role === 'manager') panel.querySelector('[data-store-settings]')?.closest('.admin-p2-card')?.setAttribute('hidden','');
   if (role === 'editor') panel.querySelector('[data-page-archive]')?.setAttribute('hidden','');
   const statusNode = body.querySelector('[data-admin-status]');
@@ -193,6 +202,45 @@ export const mountAdminP2 = async (body, adminRequest) => {
       return `<article class="admin-history-item"><span><strong>${escapeHtml(item.entity_type)} · ${escapeHtml(item.action)}</strong><small>${escapeHtml(item.entity_id)} · ${escapeHtml(item.actor)} · ${new Date(item.created_at).toLocaleString('ru-RU')}</small><small>${preview}</small></span><details><summary>Подробнее</summary><pre>${escapeHtml(JSON.stringify({before:item.before_data,after:item.after_data},null,2))}</pre></details></article>`;
     }).join('')||'<p>Изменений пока нет.</p>';
   };
+
+  let kaspiPreviewBatchId = null;
+  const kaspiImportForm = panel.querySelector("[data-kaspi-import-form]");
+  const kaspiPreviewNode = panel.querySelector("[data-kaspi-import-preview]");
+  const kaspiActions = panel.querySelector("[data-kaspi-import-actions]");
+  kaspiImportForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const file = kaspiImportForm.elements.xml.files?.[0];
+    if (!file) return report("Выберите XML-файл.");
+    if (file.size > 5 * 1024 * 1024) return report("Максимальный размер XML-файла: 5 МБ.");
+    kaspiPreviewNode.textContent = "Проверяю XML и сверяю SKU с каталогом…";
+    kaspiActions.hidden = true;
+    kaspiPreviewBatchId = null;
+    try {
+      const xml = await file.text();
+      const result = await adminRequest("/api/admin/shop/imports/xml-preview", { method:"POST", headers:{"Content-Type":"application/xml"}, body:xml });
+      kaspiPreviewBatchId = result.batch?.id || null;
+      const counts = result.batch?.counts || {};
+      const issues = (result.batch?.rows || []).filter(row => ['invalid','duplicate'].includes(row.action)).slice(0, 12);
+      const issueHtml = issues.length
+        ? "<ul>" + issues.map(row => "<li>#" + escapeHtml(row.row_number) + " · " + escapeHtml(row.normalized_payload?.sku || 'SKU отсутствует') + " · " + escapeHtml((row.errors || []).join(', ')) + "</li>").join('') + "</ul>"
+        : "<p>Ошибок и дублей нет.</p>";
+      kaspiPreviewNode.innerHTML = "<strong>Фид: " + escapeHtml(result.feed?.offers || counts.total || 0) + " позиций</strong><br>" +
+        "Новые: " + escapeHtml(counts.create || 0) + " · Обновления: " + escapeHtml(counts.update || 0) + " · Дубли: " + escapeHtml(counts.duplicate || 0) + " · Ошибки: " + escapeHtml(counts.invalid || 0) +
+        "<p>Сверка по SKU. Для существующих карточек обновятся цена и остаток. Описания и фотографии сохраняются. Отсутствующие в фиде товары деактивируются после подтверждения.</p>" + issueHtml;
+      kaspiActions.hidden = !kaspiPreviewBatchId || !(Number(counts.create || 0) + Number(counts.update || 0));
+      report("Предварительная проверка завершена. Проверьте отчёт перед подтверждением.");
+    } catch (error) { kaspiPreviewNode.textContent = error.message; report(error.message); }
+  });
+  panel.querySelector("[data-kaspi-import-confirm]")?.addEventListener("click", async () => {
+    if (!kaspiPreviewBatchId) return;
+    if (!window.confirm("Подтвердить импорт Kaspi XML? Цена и остатки обновятся, отсутствующие SKU будут деактивированы.")) return;
+    try {
+      const result = await adminRequest("/api/admin/shop/imports/" + encodeURIComponent(kaspiPreviewBatchId) + "/approve", { method:"POST", body:JSON.stringify({confirm:true}) });
+      const counts = result.batch?.counts || {};
+      kaspiPreviewNode.innerHTML = "<strong>Импорт завершён</strong><br>Добавлено: " + escapeHtml(counts.imported || 0) + " · Обновлено: " + escapeHtml(counts.updated || 0) + " · Пропущено: " + escapeHtml(counts.skipped || 0) + " · Деактивировано отсутствующих: " + escapeHtml(counts.deactivatedMissing || 0);
+      kaspiActions.hidden = true; kaspiPreviewBatchId = null; report("Импорт Kaspi завершён.");
+    } catch (error) { report(error.message); }
+  });
 
   const settingsForm=panel.querySelector('[data-store-settings]');
   settingsForm.addEventListener('submit',async event=>{

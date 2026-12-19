@@ -1,6 +1,6 @@
 # Kaspi catalog import — REZO MARKET
 
-Status: P0 import pipeline implemented in code and migrated on the isolated Neon preview branch. No real Kaspi product data has been imported yet because the supplied short shop URL is not readable in the connected session; an authorized CSV/JSON export or accessible product list is still required.
+Status: P0 Kaspi XML import is implemented on an isolated feature branch with file upload, preview, explicit confirmation, SKU-based upsert, price/stock/availability observations, and safe deactivation of missing SKUs. The source feed does not contain product URLs or images; new products use the explicit `Без категории` bucket and the storefront's no-image fallback. No descriptions or images are fabricated.
 
 ## Current repository findings
 
@@ -22,7 +22,7 @@ Status: P0 import pipeline implemented in code and migrated on the isolated Neon
 - P0 import service and admin API are implemented: preview, category mappings, history, row-level validation, duplicate detection and explicit approval.
 - Vendure custom product fields are currently specialized for the previous assortment. They must not be treated as the canonical schema for the general REZO MARKET catalog.
 - The existing seed file `vendure-svet/src/seed/salniki-products.json` is legacy seed data and is not a source for the new assortment.
-- The Kaspi short URL supplied by the user could not be opened by the available web fetch/browser session. The connected Browser extension was unavailable. Therefore catalog size, categories, product list, prices, photos and pagination are **not yet verified**.
+- The complete `ACTIVE.xml` feed is available in the repository. Its parsed contents are 1,323 offers, 1,323 unique SKUs, one missing model/title, and no product URLs, category tags or image URLs.
 
 ## Target import model
 
@@ -52,10 +52,11 @@ Never use product title alone as a unique key. Prefer stable source ID + seller 
 
 ## Import workflow
 
-Admin UI: `/admin` on the REZO MARKET Preview deployment. Enter the preview `ADMIN_KEY`, upload the CSV/JSON export or paste its contents, map Kaspi categories to REZO MARKET category slugs, inspect the dry-run report, then explicitly approve publication. The key is scoped to the `rezo-market` Preview branch only.
+Admin UI: `/admin` on the REZO MARKET Preview deployment. Admin users can upload `ACTIVE.xml`, inspect the SKU-based dry-run report, then explicitly confirm the import. The existing CSV/JSON workflow remains available separately.
 
 API contracts:
-- `POST /api/admin/shop/imports/preview`
+- `POST /api/admin/shop/imports/preview` (JSON/CSV-normalized rows)
+- `POST /api/admin/shop/imports/xml-preview` (`Content-Type: application/xml` or `text/xml`, admin key required; accepts up to 5 MB and up to 5,000 offers)
 - `GET /api/admin/shop/imports` and `GET /api/admin/shop/imports/:id`
 - `GET /api/admin/shop/imports/category-mappings`
 - `PUT /api/admin/shop/imports/category-mappings`
@@ -83,6 +84,8 @@ API contracts:
 
 ## P0 implementation status
 
+Validation is run in CI for the PR head; the isolated Neon Preview DB remains the only permitted import target.
+
 - [x] Import CSV/JSON payload from the admin UI.
 - [x] Dry-run preview with counts and row-level errors.
 - [x] Persistent Kaspi-to-store category mapping.
@@ -93,8 +96,13 @@ API contracts:
 - [x] Public catalog queries exclude demo/legacy records.
 - [x] Unknown stock remains distinct from confirmed out-of-stock.
 - [x] Import rejects non-KZT prices and non-HTTPS image URLs.
-- [ ] Import the real Kaspi assortment after an accessible export/source is provided.
-- [ ] Authenticated end-to-end import and publication test with a real Kaspi export.
+- [x] Parse Kaspi XML offers, merchant ID, SKU, model, brand, city price, availability, stockCount, preOrder and storeId into an import preview.
+- [x] Add admin XML file upload, preview and explicit confirmation.
+- [x] Import/update by merchant-scoped SKU, preserving curated descriptions and images on existing products.
+- [x] Deactivate missing merchant SKUs after a confirmed full feed; never delete them.
+- [x] Use `Без категории` and an empty image list/no-image fallback rather than inventing category or image data.
+- [ ] Enrich XML rows with canonical Kaspi product URLs, categories and permitted images before publication.
+- [ ] Run unit tests and authenticated end-to-end preview/approval against the isolated Neon Preview DB.
 
 ## P1 storefront status
 
