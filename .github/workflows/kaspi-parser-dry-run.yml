@@ -1,13 +1,6 @@
 name: Kaspi parser dry run
 
 on:
-  push:
-    branches:
-      - feature/rezo-kaspi-connector-p0
-    paths:
-      - 'BOT TG/backend/scripts/kaspi-parser-dry-run.mjs'
-      - 'BOT TG/backend/src/shop/integrations/kaspi/public-client.js'
-      - '.github/workflows/kaspi-parser-dry-run.yml'
   workflow_dispatch:
 
 permissions:
