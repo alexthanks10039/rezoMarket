@@ -1,14 +1,6 @@
 name: Kaspi public endpoint smoke probe
 
 on:
-  push:
-    branches:
-      - feature/rezo-kaspi-connector-p0
-    paths:
-      - 'BOT TG/backend/scripts/kaspi-public-smoke.mjs'
-      - 'BOT TG/backend/scripts/kaspi-live-sample.mjs'
-      - 'BOT TG/backend/src/shop/integrations/kaspi/public-client.js'
-      - '.github/workflows/kaspi-public-smoke.yml'
   workflow_dispatch:
 
 permissions:
