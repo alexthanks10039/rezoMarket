@@ -31,6 +31,13 @@ This first implementation is transport-agnostic. It does **not** guess Kaspi's p
 - Another public scraper documents seller-profile URLs and search/category pagination constraints, but does not establish support for the `/shop/m/{id}/products` route as a complete, unbounded catalog feed.
 - Search-based discovery may omit products outside the traversed categories/search result pages. It cannot pass the completeness gate until a full inventory count and pagination behavior are independently verified.
 
+
+### Strongest public-source candidate: Crawloop actor
+- The public `crawloop/kaspi-scraper` description says it accepts `merchantIds` and merchant URLs, reads public Kaspi catalog JSON endpoints, supports product details/specifications/gallery and seller offers, and paginates listings at 12 products per page with a configurable page cap.
+- This is a useful implementation reference and a candidate for a controlled coverage experiment, not a production dependency or a verified completeness guarantee. Its page describes a public-data scraper, not a Kaspi-supported seller-catalog API.
+- Acceptance experiment for merchant `398005`: run the merchant-specific input and compare the returned distinct product IDs + merchant SKUs against an authoritative REZO seller-cabinet export/count; sample-check product details and images; confirm every offer has `merchantId=398005`; repeat the scan to test stable pagination and disappearance handling. A capped/failed scan must never mark unseen products as removed.
+- Prefer implementing our own adapter/transport after observing and validating the public response contract. Do not copy third-party source code or depend on undocumented behavior without a separate license and operational review.
+
 ### Current decision
 `398005` is now the configured merchant identity candidate. No live transport is accepted yet. The next experiment must test public storefront discovery against several known REZO listings and compare coverage with the seller cabinet's authoritative product count. Never infer absence/removal from a partial search result.
 
