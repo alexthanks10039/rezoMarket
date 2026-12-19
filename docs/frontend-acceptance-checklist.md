@@ -5,20 +5,24 @@ This checklist is the acceptance contract for storefront frontend completion. A 
 ## Automated CI
 - [x] JavaScript syntax check for `script.js` and all top-level `src/*.js`.
 - [x] HTTP client unit tests: headers, JSON success, HTTP errors, 204, malformed payload, network failure.
-- [ ] Playwright browser smoke: homepage → product, catalog → category, product → cart.
+- [x] Playwright browser smoke: homepage → product, catalog → category, product → cart, checkout retry after 503.
 - [x] Checkout idempotency unit tests: success, network loss/retry with the same key, invalid success payload and changed basket.
-- [ ] Checkout integration tests for validation errors and 5xx responses.
+- [x] Checkout integration: 503 retry with the same idempotency key.
+- [ ] Checkout integration: validation-error rendering and correction flow.
 - [x] Cart session storage persistence/migration, first-session concurrency and API response validation (unit tests).
 - [ ] Cart session persistence across a real browser reload and a new browser context.
 - [x] CSS URL serialization regression test for CSS delimiter payloads.
-- [ ] XSS payload rendering checks for category/product/cart/admin values.
+- [x] XSS payload rendering in product cards, product detail and cart title.
+- [ ] XSS payload rendering in category and admin values.
 
 ## Manual browser acceptance (required before 100/100)
 - [ ] Desktop: 1440, 1280, 1024 px.
 - [ ] Tablet: 768 px.
-- [ ] Mobile: 390, 360, 320 px; no horizontal overflow or clipped controls.
+- [x] Automated viewport overflow check on home at 390, 360, 320 px.
+- [ ] Manual mobile review: 390, 360, 320 px; no clipped controls on every key page.
 - [ ] Keyboard-only navigation, visible focus, skip link, dialog focus/escape behaviour.
-- [ ] Screen reader landmarks, labels, status announcements and form errors.
+- [x] Automated axe-core WCAG 2.1 A/AA scan on home page.
+- [ ] Manual screen reader review: landmarks, labels, status announcements and form errors.
 - [ ] `prefers-reduced-motion` respected; no essential information conveyed only by animation.
 - [ ] Header/footer/mobile navigation, direct URL open, back/forward, reload on nested routes.
 - [ ] Catalog search, filters, sorting, pagination, empty and error states.
@@ -28,7 +32,8 @@ This checklist is the acceptance contract for storefront frontend completion. A 
 - [ ] Account OTP, order history, favorites, address CRUD, expired token and logout.
 - [ ] Selection form success, validation, double-submit prevention and server failure.
 - [ ] Admin login/session expiry, permissions, import preview/confirm, CMS editing and API errors.
-- [ ] Browser console: no uncaught exceptions, failed module loads or unexpected 4xx/5xx.
+- [x] No uncaught page exceptions in automated browser smoke flows.
+- [ ] Manual browser console review: no failed module loads or unexpected 4xx/5xx.
 - [ ] Verify preview uses intended API base and never writes test data into Production.
 
 ## Supported browser matrix to verify
