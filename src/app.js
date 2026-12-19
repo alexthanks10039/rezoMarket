@@ -127,7 +127,7 @@ const getImageUrl = (url, label, width = 520, height = 360) => {
   if (/^data:image\/(?:png|jpe?g|gif|webp);/i.test(candidate)) return candidate;
   try {
     const parsed = new URL(candidate, window.location.origin);
-    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.href;
+    if (parsed.protocol === 'https:' || (window.location.protocol !== 'https:' && parsed.protocol === 'http:')) return parsed.href;
   } catch {}
   return makePlaceholderImage(label, width, height);
 };
