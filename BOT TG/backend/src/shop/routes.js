@@ -579,10 +579,22 @@ shopRouter.post('/api/admin/shop/imports/kaspi/discover-preview', requireAdminKe
     const includeDetails = req.body?.includeDetails !== false;
     const limit = Number(req.body?.limit ?? (includeDetails ? 10 : 12));
     const page = Number(req.body?.page ?? 0);
-    const batch = await catalogImport.createKaspiCatalogImportPreview({ limit, page, includeDetails, operator: 'admin' });
+    const productOffset = Number(req.body?.productOffset ?? 0);
+    const batch = await catalogImport.createKaspiCatalogImportPreview({ limit, page, productOffset, includeDetails, operator: 'admin' });
     res.status(201).json({ success: true, batch });
   } catch (error) {
-    const status = /limit must|page must|no verified|ownership verification/i.test(error.message) ? 422 : 503;
+    if (error.status === 429 || error.resume) {
+      return res.status(429).json({
+        success: false,
+        rateLimited: true,
+        message: error.message || 'Kaspi rate limit reached',
+        retryAfterMs: error.retryAfterMs ?? null,
+        retryAt: error.retryAt ?? null,
+        resume: error.resume ?? null,
+        partialPreviewCreated: false,
+      });
+    }
+    const status = /limit must|page must|productOffset must|no verified|ownership verification/i.test(error.message) ? 422 : 503;
     res.status(status).json({ success: false, message: error.message || 'Kaspi discovery preview failed' });
   }
 });
