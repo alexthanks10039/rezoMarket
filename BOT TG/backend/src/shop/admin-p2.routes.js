@@ -1,10 +1,22 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
-import { requireAdminKey, getAdminPermissions } from '../modules/shared/admin-auth.js';
+import { authenticateAdminCredentials, createAdminSessionToken, requireAdminKey, getAdminPermissions } from '../modules/shared/admin-auth.js';
 import { pool } from './db.js';
 import { notifyOrderStatusChange } from '../p3.routes.js';
 
 export const adminP2Router = Router();
+
+const loginAttempts = new Map();
+adminP2Router.post('/api/admin/auth/login', (req,res) => {
+  const ip=String(req.ip||req.socket?.remoteAddress||'unknown'); const now=Date.now(); const previous=loginAttempts.get(ip);
+  if(previous?.blockedUntil>now) return res.status(429).json({success:false,message:'Слишком много попыток. Повторите через минуту.'});
+  const role=authenticateAdminCredentials(req.body?.username,req.body?.password);
+  if(!role){const attempt=previous?.startedAt>now-60000?previous:{count:0,startedAt:now}; attempt.count+=1; if(attempt.count>=5) attempt.blockedUntil=now+60000; loginAttempts.set(ip,attempt); return res.status(401).json({success:false,message:'Неверный логин или пароль'});}
+  loginAttempts.delete(ip);
+  try{return res.json({success:true,token:createAdminSessionToken(role),permissions:getAdminPermissions(role),expiresIn:28800});}
+  catch(error){console.error('[admin.auth.login]',error);return res.status(503).json({success:false,message:'Авторизация не настроена на сервере'});}
+});
+
 adminP2Router.use('/api/admin/shop', requireAdminKey);
 
 const fail = (res, error, fallback) => {
