@@ -10,8 +10,10 @@ const getEventType = (payload) => payload?.eventType || payload?.type || payload
 const getEntity = (payload) => payload?.entity || payload?.data || payload?.product || payload?.order || payload;
 
 export const verifyVendureSignature = (req) => {
-  const secret = process.env.VENDURE_WEBHOOK_SECRET;
-  if (!secret) return true;
+  const secret = String(process.env.VENDURE_WEBHOOK_SECRET || '').trim();
+  // Never accept unsigned webhooks: an empty or example secret would let any
+  // caller forge product and order events.
+  if (!secret || secret.length < 32 || /^(change_me|replace_with_)/i.test(secret)) return false;
 
   const signature = req.headers['x-vendure-signature'] || req.headers['x-webhook-signature'];
   if (!signature) return false;
