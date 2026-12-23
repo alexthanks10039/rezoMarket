@@ -52,14 +52,17 @@ export const canAccess = (role, method, path) => {
   return false;
 };
 
-const isDevModeAllowed = () =>
-  process.env.REZO_DEV_MODE === 'true' &&
-  ['development', 'test', 'preview'].includes(String(process.env.REZO_ENVIRONMENT || '').toLowerCase());
+const isDevModeAllowed = (req) => {
+  const host = String(req.headers.host || '').toLowerCase();
+  const isLocalHost = /^(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(host);
+  return isLocalHost && process.env.REZO_DEV_MODE === 'true' &&
+    ['development', 'test', 'preview'].includes(String(process.env.REZO_ENVIRONMENT || '').toLowerCase());
+};
 
 export const requireAdminKey = (req, res, next) => {
   // Temporary developer bypass. It is fail-closed unless BOTH explicit
   // environment flags are set; production is never an allowed environment.
-  if (req.headers['x-admin-dev-mode'] === 'true' && isDevModeAllowed()) {
+  if (req.headers['x-admin-dev-mode'] === 'true' && isDevModeAllowed(req)) {
     req.adminRole = 'owner';
     req.adminDevMode = true;
     return next();
