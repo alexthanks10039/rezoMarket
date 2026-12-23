@@ -65,7 +65,7 @@ The verification script is read-only. It checks the application database, the Ve
 
 - Code and Compose configuration have been updated in the work branch, but local migration execution has not yet been confirmed.
 - The first local attempt to run infra/verify-database.ps1 returned a PowerShell file-not-found error. This indicates the script was not available at the path used; it is not a PostgreSQL error. Confirm the repository root and update/switch to the work branch before retrying.
-- GitHub Actions run #51350725515 passed the syntax-and-compose job, including Compose validation, but the isolated checkout/account E2E journey failed. The database documentation does not treat this as a successful end-to-end acceptance.
+- GitHub Actions run #51350725515 passed syntax-and-compose, including Compose validation, but the isolated checkout/account E2E journey failed because the test expected commerce provider `vendure` and the application returned `neon` (`test/integration/commerce-flow.test.js`, around lines 89–99). This is not a successful end-to-end acceptance.
 - Do not assume that catalog records exist just because migrations ran. Schema creation and source-product import are separate tasks.
 - Resume checklist and exact PowerShell commands: [session-checkpoint-2026-12-23.md](session-checkpoint-2026-12-23.md).
 
