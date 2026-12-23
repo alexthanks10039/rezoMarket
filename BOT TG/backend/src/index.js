@@ -11,6 +11,7 @@ import { vendureIntegrationRouter } from './modules/integrations/vendure/vendure
 import { searchRouter } from './modules/search/search.routes.js';
 import { shopAnalyticsRouter } from './modules/shop-analytics/shop-analytics.routes.js';
 import { selectionRouter } from './modules/selection/selection.routes.js';
+import { syncProductsFromVendure } from './modules/integrations/vendure/vendure.sync.service.js';
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
@@ -85,9 +86,21 @@ app.use((req, res) => {
   res.status(404).json({ success: false, message: `Route not found: ${req.method} ${req.path}` });
 });
 
-if (!process.env.VERCEL) {
+const startServer = async () => {
+  if (process.env.SYNC_VENDURE_CATALOG_ON_START !== 'false') {
+    const result = await syncProductsFromVendure();
+    console.info('[catalog.startup_sync]', result);
+  }
+
   app.listen(port, () => {
     console.log(`[bot-tg-backend] listening on http://localhost:${port}`);
+  });
+};
+
+if (!process.env.VERCEL) {
+  startServer().catch((error) => {
+    console.error('[catalog.startup_sync_failed]', error);
+    process.exit(1);
   });
 }
 
