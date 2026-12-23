@@ -1644,6 +1644,54 @@ const renderNotFound = () => {
   draw();
 };
 
+const parseKaspiXml = (source) => {
+  const document = new DOMParser().parseFromString(source, 'application/xml');
+  if (document.querySelector('parsererror')) throw new Error('XML повреждён или имеет неверный формат.');
+
+  const localName = (element) => String(element?.localName || element?.nodeName || '').toLowerCase();
+  const descendants = (element) => Array.from(element?.getElementsByTagName('*') || []);
+  const firstText = (element, names) => {
+    const wanted = new Set(names.map(name => name.toLowerCase()));
+    const found = descendants(element).find(node => wanted.has(localName(node)));
+    return found?.textContent?.trim() || '';
+  };
+  const categoryNames = new Map();
+  descendants(document).filter(node => localName(node) === 'category').forEach(node => {
+    const id = node.getAttribute('id');
+    const name = node.textContent?.trim();
+    if (id && name) categoryNames.set(id, name);
+  });
+  const offers = descendants(document).filter(node => localName(node) === 'offer');
+  if (!offers.length) throw new Error('В XML не найдены товары <offer>. Проверьте, что это XML-выгрузка Kaspi.');
+
+  return offers.map(offer => {
+    const attr = (...names) => names.map(name => offer.getAttribute(name)).find(value => value != null && value !== '') || '';
+    const categoryId = firstText(offer, ['categoryId', 'category_id']);
+    const category = categoryNames.get(categoryId) || firstText(offer, ['category', 'categoryName', 'category_name']);
+    const images = descendants(offer)
+      .filter(node => ['picture', 'image', 'imageurl', 'image_url'].includes(localName(node)))
+      .map(node => node.textContent?.trim())
+      .filter(Boolean);
+    const sku = attr('sku', 'id') || firstText(offer, ['sku', 'vendorCode', 'vendor_code']);
+    const available = attr('available', 'availability');
+    const stock = firstText(offer, ['stock_quantity', 'stockQuantity', 'quantity']);
+    return {
+      source_external_id: sku,
+      sku,
+      source_url: firstText(offer, ['url', 'link', 'productUrl', 'product_url']),
+      title: firstText(offer, ['model', 'name', 'title']),
+      description: firstText(offer, ['description']),
+      brand: firstText(offer, ['brand', 'vendor', 'manufacturer']),
+      category,
+      price: firstText(offer, ['price', 'salePrice', 'sale_price']),
+      currency: firstText(offer, ['currencyId', 'currency']) || 'KZT',
+      stock_quantity: stock || undefined,
+      available,
+      image_urls: images,
+    };
+  });
+};
+
 const parseImportCsv = (source) => {
   const rows = [];
   let row = [], field = '', quoted = false;
@@ -1958,9 +2006,9 @@ const renderAdminModal = () => {
       </div>
       <div class="admin-card">
         <h3>Импорт каталога Kaspi</h3>
-        <p>Загрузите CSV или JSON-экспорт. Сначала создаётся предпросмотр, товары не публикуются до отдельного подтверждения.</p>
-        <label>Файл CSV / JSON<input type="file" accept=".csv,.json,application/json,text/csv" data-import-file /></label>
-        <label>Или вставьте CSV / JSON<textarea rows="8" data-import-payload placeholder='[{"source_external_id":"123456789","source_url":"https://kaspi.kz/shop/p/item-123456789/","title":"Название","category":"Категория Kaspi","price":1000,"currency":"KZT","image_urls":["https://..."]}]'></textarea></label>
+        <p>Загрузите XML, CSV или JSON-экспорт Kaspi. Сначала создаётся предпросмотр, товары не публикуются до отдельного подтверждения.</p>
+        <label>Файл XML / CSV / JSON<input type="file" accept=".xml,.csv,.json,application/xml,text/xml,application/json,text/csv" data-import-file /></label>
+        <label>Или вставьте XML / CSV / JSON<textarea rows="8" data-import-payload placeholder='[{"source_external_id":"123456789","source_url":"https://kaspi.kz/shop/p/item-123456789/","title":"Название","category":"Категория Kaspi","price":1000,"currency":"KZT","image_urls":["https://..."]}]'></textarea></label>
         <label>Ссылка на магазин Kaspi<input type="url" data-import-source placeholder="https://kaspi.kz/shop/..." /></label>
         <label>Сопоставление категорий JSON<textarea rows="3" data-import-mappings placeholder='{"Категория Kaspi":"slug-kategorii-na-sayte"}'></textarea></label>
         <div class="admin-actions"><button class="button button-primary" type="button" data-import-preview>Проверить и подготовить импорт</button></div>
@@ -2120,7 +2168,9 @@ const renderAdminModal = () => {
   body.querySelector('[data-import-preview]')?.addEventListener('click', async () => {
     try {
       const source = body.querySelector('[data-import-payload]').value.trim();
-      const parsed = source.startsWith('[') || source.startsWith('{') ? JSON.parse(source) : parseImportCsv(source);
+      const trimmedSource = source.trimStart();
+      const parsed = trimmedSource.startsWith('<') ? parseKaspiXml(trimmedSource)
+        : trimmedSource.startsWith('[') || trimmedSource.startsWith('{') ? JSON.parse(trimmedSource) : parseImportCsv(source);
       const rows = Array.isArray(parsed) ? parsed : parsed.rows;
       const mappingsText = body.querySelector('[data-import-mappings]').value.trim();
       const categoryMappings = mappingsText ? JSON.parse(mappingsText) : {};
