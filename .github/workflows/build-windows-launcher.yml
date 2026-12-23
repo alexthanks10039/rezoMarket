@@ -2,7 +2,7 @@ name: Build REZO MARKET Launcher
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feature/launcher-hard-reset-kaspi-updater]
     paths:
       - "tools/windows-launcher/**"
       - ".github/workflows/build-windows-launcher.yml"
@@ -30,6 +30,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Publish versioned release for in-app updater
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: launcher-v1.1.${{ github.run_number }}
