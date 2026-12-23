@@ -84,6 +84,7 @@ RAG API: `http://127.0.0.1:8010/health`
 
 ## Документация
 
+- [Актуальный backlog REZO MARKET](docs/backlog.md)
 - [Branching & Release](docs/branching-and-release.md)
 - [Current session checkpoint](docs/session-checkpoint-2026-12-23.md)
 - [Database operations and migrations](docs/database-operations.md)
