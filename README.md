@@ -78,6 +78,11 @@ RAG API: `http://127.0.0.1:8010/health`
 
 Перед запуском проверьте `infra/.env.example` и локальные секреты. Не коммитьте реальные токены, пароли и production credentials.
 
+## Управление проектом и текущие приоритеты
+
+- [Project governance: P0–P4 и правила Git](docs/project-governance.md)
+- [P0 execution register: статус задач, PR и порядок работ](docs/p0-execution-register.md)
+
 ## Документация
 
 - [Branching & Release](docs/branching-and-release.md)
