@@ -84,7 +84,12 @@ public partial class MainWindow : Window
 
     private async Task<ProcessResult> RunProcess(string file, IEnumerable<string> args, string? workingDirectory = null)
     {
-        var psi = new ProcessStartInfo(file) { WorkingDirectory = workingDirectory ?? (_projectPath.Length > 0 ? _projectPath : Environment.CurrentDirectory), UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true, StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8 };
+        var effectiveWorkingDirectory = workingDirectory;
+        if (string.IsNullOrWhiteSpace(effectiveWorkingDirectory))
+            effectiveWorkingDirectory = Directory.Exists(_projectPath) ? _projectPath : Environment.CurrentDirectory;
+        if (!Directory.Exists(effectiveWorkingDirectory))
+            throw new InvalidOperationException($"Рабочая папка не существует: {effectiveWorkingDirectory}");
+        var psi = new ProcessStartInfo(file) { WorkingDirectory = effectiveWorkingDirectory, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true, StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8 };
         foreach (var arg in args) psi.ArgumentList.Add(arg);
         using var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
         var output = new StringBuilder();
