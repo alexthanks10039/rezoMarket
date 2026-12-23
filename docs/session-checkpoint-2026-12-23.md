@@ -7,7 +7,7 @@
 - Репозиторий: https://github.com/alexthanks10039/rezoMarket
 - Рабочая ветка: `fix/catalog-db-migrations-and-vendure-sync`
 - Основная ветка: `main`. Изменения рабочей ветки в `main` не переносились.
-- Последний code commit, на котором запускался QA: `c7949bbce6970db187d229fed9f442762d6628a4` (`fix(backend): restore dotenv loading for local runtime`). Все последующие изменения в этой рабочей ветке на момент паузы относятся только к документации; исходный код, на котором запускался QA, не менялся.
+- Последний code commit, проверенный полным isolated QA: `3a241f9f64060c8ccf0ccb046592fdaf087da4be` (`test(integration): read customer id from profile response body`). После исходного `c7949bb...` в код внесены исправления checkout provider, сохранения Vendure metadata, чтения persistent orders из PostgreSQL, выдачи customer ID в профиле и тестовой ссылки на profile response.
 - Ветка содержит изменения по миграциям PostgreSQL, health-check БД, запуску backend и синхронизации каталога. Не переключать проект на `main`, если цель — продолжить эту работу.
 
 ## Что уже изменено в рабочей ветке
@@ -22,25 +22,43 @@
 8. Обновлены Compose-настройки и пример переменных окружения.
 9. Добавлен read-only скрипт проверки `infra/verify-database.ps1`.
 10. Добавлена инструкция по базам и миграциям: [database-operations.md](database-operations.md).
+11. Checkout quote теперь отдаёт приоритет Vendure; Neon используется как fallback только в окружениях без Vendure.
+12. P3 сохраняет и возвращает `vendureOrderId`, `vendureOrderCode`, `vendureOrderState`, `vendureCurrencyCode` и `vendureTotalWithTax` в persistent order metadata.
+13. Admin commerce endpoint загружает заказ из PostgreSQL и обновляет Vendure metadata, а не полагается только на in-memory store.
+14. Account profile возвращает `customer.id`; интеграционный тест обращается к правильному `profile.body.customer.id`.
 
 Это перечень изменений исходников и конфигурации. Он сам по себе не подтверждает, что миграции уже выполнены в локальной базе пользователя.
 
 ## Проверки GitHub Actions
 
-Последний известный прогон: [REZO MARKET isolated QA #51350725515](https://github.com/alexthanks10039/rezoMarket/actions/runs/51350725515), commit `c7949bbce6970db187d229fed9f442762d6628a4`.
+Последний полный успешный прогон: [REZO MARKET isolated QA #51366864937](https://github.com/alexthanks10039/rezoMarket/actions/runs/51366864937), commit `3a241f9f64060c8ccf0ccb046592fdaf087da4be`.
 
 | Этап | Результат |
 |---|---|
-| `syntax-and-compose` | Успешно |
 | Backend unit tests (три повтора) | Успешно |
-| Проверка синтаксиса JavaScript | Успешно |
+| Проверка синтаксиса всех tracked JavaScript modules | Успешно |
 | Компиляционная проверка Python | Успешно |
 | Проверка Postgres init script | Успешно |
-| Валидация изолированного Docker Compose | Успешно |
-| Запуск изолированного REZO stack и ожидание сервисов | Успешно |
-| `Run complete checkout and account journey` | Ошибка |
+| Валидация isolated Docker Compose | Успешно |
+| Запуск disposable REZO stack и ожидание сервисов | Успешно |
+| Полный checkout/account journey | Успешно |
+| Очистка disposable контейнеров и volumes | Успешно |
 
-Итог всего workflow — `failure`. Логи job уже просмотрены. Первая содержательная ошибка теста: `test/integration/commerce-flow.test.js` проверяет, что checkout quote рассчитывается через Vendure, но фактический provider оказался `neon` вместо ожидаемого `vendure` (assertion около строк 89–99). После этого следующие тесты заказа и аккаунта получили отсутствующие данные (`totalWithTax`, `phone`, `id`); они могут быть каскадными последствиями сорвавшегося checkout, поэтому их нужно повторно проверить после исправления выбора provider. На момент паузы первопричина неправильного выбора provider ещё не исправлена.
+E2E test suite: **16/16 passed, 0 failed** (15 сценариев + родительский suite). Проверены:
+- seed каталога Vendure, database-backed listing и поиск выбранного SKU;
+- checkout quote через Vendure;
+- создание Vendure Draft Order и сохранение ID/code/state/currency;
+- idempotency и отдельный заказ для второго checkout с тем же телефоном;
+- ограничение истории заказов customer token;
+- OTP, профиль, адреса и favorites;
+- cart recovery consent, order tracking и Telegram dry-run notification;
+- повторный checkout возвращает тот же заказ и per-order token;
+- локальный заказ остаётся связан с тем же Vendure order;
+- синхронизация Vendure products обратно в OpenSearch.
+
+Предыдущие ошибки provider mismatch, отсутствующей Vendure metadata, чтения admin order из in-memory store и ошибочного обращения к `profile.customer.id` устранены. Новый run подтверждает их в disposable integration environment.
+
+**Граница проверки:** disposable БД и volumes в GitHub Actions не являются локальной существующей БД пользователя и не являются Production. Локальное применение миграций, фактические локальные количества товаров и Production не подтверждены.
 
 ## Состояние локальной машины и баз данных
 
@@ -59,6 +77,8 @@
 **Не подтверждено:** применение миграций на локальном компьютере, наличие и количество товаров в `shop_products`, готовность Vendure и backend к полноценной работе, реальный импорт товаров Kaspi. Не выполнять `docker compose down -v`, не удалять Docker volumes и не сбрасывать базы ради диагностики.
 
 ## С чего продолжить
+
+Следующая обязательная проверка — локальная существующая БД пользователя. Полный E2E в GitHub disposable environment уже зелёный, поэтому не нужно повторять его без новой причины.
 
 Открой PowerShell и выполни команды из корня проекта. Сначала проверь рабочее дерево: если `git status` показывает незакоммиченные изменения, не переключай ветку, пока они не будут разобраны или сохранены.
 
@@ -90,9 +110,11 @@ powershell -ExecutionPolicy Bypass -File ".\infra\verify-database.ps1"
 
 1. Разобрать вывод `verify-database.ps1`: обе базы, таблицы и миграции, количество товаров, deep health backend.
 2. При проблеме сначала смотреть логи `backend-svet` и PostgreSQL. Не удалять данные и volumes.
-3. Разобрать конфигурацию выбора commerce provider в изолированном integration окружении: тест ожидает `vendure`, но приложение выбрало `neon`. Проверить env/feature flags/config source, не подменяя ожидаемый provider только ради зелёного теста.
-4. Повторно запустить полный checkout/account E2E. После исправления provider проверить, исчезли ли ошибки с отсутствующими `totalWithTax`, `phone` и `id`.
-5. Только после проверки схемы и сервисов переходить к проверке импорта Kaspi и сопоставления товаров с Vendure.
+3. На локальной среде сверить товары Vendure и storefront, проверить `/api/shop/products`, `/api/shop/search`, главную, `/catalog` и обновление через webhook.
+4. Протестировать force update лаунчера на disposable-клоне со stash, резервными ветками и сохранением `infra/.env`.
+5. Разобрать пересекающиеся PR #24, #26 и #27 и выбрать безопасную схему интеграции в `main`. Самостоятельно не мержить их без отдельного решения.
+6. Продолжить Kaspi dry-run и import на isolated DB; не загружать полный фид в Production.
+
 
 ## Критерии завершения текущего этапа
 
