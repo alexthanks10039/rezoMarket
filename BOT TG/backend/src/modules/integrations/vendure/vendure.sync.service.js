@@ -163,6 +163,20 @@ const syncVendureProductsToDatabase = async (products) => {
   return { persisted, skipped };
 };
 
+export const syncVendureProductToDatabase = async (product) => {
+  if (!pool) return { persisted: 0, skipped: 1, reason: 'database_not_configured' };
+  return syncVendureProductsToDatabase([product]);
+};
+
+export const deactivateVendureProductInDatabase = async (vendureProductId) => {
+  if (!pool || !vendureProductId) return { deactivated: 0 };
+  const result = await pool.query(
+    "UPDATE shop_products SET is_active=false,updated_at=now() WHERE id=$1 AND source='vendure'",
+    [`vendure_${vendureProductId}`],
+  );
+  return { deactivated: result.rowCount };
+};
+
 const getSyncedOrderStatus = (order) => {
   const vendureState = String(order.state || '').trim();
   const managerStatus = String(order.customFields?.managerStatus || '').trim();
