@@ -15,19 +15,19 @@ const parseJsonObject = (value) => {
 const parseList = (value) => {
   const candidates = Array.isArray(value)
     ? value.map((item) => typeof item === 'string' ? item : item?.url || item?.src)
-    : typeof value === 'string' ? value.split(/[\\r\\n,|;]/).map((item) => item.trim()) : [];
+    : typeof value === 'string' ? value.split(/[\r\n,|;]/).map((item) => item.trim()) : [];
   return [...new Set(candidates.map((item) => String(item || '').trim()).filter(Boolean))].filter((item) => {
     try { return new URL(item).protocol === 'https:'; } catch { return false; }
   });
 };
 const parsePrice = (value) => {
   if (value == null || value === '') return null;
-  let cleaned = String(value).replace(/[\\s\\u00a0\\u202f]/g, '').replace(/[^\\d.,-]/g, '');
+  let cleaned = String(value).replace(/[\s\u00a0\u202f]/g, '').replace(/[^\d.,-]/g, '');
   const comma = cleaned.lastIndexOf(',');
   const dot = cleaned.lastIndexOf('.');
   if (comma >= 0 && dot >= 0) {
     const decimal = comma > dot ? ',' : '.';
-    const thousands = decimal === ',' ? /\\./g : /,/g;
+    const thousands = decimal === ',' ? /\./g : /,/g;
     cleaned = cleaned.replace(thousands, '').replace(decimal, '.');
   } else if (comma >= 0 || dot >= 0) {
     const separator = comma >= 0 ? ',' : '.';
@@ -35,7 +35,7 @@ const parsePrice = (value) => {
     if (parts.length > 2 || (parts[parts.length - 1].length !== 1 && parts[parts.length - 1].length !== 2)) {
       cleaned = parts.join('');
     } else {
-      cleaned = `${parts.slice(0, -1).join('')}.${parts.at(-1)}`;
+      cleaned = parts.slice(0, -1).join('') + '.' + parts.at(-1);
     }
   }
   const number = Number(cleaned);
