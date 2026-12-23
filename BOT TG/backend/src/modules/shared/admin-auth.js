@@ -54,7 +54,7 @@ export const canAccess = (role, method, path) => {
 
 const isDevModeAllowed = (req) => {
   const host = String(req.headers.host || '').toLowerCase();
-  const isLocalHost = /^(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(host);
+  const isLocalHost = /^(localhost|127\.0\.0\.1)(:\\d+)?$/.test(host);
   return isLocalHost && process.env.REZO_DEV_MODE === 'true' &&
     ['development', 'test', 'preview'].includes(String(process.env.REZO_ENVIRONMENT || '').toLowerCase());
 };
