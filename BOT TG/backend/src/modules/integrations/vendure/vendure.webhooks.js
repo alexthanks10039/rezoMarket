@@ -3,7 +3,7 @@ import { createLeadRecord } from '../../../leads.store.js';
 import { sendOwnerLeadNotification } from '../../../telegram.service.js';
 import { createAnalyticsEvent } from '../../shop-analytics/shop-analytics.service.js';
 import { indexProductFromVendure, removeProductFromIndex } from '../../search/opensearch.service.js';
-import { logVendureSync, upsertProductKnowledgeSnapshot } from './vendure.sync.service.js';
+import { deactivateVendureProductInDatabase, logVendureSync, syncVendureProductToDatabase, upsertProductKnowledgeSnapshot } from './vendure.sync.service.js';
 
 const getEventType = (payload) => payload?.eventType || payload?.type || payload?.name || payload?.event;
 
@@ -76,9 +76,11 @@ export const handleVendureWebhook = async (payload) => {
     const product = payload.product || entity.product || entity;
     if (/deleted/i.test(eventType)) {
       await removeProductFromIndex(entityId);
+      await deactivateVendureProductInDatabase(entityId);
     } else {
       await indexProductFromVendure(product);
       upsertProductKnowledgeSnapshot(product);
+      await syncVendureProductToDatabase(product);
     }
     logVendureSync({ eventType, entityType: 'productVariant', vendureEntityId: entityId, payload });
     return { handled: true, entityType: 'productVariant' };
@@ -87,9 +89,11 @@ export const handleVendureWebhook = async (payload) => {
   if (/product\.(created|updated|deleted)/i.test(eventType)) {
     if (/deleted/i.test(eventType)) {
       await removeProductFromIndex(entityId);
+      await deactivateVendureProductInDatabase(entityId);
     } else {
       await indexProductFromVendure(entity);
       upsertProductKnowledgeSnapshot(entity);
+      await syncVendureProductToDatabase(entity);
     }
     logVendureSync({ eventType, entityType: 'product', vendureEntityId: entityId, payload });
     return { handled: true, entityType: 'product' };
