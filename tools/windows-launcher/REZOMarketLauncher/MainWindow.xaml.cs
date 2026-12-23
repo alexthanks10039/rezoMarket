@@ -106,6 +106,7 @@ public partial class MainWindow : Window
 
     private void SetButtons(bool enabled)
     {
+        ChooseFolderButton.IsEnabled = enabled;
         InstallButton.IsEnabled = enabled;
         UpdateButton.IsEnabled = enabled;
         ForceUpdateButton.IsEnabled = enabled;
