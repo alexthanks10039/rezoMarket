@@ -60,7 +60,6 @@ jobs:
           docker compose -p rezo-market-integration -f infra/docker-compose.yml -f infra/docker-compose.integration.yml --env-file infra/.env.integration config --quiet
 
   isolated-commerce-e2e:
-    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     needs: syntax-and-compose
     timeout-minutes: 35
