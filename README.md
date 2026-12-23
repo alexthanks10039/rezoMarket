@@ -56,8 +56,12 @@ REZO MARKET — headless commerce-платформа с собственным s
 
 ## Статус проверки
 
-- Последний известный isolated QA: syntax/compose проходил, полный commerce E2E завершился ошибкой выбора каталожного провайдера (`neon` вместо ожидаемого `opensearch`). Ошибки последующих проверок могли быть каскадными.
-- Полный пользовательский путь P2–P3 не считается принятым до устранения первопричины и успешного повторного прогона.
+- Последний известный прогон [REZO MARKET isolated QA #51350725515](https://github.com/alexthanks10039/rezoMarket/actions/runs/51350725515) на commit `c7949bbce6970db187d229fed9f442762d6628a4` завершился с итогом `failure`.
+- Этап `syntax-and-compose` прошёл: backend unit tests (три повтора), JS syntax check, Python compile check, проверка Postgres init script и Docker Compose config успешны.
+- Изолированный стек запустился и прошёл ожидание сервисов, но полный путь `checkout/account` упал на шаге `Run complete checkout and account journey`. Первопричину необходимо установить по логам этого шага и service logs.
+- Локальное применение SQL-миграций пока не подтверждено. Последняя попытка запустить `infra/verify-database.ps1` завершилась тем, что PowerShell не нашёл файл; сначала нужно обновить локальную рабочую копию до ветки миграционных исправлений и запускать скрипт из корня репозитория.
+- Реальный импорт товаров Kaspi также не считается проверенным или завершённым до отдельной проверки данных и связей.
+- Подробная точка продолжения работ: [docs/session-checkpoint-2026-12-23.md](docs/session-checkpoint-2026-12-23.md).
 - Миграции, runtime-интеграции и Production не считаются применёнными только на основании наличия исходников.
 - Production-деплой не выполняется через GitHub Pages preview.
 
@@ -81,6 +85,8 @@ RAG API: `http://127.0.0.1:8010/health`
 ## Документация
 
 - [Branching & Release](docs/branching-and-release.md)
+- [Current session checkpoint](docs/session-checkpoint-2026-12-23.md)
+- [Database operations and migrations](docs/database-operations.md)
 - [P2–P3 virtual journey QA](docs/p2-p3-virtual-journey-qa-2026-12-19.md)
 - [P3 implementation](docs/p3-implementation-2026-12-19.md)
 - [P5 quality assurance plan](docs/p5-quality-assurance-plan.md)
