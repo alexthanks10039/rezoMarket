@@ -86,22 +86,22 @@ app.use((req, res) => {
   res.status(404).json({ success: false, message: `Route not found: ${req.method} ${req.path}` });
 });
 
-const startServer = async () => {
-  if (process.env.SYNC_VENDURE_CATALOG_ON_START !== 'false') {
-    const result = await syncProductsFromVendure();
-    console.info('[catalog.startup_sync]', result);
-  }
-
+const startServer = () => {
   app.listen(port, () => {
     console.log(`[bot-tg-backend] listening on http://localhost:${port}`);
   });
+
+  // Catalog synchronization is a background task. A temporary Vendure or
+  // OpenSearch outage must not prevent the HTTP API and health endpoint starting.
+  if (process.env.SYNC_VENDURE_CATALOG_ON_START !== 'false') {
+    void syncProductsFromVendure()
+      .then((result) => console.info('[catalog.startup_sync]', result))
+      .catch((error) => console.error('[catalog.startup_sync_failed]', error));
+  }
 };
 
 if (!process.env.VERCEL) {
-  startServer().catch((error) => {
-    console.error('[catalog.startup_sync_failed]', error);
-    process.exit(1);
-  });
+  startServer();
 }
 
 export default app;
