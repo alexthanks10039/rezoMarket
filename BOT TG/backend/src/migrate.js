@@ -41,7 +41,7 @@ const run = async () => {
   `);
 
   const files = (await fs.readdir(migrationsDir))
-    .filter((name) => /^\\d{3}_.+\\.sql$/.test(name))
+    .filter((name) => /^[0-9]{3}_/.test(name) && name.endsWith('.sql'))
     .sort();
 
   if (!files.length) {
