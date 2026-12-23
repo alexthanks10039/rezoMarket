@@ -11,9 +11,9 @@
 
 | Область | Статус | Что это означает |
 |---|---|---|
-| PostgreSQL migrations / backend health | Реализовано, локально не проверено | Код и Compose обновлены в PR #27; миграции на ПК пользователя ещё не подтверждены |
-| Vendure → storefront catalog sync | Реализовано, не принято | Код находится в PR #27; требуется проверка фактического каталога и полного E2E |
-| Checkout / account E2E | Проверка не пройдена ранее; новый прогон выполняется | Предыдущий прогон выявил несовпадение provider в тесте quote |
+| PostgreSQL migrations / backend health | Изолированная БД проверена; локальная БД ожидает проверки | Новый disposable integration stack прошёл запуск и миграции; существующая БД на ПК пользователя ещё не проверена |
+| Vendure → storefront catalog sync | Изолированный E2E пройден; локальная сверка ожидает проверки | Тесты подтвердили seed, database-backed catalog, search и sync обратно в OpenSearch; локальные количества и webhook остаются к проверке |
+| Checkout / account E2E | Принято в isolated CI | Workflow #51366864937: 16/16 tests passed; quote, order, idempotency, account/OTP, tracking, Telegram dry-run and Vendure link verified |
 | Windows Launcher 1.1 | Сборка успешна, поведение не проверено вручную | EXE собран; нужны тесты force update и журнала на безопасной копии |
 | Kaspi import | Не принят | Есть несколько параллельных веток/PR; реальная загрузка полного фида не подтверждена |
 | Admin persistence / CMS / RBAC | Реализовано в отдельных ветках, не принято | Старые stacked PR требуют сверки с текущим `main` и полного Preview E2E |
@@ -22,10 +22,10 @@
 ## P0 — целостность данных и надёжность
 
 ### P0.1. Закрыть миграции PostgreSQL на локальной среде
-**Статус:** Реализовано, локально не проверено  
+**Статус:** Изолированная БД проверена; локальная existing DB не проверена  
 **Связанные изменения:** [PR #27](https://github.com/alexthanks10039/rezoMarket/pull/27)
 
-Что сделано: миграционный runner, advisory lock, checksum ledger, транзакционное применение SQL, запуск миграций перед backend, расширенный deep health, read-only скрипт `infra/verify-database.ps1`.
+Что сделано: миграционный runner, advisory lock, checksum ledger, транзакционное применение SQL, запуск миграций перед backend, расширенный deep health, read-only скрипт `infra/verify-database.ps1`. Новый disposable integration stack успешно стартовал, применил миграции и прошёл полный commerce E2E.
 
 Что осталось:
 - Обновить локальный checkout до рабочей ветки и запустить `infra/verify-database.ps1`.
@@ -37,29 +37,30 @@
 **Критерий приёмки:** обе базы доступны, схема соответствует коду, миграции повторно запускаются безопасно, deep health успешен, данные не теряются после перезапуска.
 
 ### P0.2. Исправить и пройти checkout/account E2E
-**Статус:** Проверка не пройдена на предыдущем прогоне; новый прогон выполняется  
-**Доказательство:** [Actions run #51350725515](https://github.com/alexthanks10039/rezoMarket/actions/runs/51350725515), тест `commerce-flow.test.js`.
+**Статус:** Принято в isolated CI  
+**Доказательство:** [Actions run #51366864937](https://github.com/alexthanks10039/rezoMarket/actions/runs/51366864937), commit `3a241f9`.
 
-Зафиксированная ошибка: тест quote ожидал provider `vendure`, а приложение вернуло `neon`. Последующие ошибки с отсутствующими `totalWithTax`, `phone` и `id` могут быть каскадными последствиями неуспешного checkout.
+Исправлено:
+- Checkout quote теперь предпочитает Vendure, Neon остаётся запасным источником, если Vendure не настроен.
+- Vendure order ID/code/state/currency/total сохраняются в `shop_orders.metadata` и возвращаются при повторной загрузке заказа.
+- Админский commerce endpoint и действия теперь работают с persistent orders из PostgreSQL, а не только с in-memory store.
+- Account profile возвращает `customer.id`; интеграционный тест исправлен на чтение `profile.body.customer.id`.
 
-Что осталось:
-- Проверить, какой provider должен обслуживать каталог, поиск и checkout quote.
-- Сверить конфигурацию integration stack, runtime provider и контракт теста.
-- Не менять ожидаемое значение теста только ради зелёного CI: сначала подтвердить архитектурный контракт.
-- После исправления повторить quote, создание заказа, idempotency, account token, order tracking и Telegram dry-run.
-- Проверить все downstream assertions заново, не считать их исправленными автоматически.
+**Результат:** 16/16 тестов пройдены, включая Vendure quote, создание Draft Order, idempotency, изоляцию токена, OTP, адреса/favorites, tracking, Telegram dry-run, повторное чтение связи с Vendure и синхронизацию товаров в OpenSearch.
 
-**Критерий приёмки:** полный isolated checkout/account journey проходит на одном согласованном окружении; заказ сохраняется и связывается с Vendure, повтор запроса не создаёт дубль, доступ к заказам ограничен владельцем токена.
+**Что осталось вне изолированного E2E:** проверить эти же потоки на локальной пользовательской БД и подтвердить их в UI/браузере. Не считать Production принятой.
 
 ### P0.3. Подтвердить синхронизацию Vendure → storefront → OpenSearch
-**Статус:** Реализовано, не принято  
+**Статус:** Изолированный E2E пройден; локальная сверка ожидает проверки  
 **Связанные изменения:** [PR #27](https://github.com/alexthanks10039/rezoMarket/pull/27), [PR #24](https://github.com/alexthanks10039/rezoMarket/pull/24)
 
+В isolated E2E успешно прошли: seed-каталог Vendure, выдача database-backed товаров, поиск выбранного SKU и обратная синхронизация Vendure → OpenSearch.
+
 Что осталось:
-- Проверить синхронизацию товаров Vendure в `svet_ai_db` до открытия storefront API.
+- Проверить синхронизацию товаров Vendure в локальной `svet_ai_db` до открытия storefront API.
 - Сверить количество и идентификаторы товаров/вариантов в Vendure и storefront mirror.
 - Проверить webhook обновления и деактивацию удалённых товаров.
-- Проверить `/api/shop/products`, `/api/shop/search`, главную и `/catalog`.
+- На локальной среде проверить `/api/shop/products`, `/api/shop/search`, главную и `/catalog`.
 - Зафиксировать правила выбора источника: listing, полнотекстовый поиск и checkout quote не должны случайно использовать один и тот же provider.
 - Проверить цену, валюту KZT, остатки, channel listing и варианты.
 
@@ -197,14 +198,14 @@ P5 = PASS только после выполнения критериев док
 
 ## Рекомендуемый порядок ближайших работ
 
-1. Дождаться результата актуального [QA run для PR #27](https://github.com/alexthanks10039/rezoMarket/actions/runs/51362156805) и изучить его логи.
-2. Разобрать provider mismatch в checkout quote и повторить полный isolated E2E.
-3. Обновить локальный проект и запустить read-only `infra/verify-database.ps1`; затем безопасно проверить миграции и обе БД.
-4. Подтвердить фактическую синхронизацию Vendure → storefront → OpenSearch.
-5. Проверить принудительное обновление лаунчера на disposable-копии.
-6. Свести пересекающиеся PR #24, #26 и #27; отдельно выбрать единый план по старым stacked PR.
-7. После стабилизации каталога и БД продолжить Kaspi dry-run и isolated import.
-8. Затем принимать P2 admin/CMS/RBAC и переходить к P5.
+1. Обновить локальный checkout до `3a241f9` и запустить read-only `infra/verify-database.ps1`; проверить существующую `svet_ai_db`, `vendure_db` и `/health/deep`.
+2. На локальном стенде сверить количество и ID товаров Vendure/storefront, проверить `/api/shop/products`, `/api/shop/search`, главную, `/catalog` и webhook обновлений.
+3. Проверить принудительное обновление лаунчера на disposable-клоне со stash, backup branches и сохранением `infra/.env`.
+4. Свести пересекающиеся PR #24, #26 и #27; отдельно выбрать единый план по старым stacked PR.
+5. После локальной проверки каталога продолжить Kaspi dry-run и isolated import.
+6. Затем принимать P2 admin/CMS/RBAC и переходить к P5.
+
+**Последняя успешная проверка:** [Actions #51366864937](https://github.com/alexthanks10039/rezoMarket/actions/runs/51366864937), 16/16 tests passed, итог workflow `success`.
 
 ## Ограничения безопасности
 
