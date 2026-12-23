@@ -181,6 +181,7 @@ services:
       VENDURE_ADMIN_API_URL: http://vendure-server:3002/admin-api
       VENDURE_ADMIN_URL: http://localhost:3002/admin
       RAG_SERVICE_URL: http://rag-api:8010
+    command: ["sh", "-lc", "node src/migrate.js && node src/index.js"]
     volumes:
       - ../database/migrations:/app/migrations:ro
     ports:
