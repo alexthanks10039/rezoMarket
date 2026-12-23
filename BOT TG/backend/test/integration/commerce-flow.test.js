@@ -289,7 +289,7 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
     assert.equal(removedAddress.body.success,true);
 
     const segments=await request('/api/admin/shop/automation/segments?segment=repeat',{headers:{'x-admin-key':adminKey}});
-    assert.ok(segments.body.items.some(customer=>customer.id===profile.customer.id&&customer.segment==='repeat'));
+    assert.ok(segments.body.items.some(customer=>customer.id===profile.body.customer.id&&customer.segment==='repeat'));
 
     const noTokenRecovery=await request('/api/shop/cart/recovery-contact',{
       method:'POST',
