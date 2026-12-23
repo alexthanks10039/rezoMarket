@@ -2,7 +2,7 @@ name: Build REZO MARKET Launcher
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/windows-launcher]
+    branches: [main, feature/windows-launcher, fix/catalog-db-migrations-and-vendure-sync]
     paths:
       - "tools/windows-launcher/**"
       - ".github/workflows/build-windows-launcher.yml"
