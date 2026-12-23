@@ -567,13 +567,13 @@ const renderHome = async () => {
   DEMO_PRODUCTS.forEach(product => grid.appendChild(renderProductCard(product)));
   setAppContent(page);
   try {
-    const response = await api.fetchProducts({ page: 1, limit: 4, sort: 'newest' });
+    const response = await api.fetchProducts({ page: 1, limit: 24, sort: 'newest' });
     const realProducts = (response.items || []).filter(product => !isDemoProduct(product));
     if (realProducts.length) {
       grid.innerHTML = '';
-      realProducts.slice(0, 4).forEach(product => grid.appendChild(renderProductCard(product)));
+      realProducts.forEach(product => grid.appendChild(renderProductCard(product)));
       const intro = page.querySelector('.rezo-home-products .section-heading p');
-      if (intro) intro.textContent = 'Подборка товаров из актуального каталога REZO MARKET.';
+      if (intro) intro.textContent = 'Все товары из актуального каталога REZO MARKET.';
     }
   } catch (error) {
     console.warn('[home.catalog_preview]', error.message);
