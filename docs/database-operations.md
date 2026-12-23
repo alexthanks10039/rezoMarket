@@ -63,10 +63,11 @@ The verification script is read-only. It checks the application database, the Ve
 
 ## Current verification state (2026-12-23)
 
-- Code and Compose configuration have been updated in the work branch, but local migration execution has not yet been confirmed.
-- The first local attempt to run infra/verify-database.ps1 returned a PowerShell file-not-found error. This indicates the script was not available at the path used; it is not a PostgreSQL error. Confirm the repository root and update/switch to the work branch before retrying.
-- GitHub Actions run #51350725515 passed syntax-and-compose, including Compose validation, but the isolated checkout/account E2E journey failed because the test expected commerce provider `vendure` and the application returned `neon` (`test/integration/commerce-flow.test.js`, around lines 89–99). This is not a successful end-to-end acceptance.
-- Do not assume that catalog records exist just because migrations ran. Schema creation and source-product import are separate tasks.
+- The disposable GitHub Actions integration stack passed the migration bootstrap, deep health waits and complete checkout/account journey in [run #51366864937](https://github.com/alexthanks10039/rezoMarket/actions/runs/51366864937), commit `3a241f9f64060c8ccf0ccb046592fdaf087da4be`.
+- E2E result: 16/16 tests passed. This confirms migrations and commerce flows on a fresh isolated test database, not on the user's existing local database.
+- Local migration execution is still unconfirmed. The earlier local attempt to run `infra/verify-database.ps1` returned a PowerShell file-not-found error. Confirm the repository root and update/switch to `fix/catalog-db-migrations-and-vendure-sync` before retrying the read-only verification script.
+- The checkout path now prefers Vendure for quotes; persistent order metadata stores and returns Vendure identifiers, state, currency and total. Admin commerce reads persistent orders from PostgreSQL.
+- Do not assume catalog records exist just because migrations ran. Schema creation, Vendure synchronization and Kaspi source-product import are separate tasks.
 - Resume checklist and exact PowerShell commands: [session-checkpoint-2026-12-23.md](session-checkpoint-2026-12-23.md).
 
 ## Credentials
