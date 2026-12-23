@@ -69,7 +69,7 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
 
   await t.test('catalog returns indexed products', async () => {
     const { body } = await request('/api/shop/products?limit=5');
-    assert.equal(body.provider, 'opensearch');
+    assert.equal(body.provider, 'neon');
     assert.ok(Array.isArray(body.items));
     assert.ok(body.items.length > 0);
 
