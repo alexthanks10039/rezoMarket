@@ -21,7 +21,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -U \\$\${POSTGRES_USER:-postgres} -d \\$\${POSTGRES_DB:-postgres}"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -173,6 +173,8 @@ services:
       SITE_ORIGIN: ${SITE_ORIGIN:-http://127.0.0.1:4173}
       DATABASE_URL: postgresql://${SVET_DB_USER:-svet}:${SVET_DB_PASSWORD:-svet}@postgres:5432/${SVET_DB_NAME:-svet_ai_db}?schema=public
       DIRECT_URL: postgresql://${SVET_DB_USER:-svet}:${SVET_DB_PASSWORD:-svet}@postgres:5432/${SVET_DB_NAME:-svet_ai_db}?schema=public
+      DB_POOL_MAX: ${DB_POOL_MAX:-10}
+      MIGRATIONS_DIR: /app/migrations
       REDIS_URL: redis://redis:6379
       OPENSEARCH_NODE: http://opensearch:9200
       OPENSEARCH_URL: http://opensearch:9200
