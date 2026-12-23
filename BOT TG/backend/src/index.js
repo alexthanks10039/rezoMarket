@@ -12,6 +12,7 @@ import { searchRouter } from './modules/search/search.routes.js';
 import { shopAnalyticsRouter } from './modules/shop-analytics/shop-analytics.routes.js';
 import { selectionRouter } from './modules/selection/selection.routes.js';
 import { syncProductsFromVendure } from './modules/integrations/vendure/vendure.sync.service.js';
+import { getDatabaseHealth } from './shop/db.js';
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
@@ -63,6 +64,7 @@ app.get('/health/deep', async (_req, res) => {
   const vendureUrl = (process.env.VENDURE_API_URL || '').replace(/\/$/, '');
   const ragUrl = (process.env.RAG_SERVICE_URL || '').replace(/\/$/, '');
   const checks = {
+    database: await getDatabaseHealth(),
     opensearch: await checkHttp('opensearch', opensearchUrl ? `${opensearchUrl}/_cluster/health` : ''),
     vendure: await checkHttp('vendure', vendureUrl ? `${vendureUrl}/health` : ''),
     rag: await checkRag(ragUrl ? `${ragUrl}/health` : ''),
