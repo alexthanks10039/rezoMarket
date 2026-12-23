@@ -2082,6 +2082,8 @@ const renderAdminModal = () => {
   const status = body.querySelector('[data-admin-status]');
   const devToggle = body.querySelector('[data-admin-dev-toggle]');
   const devIndicator = body.querySelector('[data-admin-dev-indicator]');
+  const isLocalDevHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+  if (isLocalDevHost) sessionStorage.setItem('rezo_market_dev_mode', 'enabled');
   keyInput.value = sessionStorage.getItem('rezo_market_admin_key') || '';
   const devEnabled = sessionStorage.getItem('rezo_market_dev_mode') === 'enabled';
   if (devEnabled) {
@@ -2101,6 +2103,7 @@ const renderAdminModal = () => {
     await adminP2.mountAdminP2(body, adminRequest);
     if (status) status.textContent = `Доступ подтверждён. Роль: ${role}.`;
   };
+  if (devEnabled) mountAdminWorkspace().catch(error => { if (status) status.textContent = `Dev Mode: ${error.message}`; });
   devToggle?.addEventListener('click', async () => {
     const enabling = sessionStorage.getItem('rezo_market_dev_mode') !== 'enabled';
     if (!enabling) {
