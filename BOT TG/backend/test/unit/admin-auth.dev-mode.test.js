@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { requireAdminKey } from '../../src/modules/shared/admin-auth.js';
 
 const runMiddleware = (headers = {}) => {
-  const req = { headers, method: 'DELETE', originalUrl: '/api/admin/shop/products/123' };
+  const req = { headers: { host: 'localhost:4173', ...headers }, method: 'DELETE', originalUrl: '/api/admin/shop/products/123' };
   const res = {
     statusCode: 200,
     payload: null,
