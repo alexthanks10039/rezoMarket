@@ -16,7 +16,7 @@ services:
       SVET_DB_USER: ${SVET_DB_USER:-svet}
       SVET_DB_PASSWORD: ${SVET_DB_PASSWORD:-svet}
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
@@ -32,7 +32,7 @@ services:
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
     ports:
-      - "6380:6379"
+      - "127.0.0.1:6380:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -51,8 +51,8 @@ services:
       OPENSEARCH_INITIAL_ADMIN_PASSWORD: ${OPENSEARCH_INITIAL_ADMIN_PASSWORD:-OpenSearch_123!}
       OPENSEARCH_JAVA_OPTS: "-Xms512m -Xmx512m"
     ports:
-      - "9201:9200"
-      - "9601:9600"
+      - "127.0.0.1:9201:9200"
+      - "127.0.0.1:9601:9600"
     volumes:
       - opensearch_data:/usr/share/opensearch/data
     healthcheck:
@@ -70,7 +70,7 @@ services:
       OPENSEARCH_HOSTS: '["http://opensearch:9200"]'
       DISABLE_SECURITY_DASHBOARDS_PLUGIN: "true"
     ports:
-      - "5602:5601"
+      - "127.0.0.1:5602:5601"
     depends_on:
       opensearch:
         condition: service_healthy
@@ -102,7 +102,7 @@ services:
       SVET_BACKEND_URL: http://backend-svet:3000
     command: ["node", "dist/index.js"]
     ports:
-      - "3002:3002"
+      - "127.0.0.1:3002:3002"
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://localhost:3002/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
       interval: 10s
@@ -160,6 +160,8 @@ services:
     environment:
       PORT: 3000
       ADMIN_KEY: ${ADMIN_KEY:-change_me_admin_key}
+      REZO_DEV_MODE: ${REZO_DEV_MODE:-true}
+      REZO_ENVIRONMENT: ${REZO_ENVIRONMENT:-development}
       TG_KEY: ${TG_KEY:-}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       OWNER_ID: ${OWNER_ID:-}
@@ -181,7 +183,7 @@ services:
       VENDURE_ADMIN_URL: http://localhost:3002/admin
       RAG_SERVICE_URL: http://rag-api:8010
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://localhost:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
       interval: 10s
@@ -204,7 +206,7 @@ services:
       RAG_PROJECT_ROOT: /workspace
       RAG_PRODUCT_SOURCE_URL: http://backend-svet:3000/api/shop/products?limit=1000
     ports:
-      - "8010:8010"
+      - "127.0.0.1:8010:8010"
     volumes:
       - rag_chroma:/app/chroma_db
       - ../docs:/workspace/docs:ro
@@ -225,7 +227,7 @@ services:
     container_name: rezomarket-frontend
     restart: unless-stopped
     ports:
-      - "4173:80"
+      - "127.0.0.1:4173:80"
     depends_on:
       backend-svet:
         condition: service_healthy
