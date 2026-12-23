@@ -19,6 +19,15 @@ export const shopRouter = Router();
 
 const formatValidationError = (message) => ({ success: false, message });
 
+// Vendure is the commerce authority for price, stock and checkout quotes.
+// The Neon-backed shop DB is a storefront catalog mirror and is only a
+// fallback when Vendure is not configured in this environment.
+const getCheckoutQuote = async (items = []) => {
+  const vendureQuote = await quoteVendureCheckout({ items });
+  if (vendureQuote?.source === 'vendure') return vendureQuote;
+  return await shopDb.quoteCheckout(items) || vendureQuote;
+};
+
 const parseBoolean = (value) => {
   if (typeof value === 'boolean') return value;
   if (typeof value !== 'string') return undefined;
@@ -63,7 +72,7 @@ shopRouter.get('/api/shop/commerce/methods', async (_req, res) => {
 
 shopRouter.post('/api/shop/checkout/quote', async (req, res) => {
   try {
-    const quote = await shopDb.quoteCheckout(req.body?.items || []) || await quoteVendureCheckout({ items: req.body?.items || [] });
+    const quote = await getCheckoutQuote(req.body?.items || []);
     return res.status(quote.ok ? 200 : 422).json({ success: quote.ok, quote });
   } catch (error) {
     console.error('[shop.checkout.quote_error]', error);
@@ -200,7 +209,7 @@ shopRouter.post('/api/shop/orders', async (req, res) => {
 
   let checkoutQuote = null;
   try {
-    checkoutQuote = await shopDb.quoteCheckout(body.items) || await quoteVendureCheckout({ items: body.items });
+    checkoutQuote = await getCheckoutQuote(body.items);
   } catch (error) {
     console.error('[shop.order.quote_error]', error);
     return res.status(500).json(formatValidationError(error.message || 'Checkout quote failed'));
