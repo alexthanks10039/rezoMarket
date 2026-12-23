@@ -1,0 +1,31 @@
+name: Build REZO MARKET Launcher
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "tools/windows-launcher/**"
+      - ".github/workflows/build-windows-launcher.yml"
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Publish standalone EXE
+        shell: pwsh
+        run: |
+          dotnet publish tools/windows-launcher/REZOMarketLauncher/REZOMarketLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o artifacts/REZO-MARKET-Launcher
+      - name: Upload launcher
+        uses: actions/upload-artifact@v4
+        with:
+          name: REZO-MARKET-Launcher-win-x64
+          path: artifacts/REZO-MARKET-Launcher/REZO.Market.Launcher.exe
+          if-no-files-found: error
+          retention-days: 30
