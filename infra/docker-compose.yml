@@ -113,8 +113,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      backend-svet:
-        condition: service_healthy
+      # Vendure is the catalog source; it must start independently of the backend.
 
   vendure-worker:
     build:
@@ -182,6 +181,8 @@ services:
       VENDURE_ADMIN_API_URL: http://vendure-server:3002/admin-api
       VENDURE_ADMIN_URL: http://localhost:3002/admin
       RAG_SERVICE_URL: http://rag-api:8010
+    volumes:
+      - ../database/migrations:/app/migrations:ro
     ports:
       - "127.0.0.1:3000:3000"
     healthcheck:
@@ -195,6 +196,8 @@ services:
       redis:
         condition: service_healthy
       opensearch:
+        condition: service_healthy
+      vendure-server:
         condition: service_healthy
 
   rag-api:
