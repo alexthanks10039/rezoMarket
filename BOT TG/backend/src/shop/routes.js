@@ -487,39 +487,47 @@ shopRouter.patch('/api/admin/shop/orders/:id/status', requireAdminKey, (req, res
 });
 
 shopRouter.get('/api/admin/shop/orders/:id/commerce', requireAdminKey, async (req, res) => {
-  const localOrder = shopStore.getOrderById(req.params.id);
-  if (!localOrder) {
-    return res.status(404).json({ success: false, message: 'Order not found' });
-  }
-  if (!localOrder.vendureOrderId && !localOrder.vendureOrderCode) {
-    return res.json({ success: true, localOrder, vendure: { ok: false, reason: 'not_linked' } });
-  }
   try {
+    const persistentOrder = await shopDb.getAdminOrderById(req.params.id);
+    const localOrder = persistentOrder || shopStore.getOrderById(req.params.id);
+    if (!localOrder) {
+      return res.status(404).json({ success: false, message: 'Order not found' });
+    }
+    if (!localOrder.vendureOrderId && !localOrder.vendureOrderCode) {
+      return res.json({ success: true, localOrder, vendure: { ok: false, reason: 'not_linked' } });
+    }
+
     const vendure = await fetchVendureOrder({
       id: localOrder.vendureOrderId,
       code: localOrder.vendureOrderCode,
     });
+    let refreshedOrder = localOrder;
     if (vendure.ok) {
-      shopStore.attachVendureOrder(localOrder.id, vendure.order);
+      if (persistentOrder) {
+        refreshedOrder = await shopDb.updateVendureOrderMetadata(localOrder.id, vendure.order) || localOrder;
+      } else {
+        refreshedOrder = shopStore.attachVendureOrder(localOrder.id, vendure.order) || localOrder;
+      }
     }
-    res.json({ success: true, localOrder: shopStore.getOrderById(req.params.id), vendure });
+    return res.json({ success: true, localOrder: refreshedOrder, vendure });
   } catch (error) {
     console.error('[shop.order.commerce_error]', error);
-    res.status(500).json({ success: false, message: error.message || 'Commerce order fetch failed' });
+    return res.status(500).json({ success: false, message: error.message || 'Commerce order fetch failed' });
   }
 });
 
 shopRouter.post('/api/admin/shop/orders/:id/commerce/actions', requireAdminKey, async (req, res) => {
-  const localOrder = shopStore.getOrderById(req.params.id);
-  if (!localOrder) {
-    return res.status(404).json({ success: false, message: 'Order not found' });
-  }
-  const vendureOrderId = req.body?.vendureOrderId || localOrder.vendureOrderId;
-  if (!vendureOrderId) {
-    return res.status(409).json({ success: false, message: 'Order is not linked to Vendure' });
-  }
-
   try {
+    const persistentOrder = await shopDb.getAdminOrderById(req.params.id);
+    let localOrder = persistentOrder || shopStore.getOrderById(req.params.id);
+    if (!localOrder) {
+      return res.status(404).json({ success: false, message: 'Order not found' });
+    }
+    const vendureOrderId = req.body?.vendureOrderId || localOrder.vendureOrderId;
+    if (!vendureOrderId) {
+      return res.status(409).json({ success: false, message: 'Order is not linked to Vendure' });
+    }
+
     const result = await applyVendureOrderAction({
       orderId: vendureOrderId,
       action: req.body?.action,
@@ -531,19 +539,31 @@ shopRouter.post('/api/admin/shop/orders/:id/commerce/actions', requireAdminKey, 
       trackingCode: req.body?.trackingCode,
     });
     if (result.ok && result.order) {
-      shopStore.attachVendureOrder(localOrder.id, result.order);
+      if (persistentOrder) {
+        localOrder = await shopDb.updateVendureOrderMetadata(localOrder.id, result.order) || localOrder;
+      } else {
+        localOrder = shopStore.attachVendureOrder(localOrder.id, result.order) || localOrder;
+      }
       if (req.body?.localStatus) {
-        shopStore.updateOrderStatus(localOrder.id, req.body.localStatus, { vendureAction: req.body.action });
+        if (persistentOrder) {
+          localOrder = await shopDb.updateAdminOrderStatus(localOrder.id, req.body.localStatus, {
+            vendureAction: req.body.action,
+          }) || localOrder;
+        } else {
+          localOrder = shopStore.updateOrderStatus(localOrder.id, req.body.localStatus, {
+            vendureAction: req.body.action,
+          }) || localOrder;
+        }
       }
     }
-    res.status(result.ok ? 200 : 422).json({
+    return res.status(result.ok ? 200 : 422).json({
       success: result.ok,
       result,
-      localOrder: shopStore.getOrderById(localOrder.id),
+      localOrder,
     });
   } catch (error) {
     console.error('[shop.order.commerce_action_error]', error);
-    res.status(500).json({ success: false, message: error.message || 'Commerce action failed' });
+    return res.status(500).json({ success: false, message: error.message || 'Commerce action failed' });
   }
 });
 
