@@ -12,6 +12,7 @@ REZO MARKET — headless commerce-платформа с собственным s
 - `rezo-market` и `vercel-migration` не являются основными.
 - Архивные ветки не удалять без отдельного решения.
 - Правила ветвления и релизов: [docs/branching-and-release.md](docs/branching-and-release.md).
+- Последняя ревизия структуры и веток: [docs/repository-audit-and-cleanup-2026-12-23.md](docs/repository-audit-and-cleanup-2026-12-23.md).
 
 ## Архитектура
 
@@ -81,6 +82,7 @@ RAG API: `http://127.0.0.1:8010/health`
 ## Документация
 
 - [Branching & Release](docs/branching-and-release.md)
+- [Repository audit and cleanup](docs/repository-audit-and-cleanup-2026-12-23.md)
 - [P2–P3 virtual journey QA](docs/p2-p3-virtual-journey-qa-2026-12-19.md)
 - [P3 implementation](docs/p3-implementation-2026-12-19.md)
 - [P5 quality assurance plan](docs/p5-quality-assurance-plan.md)

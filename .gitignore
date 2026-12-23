@@ -3,6 +3,9 @@ verification-*.png
 node_modules/
 .env
 .env.local
+.env.*
+!.env.example
+!.env.*.example
 infra/.env
 infra/.env.production
 infra/backups/
@@ -21,3 +24,24 @@ __pycache__/
 
 # Disposable integration stack secrets
 infra/.env.integration
+
+# Build outputs and local tooling caches
+.next/
+.turbo/
+.cache/
+coverage/
+dist/
+build/
+out/
+playwright-report/
+test-results/
+
+# Temporary runtime artifacts (keep source SQL migrations tracked)
+*.log
+*.tmp
+*.temp
+*.bak
+*.backup
+*.dump
+*.dump.gz
+*.sql.gz
