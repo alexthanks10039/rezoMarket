@@ -67,9 +67,9 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
     assert.ok(body.persisted > 0, 'Expected Vendure products persisted to the local relational mapping');
   });
 
-  await t.test('catalog returns indexed products', async () => {
+  await t.test('catalog returns database-backed Vendure products', async () => {
     const { body } = await request('/api/shop/products?limit=5');
-    assert.equal(body.provider, 'opensearch');
+    assert.equal(body.provider, 'neon');
     assert.ok(Array.isArray(body.items));
     assert.ok(body.items.length > 0);
 
@@ -82,7 +82,7 @@ test('current commerce flow remains connected to Vendure and OpenSearch', async 
     const query = encodeURIComponent(selectedProduct.sku);
     const { body } = await request(`/api/shop/search?q=${query}&limit=10`);
     assert.equal(body.success, true);
-    assert.equal(body.provider, 'opensearch');
+    assert.equal(body.provider, 'neon');
     assert.ok(body.items.some((item) => item.sku === selectedProduct.sku));
   });
 
