@@ -516,7 +516,7 @@ p3Router.get('/api/shop/account/profile', async (req,res) => {
   const customerId = await getVerifiedCustomerId(req);
   if (!customerId) return res.status(401).json({success:false,message:'Подтвердите номер телефона'});
   const [customer,addresses,favorites] = await Promise.all([
-    pool.query('SELECT full_name AS name,phone,email,city,preferred_contact,marketing_consent FROM shop_customers WHERE id=$1',[customerId]),
+    pool.query('SELECT id,full_name AS name,phone,email,city,preferred_contact,marketing_consent FROM shop_customers WHERE id=$1',[customerId]),
     pool.query('SELECT id,label,recipient_name,phone,city,address,postal_code,is_default,created_at FROM shop_customer_addresses WHERE customer_id=$1 ORDER BY is_default DESC,created_at DESC',[customerId]),
     pool.query(
       `SELECT f.id,p.id AS product_id,p.slug,p.title,p.sku,l.price,l.currency,p.images,f.created_at
