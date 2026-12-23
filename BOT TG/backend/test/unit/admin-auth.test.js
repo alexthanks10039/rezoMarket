@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canAccess } from '../../src/modules/shared/admin-auth.js';
+import { canAccess, getAdminPermissions } from '../../src/modules/shared/admin-auth.js';
 
 test('owner can access every admin route', () => {
   assert.equal(canAccess('owner', 'DELETE', '/api/admin/shop/settings'), true);
@@ -27,6 +27,7 @@ test('manager cannot change owner-only settings, channels, imports or audit hist
     assert.equal(canAccess('manager', 'POST', path), false, `POST ${path}`);
   }
   assert.equal(canAccess('manager', 'DELETE', '/api/admin/shop/products/product_1'), false);
+  assert.equal(getAdminPermissions('manager').canViewHistory, false);
 });
 
 test('editor is limited to content pages, media upload and read-only session', () => {
