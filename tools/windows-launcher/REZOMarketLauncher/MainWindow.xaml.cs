@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Windows;
 
 namespace REZOMarketLauncher;
@@ -9,6 +11,12 @@ public partial class MainWindow : Window
 {
     private const string RepoUrl = "https://github.com/alexthanks10039/rezoMarket.git";
     private const string Branch = "main";
+    private const string CurrentVersion = "1.1.0";
+    private const string ReleaseApi = "https://api.github.com/repos/alexthanks10039/rezoMarket/releases/latest";
+    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromMinutes(3) };
+    private string? _kaspiJsonPath;
+    private string? _latestAssetUrl;
+    private string? _latestVersion;
     private const string ComposeFile = "infra/docker-compose.yml";
     private const string EnvFile = "infra/.env";
     private readonly string _settingsFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "REZO MARKET Launcher", "settings.json");
@@ -18,6 +26,9 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("REZO-MARKET-Launcher/1.1.0");
+        VersionText.Text = "v" + CurrentVersion;
+        Loaded += async (_, _) => await CheckLauncherUpdates(false);
         _projectPath = LoadProjectPath();
         ProjectPathText.Text = string.IsNullOrWhiteSpace(_projectPath) ? "Папка проекта не выбрана" : _projectPath;
         Log("Launcher запущен.");
@@ -66,7 +77,8 @@ public partial class MainWindow : Window
     private void SetButtons(bool enabled)
     {
         InstallButton.IsEnabled = enabled; UpdateButton.IsEnabled = enabled; StartButton.IsEnabled = enabled;
-        RestartButton.IsEnabled = enabled; StopButton.IsEnabled = enabled; StatusButton.IsEnabled = enabled;
+        RestartButton.IsEnabled = enabled; HardRestartButton.IsEnabled = enabled; StopButton.IsEnabled = enabled; StatusButton.IsEnabled = enabled;
+        KaspiPreviewButton.IsEnabled = enabled;
     }
 
     private async Task<ProcessResult> RunProcess(string file, IEnumerable<string> args, string? workingDirectory = null)
@@ -178,6 +190,156 @@ public partial class MainWindow : Window
         if (Directory.Exists(_projectPath)) Process.Start(new ProcessStartInfo("explorer.exe", _projectPath) { UseShellExecute = true });
         else MessageBox.Show(this, "Папка проекта пока не существует.", "REZO MARKET Launcher");
     }
+
+
+    private async void HardRestart_Click(object sender, RoutedEventArgs e)
+    {
+        var answer = MessageBox.Show(this,
+            "ПОЛНАЯ ПЕРЕЗАГРУЗКА REZO MARKET\n\nВсе Compose-контейнеры будут остановлены и удалены, затем образы пересобраны и контейнеры созданы заново.\n\nPostgreSQL, Docker volumes, infra/.env и файлы проекта СОХРАНЯЮТСЯ.\n\nПродолжить?",
+            "Подтверждение полной перезагрузки", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (answer != MessageBoxResult.Yes) return;
+        await RunBusy("Полная перезагрузка", async () =>
+        {
+            await Compose("down", "--remove-orphans");
+            await Compose("up", "-d", "--build", "--force-recreate", "--remove-orphans");
+            Log("Полная перезагрузка завершена. Docker volumes не удалялись.");
+        });
+    }
+
+    private string BackendUrl => BackendUrlBox.Text.Trim().TrimEnd('/');
+    private void AddKaspiAuth(HttpRequestMessage request)
+    {
+        var key = AdminKeyBox.Password.Trim();
+        if (!string.IsNullOrEmpty(key)) request.Headers.Add("x-admin-key", key);
+        else request.Headers.Add("x-admin-dev-mode", "true");
+    }
+    private async Task<JsonDocument> KaspiRequest(HttpMethod method, string path, object? body = null)
+    {
+        if (!Uri.TryCreate(BackendUrl, UriKind.Absolute, out var baseUri) || (baseUri.Scheme != "http" && baseUri.Scheme != "https"))
+            throw new InvalidOperationException("Некорректный Backend URL.");
+        using var request = new HttpRequestMessage(method, new Uri(baseUri, path.TrimStart('/')));
+        AddKaspiAuth(request);
+        if (body != null) request.Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
+        using var response = await _http.SendAsync(request);
+        var raw = await response.Content.ReadAsStringAsync();
+        if (!response.IsSuccessStatusCode) throw new InvalidOperationException($"Backend вернул {(int)response.StatusCode}: {raw}");
+        return JsonDocument.Parse(raw);
+    }
+    private async void KaspiHealth_Click(object sender, RoutedEventArgs e) => await RunBusy("Проверка backend", async () =>
+    {
+        using var response = await _http.GetAsync(BackendUrl + "/health");
+        if (!response.IsSuccessStatusCode) throw new InvalidOperationException("Backend health: " + response.StatusCode);
+        KaspiLogBox.AppendText("Backend доступен.\n");
+    });
+    private void ChooseKaspiJson_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Выберите JSON с товарами Kaspi", Filter = "JSON (*.json)|*.json|Все файлы (*.*)|*.*" };
+        if (dialog.ShowDialog(this) == true) { _kaspiJsonPath = dialog.FileName; KaspiFileText.Text = Path.GetFileName(_kaspiJsonPath); }
+    }
+    private async void KaspiPreview_Click(object sender, RoutedEventArgs e) => await RunBusy("Предварительный разбор Kaspi", async () =>
+    {
+        if (string.IsNullOrWhiteSpace(_kaspiJsonPath) || !File.Exists(_kaspiJsonPath)) throw new InvalidOperationException("Сначала выберите JSON-файл.");
+        using var source = JsonDocument.Parse(await File.ReadAllTextAsync(_kaspiJsonPath));
+        var root = source.RootElement;
+        JsonElement rows;
+        if (root.ValueKind == JsonValueKind.Array) rows = root;
+        else if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("rows", out var value)) rows = value;
+        else throw new InvalidOperationException("JSON должен быть массивом товаров или объектом с полем rows.");
+        var payload = new Dictionary<string, object?> { ["sourcePlatform"] = "kaspi", ["rows"] = JsonSerializer.Deserialize<object>(rows.GetRawText()) };
+        if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("sourceUrl", out var sourceUrl)) payload["sourceUrl"] = sourceUrl.GetString();
+        using var result = await KaspiRequest(HttpMethod.Post, "/api/admin/shop/imports/preview", payload);
+        var batch = result.RootElement.GetProperty("batch");
+        var id = batch.GetProperty("id").ToString();
+        KaspiBatchIdBox.Text = id;
+        KaspiLogBox.AppendText($"Создан preview batch: {id}\nПроверьте отчёт импорта в админке и историю перед публикацией.\n\n");
+        await LoadKaspiHistory();
+    });
+    private async void KaspiHistory_Click(object sender, RoutedEventArgs e) => await RunBusy("История импортов", LoadKaspiHistory);
+    private async Task LoadKaspiHistory()
+    {
+        using var result = await KaspiRequest(HttpMethod.Get, "/api/admin/shop/imports?limit=50");
+        KaspiLogBox.AppendText("ИСТОРИЯ ИМПОРТОВ\n");
+        foreach (var item in result.RootElement.GetProperty("items").EnumerateArray())
+        {
+            var id = item.GetProperty("id").ToString();
+            var status = item.TryGetProperty("status", out var s) ? s.ToString() : "unknown";
+            var created = item.TryGetProperty("created_at", out var t) ? t.ToString() : "";
+            KaspiLogBox.AppendText($"{created} | {status} | {id}\n");
+        }
+        KaspiLogBox.AppendText("\n");
+        KaspiLogBox.ScrollToEnd();
+    }
+    private async void KaspiApprove_Click(object sender, RoutedEventArgs e)
+    {
+        var id = KaspiBatchIdBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(id)) { MessageBox.Show(this, "Укажите ID preview batch."); return; }
+        var answer = MessageBox.Show(this, $"Опубликовать импорт {id}?\n\nУбедитесь, что товары принадлежат REZO MARKET, а цены и категории проверены. Это изменит каталог сайта.",
+            "Подтверждение публикации Kaspi", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (answer != MessageBoxResult.Yes) return;
+        await RunBusy("Публикация Kaspi", async () =>
+        {
+            using var result = await KaspiRequest(HttpMethod.Post, $"/api/admin/shop/imports/{Uri.EscapeDataString(id)}/approve", new { confirm = true });
+            KaspiLogBox.AppendText($"Публикация подтверждена: {id}\n");
+            await LoadKaspiHistory();
+        });
+    }
+
+    private async void CheckLauncherUpdates_Click(object sender, RoutedEventArgs e) =>
+        await RunBusy("Проверка обновлений лаунчера", async () => await CheckLauncherUpdates(true));
+
+    private async Task CheckLauncherUpdates(bool showResult)
+    {
+        try
+        {
+            using var response = await _http.GetAsync(ReleaseApi);
+            response.EnsureSuccessStatusCode();
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var tag = doc.RootElement.GetProperty("tag_name").GetString() ?? "";
+            var version = tag.StartsWith("launcher-v", StringComparison.OrdinalIgnoreCase) ? tag["launcher-v".Length..] : tag.TrimStart('v');
+            if (!Version.TryParse(version, out var latest)) throw new InvalidOperationException("Неверный тег релиза: " + tag);
+            Version.TryParse(CurrentVersion, out var current);
+            var asset = doc.RootElement.GetProperty("assets").EnumerateArray()
+                .FirstOrDefault(a => a.GetProperty("name").GetString()?.Equals("REZO.Market.Launcher.exe", StringComparison.OrdinalIgnoreCase) == true);
+            if (current != null && latest > current && asset.ValueKind != JsonValueKind.Undefined)
+            {
+                _latestVersion = version;
+                _latestAssetUrl = asset.GetProperty("browser_download_url").GetString();
+                UpdateLauncherButton.IsEnabled = true;
+                Log("Доступно обновление лаунчера: " + version);
+                if (showResult) MessageBox.Show(this, $"Доступна версия {version}. Нажмите «Обновить лаунчер».", "Обновление найдено");
+            }
+            else
+            {
+                _latestVersion = null; _latestAssetUrl = null; UpdateLauncherButton.IsEnabled = false;
+                if (showResult) MessageBox.Show(this, "Установлена последняя версия лаунчера.", "Обновления");
+            }
+        }
+        catch (Exception ex)
+        {
+            Log("Не удалось проверить обновления лаунчера: " + ex.Message);
+            if (showResult) throw;
+        }
+    }
+
+    private async void UpdateLauncher_Click(object sender, RoutedEventArgs e) => await RunBusy("Обновление лаунчера", async () =>
+    {
+        if (string.IsNullOrWhiteSpace(_latestAssetUrl)) throw new InvalidOperationException("Сначала проверьте обновления.");
+        var target = Environment.ProcessPath ?? throw new InvalidOperationException("Не найден путь текущего EXE.");
+        var staged = Path.Combine(Path.GetTempPath(), "REZO-MARKET-Launcher-" + Guid.NewGuid().ToString("N") + ".exe");
+        using (var response = await _http.GetAsync(_latestAssetUrl))
+        {
+            response.EnsureSuccessStatusCode();
+            await using var stream = new FileStream(staged, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            await response.Content.CopyToAsync(stream);
+        }
+        if (new FileInfo(staged).Length < 1024 * 1024) throw new InvalidOperationException("Скачанный EXE выглядит неполным. Текущая версия сохранена.");
+        var script = Path.Combine(Path.GetTempPath(), "rezo-launcher-update-" + Guid.NewGuid().ToString("N") + ".cmd");
+        var batch = $"@echo off\r\ntimeout /t 2 /nobreak >nul\r\n:retry\r\ncopy /Y \"{staged}\" \"{target}\" >nul 2>&1\r\nif errorlevel 1 (timeout /t 1 /nobreak >nul & goto retry)\r\ndel \"{staged}\" >nul 2>&1\r\nstart \"\" \"{target}\"\r\ndel \"%~f0\"\r\n";
+        await File.WriteAllTextAsync(script, batch, Encoding.ASCII);
+        Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"{script}\"") { UseShellExecute = false, CreateNoWindow = true });
+        Log("Обновление скачано. Лаунчер перезапустится с новой версией.");
+        Application.Current.Shutdown();
+    });
 
     private sealed class LauncherSettings { public string ProjectPath { get; set; } = ""; }
     private sealed record ProcessResult(int ExitCode, string Output);
