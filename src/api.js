@@ -16,8 +16,9 @@ const secureRandomHex = (byteLength = 32) => {
 const request = async (path, options = {}) => {
   const url = `${API_BASE}${path}`;
   const response = await fetch(url, {
-    headers: { ...defaultHeaders, ...(options.headers || {}) },
     ...options,
+    // Keep JSON content type when callers add Authorization or other headers.
+    headers: { ...defaultHeaders, ...(options.headers || {}) },
   });
   const bodyText = await response.text();
   let parsed = null;

@@ -1,15 +1,119 @@
 import pg from 'pg';
 
 const { Pool } = pg;
+const poolMax = Math.min(50, Math.max(1, Number.parseInt(process.env.DB_POOL_MAX || '10', 10) || 10));
+
 export const pool = process.env.DATABASE_URL ? new Pool({
   connectionString: process.env.DATABASE_URL,
-  max: 1,
-  idleTimeoutMillis: 10000,
+  max: poolMax,
+  idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 5000,
+  keepAlive: true,
   ssl: process.env.DATABASE_URL.includes('sslmode=require') ? { rejectUnauthorized: false } : undefined,
 }) : null;
 
+pool?.on('error', (error) => {
+  console.error('[database.pool.error]', error.message);
+});
+
 export const isDatabaseConfigured = () => Boolean(pool);
+
+const REQUIRED_TABLES = [
+  'shop_categories',
+  'shop_products',
+  'sales_channels',
+  'product_channel_listings',
+  'shop_orders',
+  'shop_order_items',
+  'product_selection_requests',
+  'shop_analytics_events',
+  'shop_carts',
+  'shop_cart_items',
+  'shop_store_settings',
+  'shop_admin_users',
+  'catalog_import_batches',
+  'catalog_import_rows',
+  'catalog_category_mappings',
+  'product_source_observations',
+  'shop_admin_change_log',
+  'shop_content_pages',
+  'shop_media_assets',
+  'shop_customers',
+  'shop_customer_notes',
+  'shop_customer_access_tokens',
+  'shop_notification_outbox',
+  'shop_customer_otp_challenges',
+  'shop_customer_addresses',
+  'shop_customer_favorites',
+  'shop_manager_tasks',
+  'app_schema_migrations',
+];
+
+const REQUIRED_COLUMNS = [
+  ['shop_products', 'is_demo'],
+  ['shop_products', 'publication_status'],
+  ['shop_products', 'no_image_approved'],
+  ['shop_products', 'source'],
+  ['product_channel_listings', 'price_observed_at'],
+  ['product_channel_listings', 'availability_observed_at'],
+  ['product_channel_listings', 'last_source_snapshot'],
+  ['shop_carts', 'recovery_consent_at'],
+];
+
+export const getDatabaseHealth = async () => {
+  if (!pool) {
+    return { ok: false, status: 'not_configured', message: 'DATABASE_URL is not set' };
+  }
+
+  try {
+    const [databaseResult, tableResult, columnResult] = await Promise.all([
+      pool.query(`
+        SELECT current_database() AS database,
+          EXISTS(SELECT 1 FROM pg_extension WHERE extname = 'vector') AS vector_extension
+      `),
+      pool.query(
+        `SELECT expected.table_name,
+          to_regclass('public.' || quote_ident(expected.table_name)) IS NOT NULL AS exists
+         FROM unnest($1::text[]) AS expected(table_name)`,
+        [REQUIRED_TABLES],
+      ),
+      pool.query(
+        `SELECT expected.table_name, expected.column_name,
+          EXISTS (
+            SELECT 1 FROM information_schema.columns c
+            WHERE c.table_schema = 'public'
+              AND c.table_name = expected.table_name
+              AND c.column_name = expected.column_name
+          ) AS exists
+         FROM unnest($1::text[], $2::text[]) AS expected(table_name, column_name)`,
+        [REQUIRED_COLUMNS.map(([table]) => table), REQUIRED_COLUMNS.map(([, column]) => column)],
+      ),
+    ]);
+
+    const missingTables = tableResult.rows.filter((row) => !row.exists).map((row) => row.table_name);
+    const missingColumns = columnResult.rows
+      .filter((row) => !row.exists)
+      .map((row) => `${row.table_name}.${row.column_name}`);
+    const migrationsApplied = tableResult.rows.some((row) => row.table_name === 'app_schema_migrations' && row.exists)
+      ? Number((await pool.query('SELECT COUNT(*)::int AS count FROM public.app_schema_migrations')).rows[0].count)
+      : 0;
+    const vectorExtension = databaseResult.rows[0].vector_extension === true;
+    const ok = missingTables.length === 0 && missingColumns.length === 0 && vectorExtension;
+
+    return {
+      ok,
+      status: ok ? 'ready' : 'schema_incomplete',
+      database: databaseResult.rows[0].database,
+      migrationsApplied,
+      tablesChecked: REQUIRED_TABLES.length,
+      missingTables,
+      missingColumns,
+      vectorExtension,
+    };
+  } catch (error) {
+    return { ok: false, status: 'error', message: error.message };
+  }
+};
 
 const mapProduct = (r) => ({
   id: r.id, categoryId: r.category_id, title: r.title, slug: r.slug, sku: r.sku,
@@ -136,6 +240,85 @@ export const saveOrder = async (order) => {
     return order;
   } catch(error) { await client.query('ROLLBACK'); throw error; }
   finally { client.release(); }
+};
+
+const mapAdminOrder = (row, items = []) => {
+  const metadata = row.metadata && typeof row.metadata === 'object' && !Array.isArray(row.metadata)
+    ? row.metadata
+    : {};
+  return {
+    id: row.id,
+    customerName: row.customer_name,
+    phone: row.phone,
+    email: row.email,
+    city: row.city,
+    address: row.address,
+    contactMethod: row.contact_method,
+    deliveryMethod: row.delivery_method,
+    comment: row.comment,
+    status: row.status,
+    currency: row.currency,
+    totalAmount: Number(row.total_amount),
+    source: row.source,
+    vendureOrderId: metadata.vendureOrderId || null,
+    vendureOrderCode: metadata.vendureOrderCode || null,
+    vendureOrderState: metadata.vendureOrderState || null,
+    vendureCurrencyCode: metadata.vendureCurrencyCode || null,
+    vendureTotalWithTax: metadata.vendureTotalWithTax == null ? null : Number(metadata.vendureTotalWithTax),
+    meta: metadata,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    items,
+  };
+};
+
+export const getAdminOrderById = async (orderId) => {
+  if (!pool || !orderId) return null;
+  const orderResult = await pool.query('SELECT * FROM shop_orders WHERE id=$1 LIMIT 1', [orderId]);
+  const row = orderResult.rows[0];
+  if (!row) return null;
+  const itemResult = await pool.query(
+    `SELECT i.id, i.product_id AS "productId", i.title, i.sku,
+      i.unit_price AS price, i.quantity, i.metadata, p.slug
+     FROM shop_order_items i
+     LEFT JOIN shop_products p ON p.id=i.product_id
+     WHERE i.order_id=$1
+     ORDER BY i.id`,
+    [orderId],
+  );
+  const items = itemResult.rows.map((item) => ({
+    ...item,
+    price: Number(item.price),
+    quantity: Number(item.quantity),
+  }));
+  return mapAdminOrder(row, items);
+};
+
+export const updateVendureOrderMetadata = async (orderId, vendureOrder) => {
+  if (!pool || !orderId || !vendureOrder) return null;
+  const metadata = {
+    vendureOrderId: vendureOrder.id || null,
+    vendureOrderCode: vendureOrder.code || null,
+    vendureOrderState: vendureOrder.state || null,
+    vendureCurrencyCode: vendureOrder.currencyCode || null,
+    vendureTotalWithTax: vendureOrder.totalWithTax == null ? null : Number(vendureOrder.totalWithTax),
+  };
+  const result = await pool.query(
+    'UPDATE shop_orders SET metadata=COALESCE(metadata,\'{}\'::jsonb) || $2::jsonb, updated_at=now() WHERE id=$1 RETURNING id',
+    [orderId, JSON.stringify(metadata)],
+  );
+  if (!result.rowCount) return null;
+  return getAdminOrderById(orderId);
+};
+
+export const updateAdminOrderStatus = async (orderId, status, metadata = {}) => {
+  if (!pool || !orderId || !status) return null;
+  const result = await pool.query(
+    'UPDATE shop_orders SET status=$1, metadata=COALESCE(metadata,\'{}\'::jsonb) || $2::jsonb, updated_at=now() WHERE id=$3 RETURNING id',
+    [status, JSON.stringify(metadata), orderId],
+  );
+  if (!result.rowCount) return null;
+  return getAdminOrderById(orderId);
 };
 
 export const saveSelectionRequest = async (item) => {

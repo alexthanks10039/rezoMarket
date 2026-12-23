@@ -90,5 +90,5 @@ export const getAdminPermissions = (role) => ({
   canManageOrders: ['owner', 'manager'].includes(role),
   canManageSettings: role === 'owner',
   canManageContent: ['owner', 'manager', 'editor'].includes(role),
-  canViewHistory: ['owner', 'manager'].includes(role),
+  canViewHistory: role === 'owner',
 });

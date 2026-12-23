@@ -11,6 +11,8 @@ import { vendureIntegrationRouter } from './modules/integrations/vendure/vendure
 import { searchRouter } from './modules/search/search.routes.js';
 import { shopAnalyticsRouter } from './modules/shop-analytics/shop-analytics.routes.js';
 import { selectionRouter } from './modules/selection/selection.routes.js';
+import { syncProductsFromVendure } from './modules/integrations/vendure/vendure.sync.service.js';
+import { getDatabaseHealth } from './shop/db.js';
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
@@ -62,6 +64,7 @@ app.get('/health/deep', async (_req, res) => {
   const vendureUrl = (process.env.VENDURE_API_URL || '').replace(/\/$/, '');
   const ragUrl = (process.env.RAG_SERVICE_URL || '').replace(/\/$/, '');
   const checks = {
+    database: await getDatabaseHealth(),
     opensearch: await checkHttp('opensearch', opensearchUrl ? `${opensearchUrl}/_cluster/health` : ''),
     vendure: await checkHttp('vendure', vendureUrl ? `${vendureUrl}/health` : ''),
     rag: await checkRag(ragUrl ? `${ragUrl}/health` : ''),
@@ -85,10 +88,22 @@ app.use((req, res) => {
   res.status(404).json({ success: false, message: `Route not found: ${req.method} ${req.path}` });
 });
 
-if (!process.env.VERCEL) {
+const startServer = () => {
   app.listen(port, () => {
     console.log(`[bot-tg-backend] listening on http://localhost:${port}`);
   });
+
+  // Catalog synchronization is a background task. A temporary Vendure or
+  // OpenSearch outage must not prevent the HTTP API and health endpoint starting.
+  if (process.env.SYNC_VENDURE_CATALOG_ON_START !== 'false') {
+    void syncProductsFromVendure()
+      .then((result) => console.info('[catalog.startup_sync]', result))
+      .catch((error) => console.error('[catalog.startup_sync_failed]', error));
+  }
+};
+
+if (!process.env.VERCEL) {
+  startServer();
 }
 
 export default app;

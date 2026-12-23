@@ -12,17 +12,32 @@ const parseJsonObject = (value) => {
   }
   return {};
 };
-const parseList = (value) => {
+export const parseKaspiImageList = (value) => {
   const candidates = Array.isArray(value)
     ? value.map((item) => typeof item === 'string' ? item : item?.url || item?.src)
-    : typeof value === 'string' ? value.split(/[\\n,|;]/).map((item) => item.trim()) : [];
-  return candidates.filter((item) => {
-    try { return new URL(String(item)).protocol === 'https:'; } catch { return false; }
+    : typeof value === 'string' ? value.split(/[\r\n,|;]/).map((item) => item.trim()) : [];
+  return [...new Set(candidates.map((item) => String(item || '').trim()).filter(Boolean))].filter((item) => {
+    try { return new URL(item).protocol === 'https:'; } catch { return false; }
   });
 };
-const parsePrice = (value) => {
+export const parseKaspiPrice = (value) => {
   if (value == null || value === '') return null;
-  const cleaned = String(value).replace(/[^\d.,-]/g, '').replace(',', '.');
+  let cleaned = String(value).replace(/[\s\u00a0\u202f]/g, '').replace(/[^\d.,-]/g, '');
+  const comma = cleaned.lastIndexOf(',');
+  const dot = cleaned.lastIndexOf('.');
+  if (comma >= 0 && dot >= 0) {
+    const decimal = comma > dot ? ',' : '.';
+    const thousands = decimal === ',' ? /\./g : /,/g;
+    cleaned = cleaned.replace(thousands, '').replace(decimal, '.');
+  } else if (comma >= 0 || dot >= 0) {
+    const separator = comma >= 0 ? ',' : '.';
+    const parts = cleaned.split(separator);
+    if (parts.length > 2 || (parts[parts.length - 1].length !== 1 && parts[parts.length - 1].length !== 2)) {
+      cleaned = parts.join('');
+    } else {
+      cleaned = parts.slice(0, -1).join('') + '.' + parts.at(-1);
+    }
+  }
   const number = Number(cleaned);
   return Number.isFinite(number) && number > 0 ? number : null;
 };
@@ -53,13 +68,13 @@ const normalizeUrl = (value) => {
   } catch { return null; }
 };
 const externalIdFrom = (row, url) => {
-  const explicit = row.source_external_id ?? row.externalId ?? row.external_id ?? row.productId ?? row.id;
+  const explicit = row.source_external_id ?? row.externalId ?? row.external_id ?? row.productId ?? row.id ?? row.sku ?? row.vendorCode ?? row.vendor_code;
   if (explicit != null && String(explicit).trim()) return String(explicit).trim();
   const match = String(url || '').match(/-(\d{5,})(?:\/?$)/);
   return match?.[1] || null;
 };
 
-const normalizeRow = (row, rowNumber, categoryMap, categories) => {
+export const normalizeKaspiImportRow = (row, rowNumber, categoryMap, categories) => {
   const title = String(row.title ?? row.name ?? '').trim();
   const sourceUrl = normalizeUrl(row.source_url ?? row.sourceUrl ?? row.url ?? row.href);
   const sourceExternalId = externalIdFrom(row, sourceUrl);
@@ -68,23 +83,26 @@ const normalizeRow = (row, rowNumber, categoryMap, categories) => {
   const mappedSlug = explicitSlug || categoryMap.get(normalizeKey(sourceCategory)) || '';
   const category = categories.find((item) => item.slug === mappedSlug)
     || categories.find((item) => normalizeKey(item.title) === normalizeKey(sourceCategory));
-  const price = parsePrice(row.price ?? row.salePrice ?? row.sale_price);
+  const price = parseKaspiPrice(row.price ?? row.salePrice ?? row.sale_price);
   const currency = String(row.currency || 'KZT').toUpperCase();
-  const images = parseList(row.image_urls ?? row.imageUrls ?? row.images ?? row.image_url ?? row.image);
+  const images = parseKaspiImageList(row.image_urls ?? row.imageUrls ?? row.images ?? row.image_url ?? row.image);
   const attributes = parseJsonObject(row.attributes ?? row.attributes_json ?? row.specs ?? row.specifications);
-  const stockQuantity = parseIntegerOrNull(row.stock_quantity ?? row.stockQuantity ?? row.stock);
+  const availability = String(row.available ?? row.availability ?? '').trim().toLowerCase();
+  const availabilityQuantity = ['yes','true','1','available','in_stock'].includes(availability) ? 1
+    : ['no','false','0','unavailable','out_of_stock'].includes(availability) ? 0 : null;
+  const stockQuantity = parseIntegerOrNull(row.stock_quantity ?? row.stockQuantity ?? row.stock) ?? availabilityQuantity;
   const noImageApproved = row.no_image_approved === true || String(row.no_image_approved).toLowerCase() === 'true';
   const errors = [];
   const warnings = [];
 
   if (!title) errors.push('missing_title');
-  if (!sourceUrl) errors.push('invalid_kaspi_product_url');
+  if (!sourceUrl && !sourceExternalId) errors.push('missing_kaspi_product_identity');
   if (!category) errors.push('category_unmapped');
   if (price == null) errors.push('missing_or_invalid_price');
   if (currency !== 'KZT') errors.push('unsupported_currency');
   if (!sourceExternalId && !sourceUrl) errors.push('missing_source_identity');
   if (!images.length && !noImageApproved) warnings.push('image_missing_requires_approval');
-  if (!row.sku && !row.vendorCode) warnings.push('sku_missing');
+  if (!row.sku && !row.vendorCode && !row.vendor_code) warnings.push('sku_missing');
 
   return {
     rowNumber,
@@ -167,7 +185,7 @@ export const createCatalogImportPreview = async ({ sourcePlatform = 'kaspi', sou
   for (const [key, value] of Object.entries(categoryMappings || {})) categoryMap.set(normalizeKey(key), String(value || '').trim());
 
   const batchId = `imp_${randomUUID()}`;
-  const normalized = rows.map((row, index) => normalizeRow(row || {}, index + 1, categoryMap, categories));
+  const normalized = rows.map((row, index) => normalizeKaspiImportRow(row || {}, index + 1, categoryMap, categories));
   const seen = new Set();
   const counts = { total: normalized.length, create: 0, update: 0, unchanged: 0, duplicate: 0, invalid: 0, warnings: 0 };
   const client = await pool.connect();

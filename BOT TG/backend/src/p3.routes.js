@@ -54,13 +54,23 @@ const getVerifiedCustomerId = async (req) => {
   return result.rows[0]?.customer_id || null;
 };
 
-const mapOrder = (row, items = []) => ({
-  id: row.id, customerName: row.customer_name, phone: row.phone, email: row.email,
-  city: row.city, address: row.address, contactMethod: row.contact_method,
-  deliveryMethod: row.delivery_method, comment: row.comment, status: row.status,
-  currency: row.currency, totalAmount: Number(row.total_amount), source: row.source,
-  createdAt: row.created_at, updatedAt: row.updated_at, items,
-});
+const mapOrder = (row, items = []) => {
+  const metadata = row.metadata && typeof row.metadata === 'object' && !Array.isArray(row.metadata)
+    ? row.metadata
+    : {};
+  return {
+    id: row.id, customerName: row.customer_name, phone: row.phone, email: row.email,
+    city: row.city, address: row.address, contactMethod: row.contact_method,
+    deliveryMethod: row.delivery_method, comment: row.comment, status: row.status,
+    currency: row.currency, totalAmount: Number(row.total_amount), source: row.source,
+    vendureOrderId: metadata.vendureOrderId || null,
+    vendureOrderCode: metadata.vendureOrderCode || null,
+    vendureOrderState: metadata.vendureOrderState || null,
+    vendureCurrencyCode: metadata.vendureCurrencyCode || null,
+    vendureTotalWithTax: metadata.vendureTotalWithTax == null ? null : Number(metadata.vendureTotalWithTax),
+    createdAt: row.created_at, updatedAt: row.updated_at, items,
+  };
+};
 
 const loadOrder = async (client, orderId) => {
   const result = await client.query('SELECT * FROM shop_orders WHERE id=$1', [orderId]);
@@ -325,13 +335,18 @@ p3Router.post('/api/shop/orders', async (req, res) => {
         items: quotedItems.map(item => ({ ...item, price:item.price, productId:item.productId, slug:item.slug })),
       });
       if (vendure.ok && vendure.order) {
+        const vendureMetadata = {
+          vendureOrderId: vendure.order.id,
+          vendureOrderCode: vendure.order.code,
+          vendureOrderState: vendure.order.state,
+          vendureCurrencyCode: vendure.order.currencyCode || vendure.quote?.currencyCode || quote.currencyCode || null,
+          vendureTotalWithTax: vendure.order.totalWithTax == null ? null : Number(vendure.order.totalWithTax),
+        };
         await pool.query(
           "UPDATE shop_orders SET metadata=metadata || $2::jsonb,updated_at=now() WHERE id=$1",
-          [orderId, JSON.stringify({ vendureOrderId:vendure.order.id, vendureOrderCode:vendure.order.code, vendureOrderState:vendure.order.state })]
+          [orderId, JSON.stringify(vendureMetadata)]
         );
-        order.vendureOrderId = vendure.order.id;
-        order.vendureOrderCode = vendure.order.code;
-        order.vendureOrderState = vendure.order.state;
+        Object.assign(order, vendureMetadata);
       }
     } catch (error) {
       console.error('[p3.checkout.vendure_sync]', error);
@@ -501,7 +516,7 @@ p3Router.get('/api/shop/account/profile', async (req,res) => {
   const customerId = await getVerifiedCustomerId(req);
   if (!customerId) return res.status(401).json({success:false,message:'Подтвердите номер телефона'});
   const [customer,addresses,favorites] = await Promise.all([
-    pool.query('SELECT full_name AS name,phone,email,city,preferred_contact,marketing_consent FROM shop_customers WHERE id=$1',[customerId]),
+    pool.query('SELECT id,full_name AS name,phone,email,city,preferred_contact,marketing_consent FROM shop_customers WHERE id=$1',[customerId]),
     pool.query('SELECT id,label,recipient_name,phone,city,address,postal_code,is_default,created_at FROM shop_customer_addresses WHERE customer_id=$1 ORDER BY is_default DESC,created_at DESC',[customerId]),
     pool.query(
       `SELECT f.id,p.id AS product_id,p.slug,p.title,p.sku,l.price,l.currency,p.images,f.created_at

@@ -56,9 +56,14 @@ REZO MARKET — headless commerce-платформа с собственным s
 
 ## Статус проверки
 
-- Последний известный isolated QA: syntax/compose проходил, полный commerce E2E завершился ошибкой выбора каталожного провайдера (`neon` вместо ожидаемого `opensearch`). Ошибки последующих проверок могли быть каскадными.
-- Полный пользовательский путь P2–P3 не считается принятым до устранения первопричины и успешного повторного прогона.
-- Миграции, runtime-интеграции и Production не считаются применёнными только на основании наличия исходников.
+- Последний полный прогон [REZO MARKET isolated QA #51366864937](https://github.com/alexthanks10039/rezoMarket/actions/runs/51366864937) на commit `3a241f9f64060c8ccf0ccb046592fdaf087da4be` завершился с итогом `success`.
+- `syntax-and-compose` прошёл: backend unit tests (три повтора), JS syntax check, Python compile check, проверка Postgres init script и Docker Compose validation.
+- Полный isolated commerce E2E прошёл: **16/16 tests, 0 failed**. Проверены Vendure quote, создание и повторное чтение заказа, idempotency, account/OTP, tracking, Telegram dry-run, persistent order-to-Vendure link и синхронизация каталога с OpenSearch.
+- Исправлено: checkout quote предпочитает Vendure; Vendure metadata сохраняется в persistent order; admin commerce route читает заказ из PostgreSQL; account profile возвращает customer ID.
+- Локальное применение SQL-миграций в существующей БД пользователя пока не подтверждено. Обновите локальную рабочую копию до рабочей ветки и запустите `infra/verify-database.ps1` из корня репозитория.
+- Реальный импорт товаров Kaspi также не считается проверенным или завершённым до отдельной проверки dry-run и данных.
+- Подробная точка продолжения работ: [docs/session-checkpoint-2026-12-23.md](docs/session-checkpoint-2026-12-23.md).
+- Изолированный CI не означает, что миграции применены к локальной/Production БД или что Production готова.
 - Production-деплой не выполняется через GitHub Pages preview.
 
 ## Локальный запуск
@@ -80,7 +85,11 @@ RAG API: `http://127.0.0.1:8010/health`
 
 ## Документация
 
+- [Актуальный backlog REZO MARKET](docs/backlog.md)
 - [Branching & Release](docs/branching-and-release.md)
+- [Current session checkpoint](docs/session-checkpoint-2026-12-23.md)
+- [Database operations and migrations](docs/database-operations.md)
+- [Windows Launcher](tools/windows-launcher/README.md)
 - [P2–P3 virtual journey QA](docs/p2-p3-virtual-journey-qa-2026-12-19.md)
 - [P3 implementation](docs/p3-implementation-2026-12-19.md)
 - [P5 quality assurance plan](docs/p5-quality-assurance-plan.md)

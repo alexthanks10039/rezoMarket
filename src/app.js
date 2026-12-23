@@ -562,21 +562,23 @@ const renderHome = async () => {
   setPageTitle('REZO MARKET — товары на каждый день');
   addAnalytics({ eventType: 'shop_home_view', source: 'frontend' });
   const page = document.createElement('div');
-  page.innerHTML = '<section class="rezo-home-banner"><div class="rezo-banner-content"><span class="rezo-banner-kicker">REZO MARKET · ALMATY</span><h1>Всё нужное.<br><em>В одном месте.</em></h1><p>Открывайте каталог, находите интересные товары и выбирайте удобный способ покупки.</p><div class="rezo-banner-actions"><a class="button button-primary rezo-banner-cta" data-link href="/catalog">Перейти в каталог <span>↗</span></a><a class="rezo-banner-about" data-link href="/contacts">Познакомиться с нами</a><a class="rezo-banner-about" data-link href="/sitemap">Карта сайта ↗</a></div><div class="rezo-banner-foot"><span>01 / DISCOVER</span><span>Товары для повседневной жизни</span></div></div><div class="rezo-banner-art"><div class="rezo-art-ring ring-a"></div><div class="rezo-art-ring ring-b"></div><div class="rezo-art-orb orb-a"></div><div class="rezo-art-orb orb-b"></div><div class="rezo-art-glass"><span>REZO</span><strong>MARKET</strong><small>SHOP · DISCOVER · CHOOSE</small></div><span class="rezo-art-tag tag-a">YOUR DAILY PICKS</span><span class="rezo-art-tag tag-b">ALMATY / KZ</span></div></section><section class="section rezo-home-products"><div class="section-heading"><span class="kicker">Витрина</span><h2>Популярное для знакомства</h2><p>Демонстрационные карточки показывают, как будет выглядеть каталог после наполнения ассортиментом.</p></div><div class="grid grid-4" data-home-demo-grid></div><div class="section-footer"><a class="button button-primary" data-link href="/catalog">Смотреть весь каталог ↗</a></div></section>';
+  page.innerHTML = '<section class="rezo-home-banner"><div class="rezo-banner-content"><span class="rezo-banner-kicker">REZO MARKET · ALMATY</span><h1>Всё нужное.<br><em>В одном месте.</em></h1><p>Открывайте каталог, находите интересные товары и выбирайте удобный способ покупки.</p><div class="rezo-banner-actions"><a class="button button-primary rezo-banner-cta" data-link href="/catalog">Перейти в каталог <span>↗</span></a><a class="rezo-banner-about" data-link href="/contacts">Познакомиться с нами</a><a class="rezo-banner-about" data-link href="/sitemap">Карта сайта ↗</a></div><div class="rezo-banner-foot"><span>01 / DISCOVER</span><span>Товары для повседневной жизни</span></div></div><div class="rezo-banner-art"><div class="rezo-art-ring ring-a"></div><div class="rezo-art-ring ring-b"></div><div class="rezo-art-orb orb-a"></div><div class="rezo-art-orb orb-b"></div><div class="rezo-art-glass"><span>REZO</span><strong>MARKET</strong><small>SHOP · DISCOVER · CHOOSE</small></div><span class="rezo-art-tag tag-a">YOUR DAILY PICKS</span><span class="rezo-art-tag tag-b">ALMATY / KZ</span></div></section><section class="section rezo-home-products"><div class="section-heading"><span class="kicker">Витрина</span><h2>Каталог товаров</h2><p>Актуальный ассортимент REZO MARKET.</p></div><div class="grid grid-4" data-home-demo-grid></div><div class="section-footer"><a class="button button-primary" data-link href="/catalog">Смотреть весь каталог ↗</a></div></section>';
   const grid = page.querySelector('[data-home-demo-grid]');
-  DEMO_PRODUCTS.forEach(product => grid.appendChild(renderProductCard(product)));
+  grid.appendChild(renderLoading('Загружаем товары...'));
   setAppContent(page);
   try {
-    const response = await api.fetchProducts({ page: 1, limit: 4, sort: 'newest' });
+    const response = await api.fetchProducts({ page: 1, limit: 24, sort: 'newest' });
     const realProducts = (response.items || []).filter(product => !isDemoProduct(product));
+    grid.innerHTML = '';
     if (realProducts.length) {
-      grid.innerHTML = '';
-      realProducts.slice(0, 4).forEach(product => grid.appendChild(renderProductCard(product)));
-      const intro = page.querySelector('.rezo-home-products .section-heading p');
-      if (intro) intro.textContent = 'Подборка товаров из актуального каталога REZO MARKET.';
+      realProducts.forEach(product => grid.appendChild(renderProductCard(product)));
+    } else {
+      grid.appendChild(renderEmptyState('Каталог пока пуст', 'В базе пока нет опубликованных товаров.', 'Открыть каталог', '/catalog'));
     }
   } catch (error) {
-    console.warn('[home.catalog_preview]', error.message);
+    console.error('[home.catalog_preview]', error.message);
+    grid.innerHTML = '';
+    grid.appendChild(renderEmptyState('Не удалось загрузить товары', 'Проверьте соединение с сервером и обновите страницу.', 'Открыть каталог', '/catalog'));
   }
 };
 
@@ -619,18 +621,8 @@ const renderCatalog = async () => {
       api.fetchFilterOptions().catch(() => ({})),
     ]);
     const apiItems = (response.items || []).filter(product => !isDemoProduct(product));
-    const qText = filters.q.trim().toLowerCase();
-    let demoItems = state.hasRealCatalogProducts ? [] : DEMO_PRODUCTS.filter(product => !qText || [product.title, product.subtitle, product.categoryTitle, product.sku, product.description].join(' ').toLowerCase().includes(qText));
-    if (filters.brand) demoItems = demoItems.filter(product => product.brand === filters.brand);
-    if (filters.minPrice) demoItems = demoItems.filter(product => Number(product.price) >= Number(filters.minPrice));
-    if (filters.maxPrice) demoItems = demoItems.filter(product => Number(product.price) <= Number(filters.maxPrice));
-    if (filters.inStock === 'true') demoItems = demoItems.filter(product => product.inStock === true);
-    if (filters.inStock === 'false') demoItems = demoItems.filter(product => product.inStock !== true);
-    if (filters.sort === 'price_asc') demoItems.sort((a,b) => a.price - b.price);
-    if (filters.sort === 'price_desc') demoItems.sort((a,b) => b.price - a.price);
-    const visibleItems = [...apiItems, ...demoItems];
-    const total = state.hasRealCatalogProducts ? Number(response.total || apiItems.length) : visibleItems.length;
-    const pageItems = state.hasRealCatalogProducts ? apiItems : visibleItems.slice((filters.page - 1) * filters.limit, filters.page * filters.limit);
+    const total = Number(response.total ?? apiItems.length);
+    const pageItems = apiItems;
     const totalPages = Math.max(1, Math.ceil(total / filters.limit));
     const section = document.createElement('section');
     section.className = 'section catalog-page';
@@ -658,27 +650,8 @@ const renderCatalog = async () => {
     if (filters.page < totalPages) pagination.insertAdjacentHTML('beforeend', `<a class="button button-primary" data-link href="${getRouteHref(buildUrl('/catalog', { ...filters, page: filters.page + 1 }))}">Следующая →</a>`);
     setAppContent(section);
   } catch (error) {
-    if (state.hasRealCatalogProducts) {
-      setAppContent(renderEmptyState('Каталог временно недоступен', 'Не удалось получить список товаров. Проверьте подключение к серверу.', 'На главную', '/'));
-      return;
-    }
-    const query = filters.q.trim().toLowerCase();
-    let demoItems = DEMO_PRODUCTS.filter(product => !query || [product.title, product.subtitle, product.categoryTitle, product.sku, product.description].join(' ').toLowerCase().includes(query));
-    if (filters.minPrice) demoItems = demoItems.filter(product => Number(product.price) >= Number(filters.minPrice));
-    if (filters.maxPrice) demoItems = demoItems.filter(product => Number(product.price) <= Number(filters.maxPrice));
-    if (filters.sort === 'price_asc') demoItems.sort((a, b) => a.price - b.price);
-    if (filters.sort === 'price_desc') demoItems.sort((a, b) => b.price - a.price);
-    const section = document.createElement('section');
-    section.className = 'section catalog-page';
-    section.innerHTML = `<div class="catalog-breadcrumb"><a data-link href="${getRouteHref('/')}">Главная</a><span>/</span><span>Каталог</span></div><div class="section-heading"><span class="kicker">Демонстрационный режим</span><h1>Каталог REZO MARKET</h1><p>Просмотр интерфейса без подключения к серверу. Данные и цены демонстрационные.</p></div><div class="catalog-filter-panel glass-card"><form data-preview-catalog-search class="catalog-search-line"><input name="q" type="search" value="${escapeHtml(filters.q)}" placeholder="Поиск по демонстрационным товарам"><button class="button button-primary" type="submit">Найти</button></form></div><div class="catalog-results-head"><strong>${demoItems.length} ${formatItemsCount(demoItems.length)}</strong><span>Демо-каталог</span></div><div class="grid grid-3 catalog-product-grid" data-preview-catalog-grid></div></section>`;
-    const grid = section.querySelector('[data-preview-catalog-grid]');
-    if (demoItems.length) demoItems.forEach(product => grid.appendChild(renderProductCard(product)));
-    else grid.appendChild(renderEmptyState('Ничего не найдено', 'Попробуйте изменить поисковый запрос.', 'Сбросить поиск', '/catalog'));
-    section.querySelector('[data-preview-catalog-search]').addEventListener('submit', event => {
-      event.preventDefault();
-      navigate(buildUrl('/catalog', { q: new FormData(event.currentTarget).get('q') }));
-    });
-    setAppContent(section);
+    console.error('[catalog.load_error]', error.message);
+    setAppContent(renderEmptyState('Каталог временно недоступен', 'Не удалось загрузить актуальный ассортимент. Проверьте соединение с сервером и попробуйте ещё раз.', 'На главную', '/'));
   }
 };
 
@@ -1671,6 +1644,54 @@ const renderNotFound = () => {
   draw();
 };
 
+const parseKaspiXml = (source) => {
+  const document = new DOMParser().parseFromString(source, 'application/xml');
+  if (document.querySelector('parsererror')) throw new Error('XML повреждён или имеет неверный формат.');
+
+  const localName = (element) => String(element?.localName || element?.nodeName || '').toLowerCase();
+  const descendants = (element) => Array.from(element?.getElementsByTagName('*') || []);
+  const firstText = (element, names) => {
+    const wanted = new Set(names.map(name => name.toLowerCase()));
+    const found = descendants(element).find(node => wanted.has(localName(node)));
+    return found?.textContent?.trim() || '';
+  };
+  const categoryNames = new Map();
+  descendants(document).filter(node => localName(node) === 'category').forEach(node => {
+    const id = node.getAttribute('id');
+    const name = node.textContent?.trim();
+    if (id && name) categoryNames.set(id, name);
+  });
+  const offers = descendants(document).filter(node => localName(node) === 'offer');
+  if (!offers.length) throw new Error('В XML не найдены товары <offer>. Проверьте, что это XML-выгрузка Kaspi.');
+
+  return offers.map(offer => {
+    const attr = (...names) => names.map(name => offer.getAttribute(name)).find(value => value != null && value !== '') || '';
+    const categoryId = firstText(offer, ['categoryId', 'category_id']);
+    const category = categoryNames.get(categoryId) || firstText(offer, ['category', 'categoryName', 'category_name']);
+    const images = descendants(offer)
+      .filter(node => ['picture', 'image', 'imageurl', 'image_url'].includes(localName(node)))
+      .map(node => node.textContent?.trim())
+      .filter(Boolean);
+    const sku = attr('sku', 'id') || firstText(offer, ['sku', 'vendorCode', 'vendor_code']);
+    const available = attr('available', 'availability');
+    const stock = firstText(offer, ['stock_quantity', 'stockQuantity', 'quantity']);
+    return {
+      source_external_id: sku,
+      sku,
+      source_url: firstText(offer, ['url', 'link', 'productUrl', 'product_url']),
+      title: firstText(offer, ['model', 'name', 'title']),
+      description: firstText(offer, ['description']),
+      brand: firstText(offer, ['brand', 'vendor', 'manufacturer']),
+      category,
+      price: firstText(offer, ['price', 'salePrice', 'sale_price']),
+      currency: firstText(offer, ['currencyId', 'currency']) || 'KZT',
+      stock_quantity: stock || undefined,
+      available,
+      image_urls: images,
+    };
+  });
+};
+
 const parseImportCsv = (source) => {
   const rows = [];
   let row = [], field = '', quoted = false;
@@ -1985,9 +2006,9 @@ const renderAdminModal = () => {
       </div>
       <div class="admin-card">
         <h3>Импорт каталога Kaspi</h3>
-        <p>Загрузите CSV или JSON-экспорт. Сначала создаётся предпросмотр, товары не публикуются до отдельного подтверждения.</p>
-        <label>Файл CSV / JSON<input type="file" accept=".csv,.json,application/json,text/csv" data-import-file /></label>
-        <label>Или вставьте CSV / JSON<textarea rows="8" data-import-payload placeholder='[{"source_external_id":"123456789","source_url":"https://kaspi.kz/shop/p/item-123456789/","title":"Название","category":"Категория Kaspi","price":1000,"currency":"KZT","image_urls":["https://..."]}]'></textarea></label>
+        <p>Загрузите XML, CSV или JSON-экспорт Kaspi. Сначала создаётся предпросмотр, товары не публикуются до отдельного подтверждения.</p>
+        <label>Файл XML / CSV / JSON<input type="file" accept=".xml,.csv,.json,application/xml,text/xml,application/json,text/csv" data-import-file /></label>
+        <label>Или вставьте XML / CSV / JSON<textarea rows="8" data-import-payload placeholder='[{"source_external_id":"123456789","source_url":"https://kaspi.kz/shop/p/item-123456789/","title":"Название","category":"Категория Kaspi","price":1000,"currency":"KZT","image_urls":["https://..."]}]'></textarea></label>
         <label>Ссылка на магазин Kaspi<input type="url" data-import-source placeholder="https://kaspi.kz/shop/..." /></label>
         <label>Сопоставление категорий JSON<textarea rows="3" data-import-mappings placeholder='{"Категория Kaspi":"slug-kategorii-na-sayte"}'></textarea></label>
         <div class="admin-actions"><button class="button button-primary" type="button" data-import-preview>Проверить и подготовить импорт</button></div>
@@ -2147,7 +2168,9 @@ const renderAdminModal = () => {
   body.querySelector('[data-import-preview]')?.addEventListener('click', async () => {
     try {
       const source = body.querySelector('[data-import-payload]').value.trim();
-      const parsed = source.startsWith('[') || source.startsWith('{') ? JSON.parse(source) : parseImportCsv(source);
+      const trimmedSource = source.trimStart();
+      const parsed = trimmedSource.startsWith('<') ? parseKaspiXml(trimmedSource)
+        : trimmedSource.startsWith('[') || trimmedSource.startsWith('{') ? JSON.parse(trimmedSource) : parseImportCsv(source);
       const rows = Array.isArray(parsed) ? parsed : parsed.rows;
       const mappingsText = body.querySelector('[data-import-mappings]').value.trim();
       const categoryMappings = mappingsText ? JSON.parse(mappingsText) : {};
