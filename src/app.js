@@ -562,21 +562,23 @@ const renderHome = async () => {
   setPageTitle('REZO MARKET — товары на каждый день');
   addAnalytics({ eventType: 'shop_home_view', source: 'frontend' });
   const page = document.createElement('div');
-  page.innerHTML = '<section class="rezo-home-banner"><div class="rezo-banner-content"><span class="rezo-banner-kicker">REZO MARKET · ALMATY</span><h1>Всё нужное.<br><em>В одном месте.</em></h1><p>Открывайте каталог, находите интересные товары и выбирайте удобный способ покупки.</p><div class="rezo-banner-actions"><a class="button button-primary rezo-banner-cta" data-link href="/catalog">Перейти в каталог <span>↗</span></a><a class="rezo-banner-about" data-link href="/contacts">Познакомиться с нами</a><a class="rezo-banner-about" data-link href="/sitemap">Карта сайта ↗</a></div><div class="rezo-banner-foot"><span>01 / DISCOVER</span><span>Товары для повседневной жизни</span></div></div><div class="rezo-banner-art"><div class="rezo-art-ring ring-a"></div><div class="rezo-art-ring ring-b"></div><div class="rezo-art-orb orb-a"></div><div class="rezo-art-orb orb-b"></div><div class="rezo-art-glass"><span>REZO</span><strong>MARKET</strong><small>SHOP · DISCOVER · CHOOSE</small></div><span class="rezo-art-tag tag-a">YOUR DAILY PICKS</span><span class="rezo-art-tag tag-b">ALMATY / KZ</span></div></section><section class="section rezo-home-products"><div class="section-heading"><span class="kicker">Витрина</span><h2>Популярное для знакомства</h2><p>Демонстрационные карточки показывают, как будет выглядеть каталог после наполнения ассортиментом.</p></div><div class="grid grid-4" data-home-demo-grid></div><div class="section-footer"><a class="button button-primary" data-link href="/catalog">Смотреть весь каталог ↗</a></div></section>';
+  page.innerHTML = '<section class="rezo-home-banner"><div class="rezo-banner-content"><span class="rezo-banner-kicker">REZO MARKET · ALMATY</span><h1>Всё нужное.<br><em>В одном месте.</em></h1><p>Открывайте каталог, находите интересные товары и выбирайте удобный способ покупки.</p><div class="rezo-banner-actions"><a class="button button-primary rezo-banner-cta" data-link href="/catalog">Перейти в каталог <span>↗</span></a><a class="rezo-banner-about" data-link href="/contacts">Познакомиться с нами</a><a class="rezo-banner-about" data-link href="/sitemap">Карта сайта ↗</a></div><div class="rezo-banner-foot"><span>01 / DISCOVER</span><span>Товары для повседневной жизни</span></div></div><div class="rezo-banner-art"><div class="rezo-art-ring ring-a"></div><div class="rezo-art-ring ring-b"></div><div class="rezo-art-orb orb-a"></div><div class="rezo-art-orb orb-b"></div><div class="rezo-art-glass"><span>REZO</span><strong>MARKET</strong><small>SHOP · DISCOVER · CHOOSE</small></div><span class="rezo-art-tag tag-a">YOUR DAILY PICKS</span><span class="rezo-art-tag tag-b">ALMATY / KZ</span></div></section><section class="section rezo-home-products"><div class="section-heading"><span class="kicker">Витрина</span><h2>Каталог товаров</h2><p>Актуальный ассортимент REZO MARKET.</p></div><div class="grid grid-4" data-home-demo-grid></div><div class="section-footer"><a class="button button-primary" data-link href="/catalog">Смотреть весь каталог ↗</a></div></section>';
   const grid = page.querySelector('[data-home-demo-grid]');
-  DEMO_PRODUCTS.forEach(product => grid.appendChild(renderProductCard(product)));
+  grid.appendChild(renderLoading('Загружаем товары...'));
   setAppContent(page);
   try {
     const response = await api.fetchProducts({ page: 1, limit: 24, sort: 'newest' });
     const realProducts = (response.items || []).filter(product => !isDemoProduct(product));
+    grid.innerHTML = '';
     if (realProducts.length) {
-      grid.innerHTML = '';
       realProducts.forEach(product => grid.appendChild(renderProductCard(product)));
-      const intro = page.querySelector('.rezo-home-products .section-heading p');
-      if (intro) intro.textContent = 'Все товары из актуального каталога REZO MARKET.';
+    } else {
+      grid.appendChild(renderEmptyState('Каталог пока пуст', 'В базе пока нет опубликованных товаров.', 'Открыть каталог', '/catalog'));
     }
   } catch (error) {
-    console.warn('[home.catalog_preview]', error.message);
+    console.error('[home.catalog_preview]', error.message);
+    grid.innerHTML = '';
+    grid.appendChild(renderEmptyState('Не удалось загрузить товары', 'Проверьте соединение с сервером и обновите страницу.', 'Открыть каталог', '/catalog'));
   }
 };
 
@@ -619,18 +621,8 @@ const renderCatalog = async () => {
       api.fetchFilterOptions().catch(() => ({})),
     ]);
     const apiItems = (response.items || []).filter(product => !isDemoProduct(product));
-    const qText = filters.q.trim().toLowerCase();
-    let demoItems = state.hasRealCatalogProducts ? [] : DEMO_PRODUCTS.filter(product => !qText || [product.title, product.subtitle, product.categoryTitle, product.sku, product.description].join(' ').toLowerCase().includes(qText));
-    if (filters.brand) demoItems = demoItems.filter(product => product.brand === filters.brand);
-    if (filters.minPrice) demoItems = demoItems.filter(product => Number(product.price) >= Number(filters.minPrice));
-    if (filters.maxPrice) demoItems = demoItems.filter(product => Number(product.price) <= Number(filters.maxPrice));
-    if (filters.inStock === 'true') demoItems = demoItems.filter(product => product.inStock === true);
-    if (filters.inStock === 'false') demoItems = demoItems.filter(product => product.inStock !== true);
-    if (filters.sort === 'price_asc') demoItems.sort((a,b) => a.price - b.price);
-    if (filters.sort === 'price_desc') demoItems.sort((a,b) => b.price - a.price);
-    const visibleItems = [...apiItems, ...demoItems];
-    const total = state.hasRealCatalogProducts ? Number(response.total || apiItems.length) : visibleItems.length;
-    const pageItems = state.hasRealCatalogProducts ? apiItems : visibleItems.slice((filters.page - 1) * filters.limit, filters.page * filters.limit);
+    const total = Number(response.total ?? apiItems.length);
+    const pageItems = apiItems;
     const totalPages = Math.max(1, Math.ceil(total / filters.limit));
     const section = document.createElement('section');
     section.className = 'section catalog-page';
@@ -658,27 +650,8 @@ const renderCatalog = async () => {
     if (filters.page < totalPages) pagination.insertAdjacentHTML('beforeend', `<a class="button button-primary" data-link href="${getRouteHref(buildUrl('/catalog', { ...filters, page: filters.page + 1 }))}">Следующая →</a>`);
     setAppContent(section);
   } catch (error) {
-    if (state.hasRealCatalogProducts) {
-      setAppContent(renderEmptyState('Каталог временно недоступен', 'Не удалось получить список товаров. Проверьте подключение к серверу.', 'На главную', '/'));
-      return;
-    }
-    const query = filters.q.trim().toLowerCase();
-    let demoItems = DEMO_PRODUCTS.filter(product => !query || [product.title, product.subtitle, product.categoryTitle, product.sku, product.description].join(' ').toLowerCase().includes(query));
-    if (filters.minPrice) demoItems = demoItems.filter(product => Number(product.price) >= Number(filters.minPrice));
-    if (filters.maxPrice) demoItems = demoItems.filter(product => Number(product.price) <= Number(filters.maxPrice));
-    if (filters.sort === 'price_asc') demoItems.sort((a, b) => a.price - b.price);
-    if (filters.sort === 'price_desc') demoItems.sort((a, b) => b.price - a.price);
-    const section = document.createElement('section');
-    section.className = 'section catalog-page';
-    section.innerHTML = `<div class="catalog-breadcrumb"><a data-link href="${getRouteHref('/')}">Главная</a><span>/</span><span>Каталог</span></div><div class="section-heading"><span class="kicker">Демонстрационный режим</span><h1>Каталог REZO MARKET</h1><p>Просмотр интерфейса без подключения к серверу. Данные и цены демонстрационные.</p></div><div class="catalog-filter-panel glass-card"><form data-preview-catalog-search class="catalog-search-line"><input name="q" type="search" value="${escapeHtml(filters.q)}" placeholder="Поиск по демонстрационным товарам"><button class="button button-primary" type="submit">Найти</button></form></div><div class="catalog-results-head"><strong>${demoItems.length} ${formatItemsCount(demoItems.length)}</strong><span>Демо-каталог</span></div><div class="grid grid-3 catalog-product-grid" data-preview-catalog-grid></div></section>`;
-    const grid = section.querySelector('[data-preview-catalog-grid]');
-    if (demoItems.length) demoItems.forEach(product => grid.appendChild(renderProductCard(product)));
-    else grid.appendChild(renderEmptyState('Ничего не найдено', 'Попробуйте изменить поисковый запрос.', 'Сбросить поиск', '/catalog'));
-    section.querySelector('[data-preview-catalog-search]').addEventListener('submit', event => {
-      event.preventDefault();
-      navigate(buildUrl('/catalog', { q: new FormData(event.currentTarget).get('q') }));
-    });
-    setAppContent(section);
+    console.error('[catalog.load_error]', error.message);
+    setAppContent(renderEmptyState('Каталог временно недоступен', 'Не удалось загрузить актуальный ассортимент. Проверьте соединение с сервером и попробуйте ещё раз.', 'На главную', '/'));
   }
 };
 
