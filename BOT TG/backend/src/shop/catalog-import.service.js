@@ -12,7 +12,7 @@ const parseJsonObject = (value) => {
   }
   return {};
 };
-const parseList = (value) => {
+export const parseKaspiImageList = (value) => {
   const candidates = Array.isArray(value)
     ? value.map((item) => typeof item === 'string' ? item : item?.url || item?.src)
     : typeof value === 'string' ? value.split(/[\r\n,|;]/).map((item) => item.trim()) : [];
@@ -20,7 +20,7 @@ const parseList = (value) => {
     try { return new URL(item).protocol === 'https:'; } catch { return false; }
   });
 };
-const parsePrice = (value) => {
+export const parseKaspiPrice = (value) => {
   if (value == null || value === '') return null;
   let cleaned = String(value).replace(/[\s\u00a0\u202f]/g, '').replace(/[^\d.,-]/g, '');
   const comma = cleaned.lastIndexOf(',');
@@ -74,7 +74,7 @@ const externalIdFrom = (row, url) => {
   return match?.[1] || null;
 };
 
-const normalizeRow = (row, rowNumber, categoryMap, categories) => {
+export const normalizeKaspiImportRow = (row, rowNumber, categoryMap, categories) => {
   const title = String(row.title ?? row.name ?? '').trim();
   const sourceUrl = normalizeUrl(row.source_url ?? row.sourceUrl ?? row.url ?? row.href);
   const sourceExternalId = externalIdFrom(row, sourceUrl);
@@ -83,9 +83,9 @@ const normalizeRow = (row, rowNumber, categoryMap, categories) => {
   const mappedSlug = explicitSlug || categoryMap.get(normalizeKey(sourceCategory)) || '';
   const category = categories.find((item) => item.slug === mappedSlug)
     || categories.find((item) => normalizeKey(item.title) === normalizeKey(sourceCategory));
-  const price = parsePrice(row.price ?? row.salePrice ?? row.sale_price);
+  const price = parseKaspiPrice(row.price ?? row.salePrice ?? row.sale_price);
   const currency = String(row.currency || 'KZT').toUpperCase();
-  const images = parseList(row.image_urls ?? row.imageUrls ?? row.images ?? row.image_url ?? row.image);
+  const images = parseKaspiImageList(row.image_urls ?? row.imageUrls ?? row.images ?? row.image_url ?? row.image);
   const attributes = parseJsonObject(row.attributes ?? row.attributes_json ?? row.specs ?? row.specifications);
   const availability = String(row.available ?? row.availability ?? '').trim().toLowerCase();
   const availabilityQuantity = ['yes','true','1','available','in_stock'].includes(availability) ? 1
@@ -185,7 +185,7 @@ export const createCatalogImportPreview = async ({ sourcePlatform = 'kaspi', sou
   for (const [key, value] of Object.entries(categoryMappings || {})) categoryMap.set(normalizeKey(key), String(value || '').trim());
 
   const batchId = `imp_${randomUUID()}`;
-  const normalized = rows.map((row, index) => normalizeRow(row || {}, index + 1, categoryMap, categories));
+  const normalized = rows.map((row, index) => normalizeKaspiImportRow(row || {}, index + 1, categoryMap, categories));
   const seen = new Set();
   const counts = { total: normalized.length, create: 0, update: 0, unchanged: 0, duplicate: 0, invalid: 0, warnings: 0 };
   const client = await pool.connect();
