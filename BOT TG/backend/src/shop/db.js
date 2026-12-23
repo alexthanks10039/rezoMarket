@@ -1,15 +1,119 @@
 import pg from 'pg';
 
 const { Pool } = pg;
+const poolMax = Math.min(50, Math.max(1, Number.parseInt(process.env.DB_POOL_MAX || '10', 10) || 10));
+
 export const pool = process.env.DATABASE_URL ? new Pool({
   connectionString: process.env.DATABASE_URL,
-  max: 1,
-  idleTimeoutMillis: 10000,
+  max: poolMax,
+  idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 5000,
+  keepAlive: true,
   ssl: process.env.DATABASE_URL.includes('sslmode=require') ? { rejectUnauthorized: false } : undefined,
 }) : null;
 
+pool?.on('error', (error) => {
+  console.error('[database.pool.error]', error.message);
+});
+
 export const isDatabaseConfigured = () => Boolean(pool);
+
+const REQUIRED_TABLES = [
+  'shop_categories',
+  'shop_products',
+  'sales_channels',
+  'product_channel_listings',
+  'shop_orders',
+  'shop_order_items',
+  'product_selection_requests',
+  'shop_analytics_events',
+  'shop_carts',
+  'shop_cart_items',
+  'shop_store_settings',
+  'shop_admin_users',
+  'catalog_import_batches',
+  'catalog_import_rows',
+  'catalog_category_mappings',
+  'product_source_observations',
+  'shop_admin_change_log',
+  'shop_content_pages',
+  'shop_media_assets',
+  'shop_customers',
+  'shop_customer_notes',
+  'shop_customer_access_tokens',
+  'shop_notification_outbox',
+  'shop_customer_otp_challenges',
+  'shop_customer_addresses',
+  'shop_customer_favorites',
+  'shop_manager_tasks',
+  'app_schema_migrations',
+];
+
+const REQUIRED_COLUMNS = [
+  ['shop_products', 'is_demo'],
+  ['shop_products', 'publication_status'],
+  ['shop_products', 'no_image_approved'],
+  ['shop_products', 'source'],
+  ['product_channel_listings', 'price_observed_at'],
+  ['product_channel_listings', 'availability_observed_at'],
+  ['product_channel_listings', 'last_source_snapshot'],
+  ['shop_carts', 'recovery_consent_at'],
+];
+
+export const getDatabaseHealth = async () => {
+  if (!pool) {
+    return { ok: false, status: 'not_configured', message: 'DATABASE_URL is not set' };
+  }
+
+  try {
+    const [databaseResult, tableResult, columnResult] = await Promise.all([
+      pool.query(`
+        SELECT current_database() AS database,
+          EXISTS(SELECT 1 FROM pg_extension WHERE extname = 'vector') AS vector_extension
+      `),
+      pool.query(
+        `SELECT expected.table_name,
+          to_regclass('public.' || quote_ident(expected.table_name)) IS NOT NULL AS exists
+         FROM unnest($1::text[]) AS expected(table_name)`,
+        [REQUIRED_TABLES],
+      ),
+      pool.query(
+        `SELECT expected.table_name, expected.column_name,
+          EXISTS (
+            SELECT 1 FROM information_schema.columns c
+            WHERE c.table_schema = 'public'
+              AND c.table_name = expected.table_name
+              AND c.column_name = expected.column_name
+          ) AS exists
+         FROM unnest($1::text[], $2::text[]) AS expected(table_name, column_name)`,
+        [REQUIRED_COLUMNS.map(([table]) => table), REQUIRED_COLUMNS.map(([, column]) => column)],
+      ),
+    ]);
+
+    const missingTables = tableResult.rows.filter((row) => !row.exists).map((row) => row.table_name);
+    const missingColumns = columnResult.rows
+      .filter((row) => !row.exists)
+      .map((row) => `${row.table_name}.${row.column_name}`);
+    const migrationsApplied = tableResult.rows.some((row) => row.table_name === 'app_schema_migrations' && row.exists)
+      ? Number((await pool.query('SELECT COUNT(*)::int AS count FROM public.app_schema_migrations')).rows[0].count)
+      : 0;
+    const vectorExtension = databaseResult.rows[0].vector_extension === true;
+    const ok = missingTables.length === 0 && missingColumns.length === 0 && vectorExtension;
+
+    return {
+      ok,
+      status: ok ? 'ready' : 'schema_incomplete',
+      database: databaseResult.rows[0].database,
+      migrationsApplied,
+      tablesChecked: REQUIRED_TABLES.length,
+      missingTables,
+      missingColumns,
+      vectorExtension,
+    };
+  } catch (error) {
+    return { ok: false, status: 'error', message: error.message };
+  }
+};
 
 const mapProduct = (r) => ({
   id: r.id, categoryId: r.category_id, title: r.title, slug: r.slug, sku: r.sku,
