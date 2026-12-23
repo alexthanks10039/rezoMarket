@@ -242,6 +242,85 @@ export const saveOrder = async (order) => {
   finally { client.release(); }
 };
 
+const mapAdminOrder = (row, items = []) => {
+  const metadata = row.metadata && typeof row.metadata === 'object' && !Array.isArray(row.metadata)
+    ? row.metadata
+    : {};
+  return {
+    id: row.id,
+    customerName: row.customer_name,
+    phone: row.phone,
+    email: row.email,
+    city: row.city,
+    address: row.address,
+    contactMethod: row.contact_method,
+    deliveryMethod: row.delivery_method,
+    comment: row.comment,
+    status: row.status,
+    currency: row.currency,
+    totalAmount: Number(row.total_amount),
+    source: row.source,
+    vendureOrderId: metadata.vendureOrderId || null,
+    vendureOrderCode: metadata.vendureOrderCode || null,
+    vendureOrderState: metadata.vendureOrderState || null,
+    vendureCurrencyCode: metadata.vendureCurrencyCode || null,
+    vendureTotalWithTax: metadata.vendureTotalWithTax == null ? null : Number(metadata.vendureTotalWithTax),
+    meta: metadata,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    items,
+  };
+};
+
+export const getAdminOrderById = async (orderId) => {
+  if (!pool || !orderId) return null;
+  const orderResult = await pool.query('SELECT * FROM shop_orders WHERE id=$1 LIMIT 1', [orderId]);
+  const row = orderResult.rows[0];
+  if (!row) return null;
+  const itemResult = await pool.query(
+    `SELECT i.id, i.product_id AS "productId", i.title, i.sku,
+      i.unit_price AS price, i.quantity, i.metadata, p.slug
+     FROM shop_order_items i
+     LEFT JOIN shop_products p ON p.id=i.product_id
+     WHERE i.order_id=$1
+     ORDER BY i.id`,
+    [orderId],
+  );
+  const items = itemResult.rows.map((item) => ({
+    ...item,
+    price: Number(item.price),
+    quantity: Number(item.quantity),
+  }));
+  return mapAdminOrder(row, items);
+};
+
+export const updateVendureOrderMetadata = async (orderId, vendureOrder) => {
+  if (!pool || !orderId || !vendureOrder) return null;
+  const metadata = {
+    vendureOrderId: vendureOrder.id || null,
+    vendureOrderCode: vendureOrder.code || null,
+    vendureOrderState: vendureOrder.state || null,
+    vendureCurrencyCode: vendureOrder.currencyCode || null,
+    vendureTotalWithTax: vendureOrder.totalWithTax == null ? null : Number(vendureOrder.totalWithTax),
+  };
+  const result = await pool.query(
+    'UPDATE shop_orders SET metadata=COALESCE(metadata,\'{}\'::jsonb) || $2::jsonb, updated_at=now() WHERE id=$1 RETURNING id',
+    [orderId, JSON.stringify(metadata)],
+  );
+  if (!result.rowCount) return null;
+  return getAdminOrderById(orderId);
+};
+
+export const updateAdminOrderStatus = async (orderId, status, metadata = {}) => {
+  if (!pool || !orderId || !status) return null;
+  const result = await pool.query(
+    'UPDATE shop_orders SET status=$1, metadata=COALESCE(metadata,\'{}\'::jsonb) || $2::jsonb, updated_at=now() WHERE id=$3 RETURNING id',
+    [status, JSON.stringify(metadata), orderId],
+  );
+  if (!result.rowCount) return null;
+  return getAdminOrderById(orderId);
+};
+
 export const saveSelectionRequest = async (item) => {
   if (!pool) return null;
   await pool.query("INSERT INTO product_selection_requests(id,name,phone,message,appliance_model,part_size,status,source,metadata) VALUES($1,$2,$3,$4,$5,$6,'new',$7,$8::jsonb)", [item.id,item.name,item.phone,item.message||item.comment||null,item.applianceModel||null,item.partSize||null,item.source||'website',JSON.stringify({comment:item.comment||null})]);
