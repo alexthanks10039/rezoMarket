@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Windows;
-using Forms = System.Windows.Forms;
 
 namespace REZOMarketLauncher;
 
@@ -106,8 +105,8 @@ public partial class MainWindow : Window
 
     private void ChooseFolder_Click(object sender, RoutedEventArgs e)
     {
-        using var dialog = new Forms.FolderBrowserDialog { Description = "Выберите папку REZO MARKET", UseDescriptionForTitle = true, SelectedPath = Directory.Exists(_projectPath) ? _projectPath : "" };
-        if (dialog.ShowDialog() == Forms.DialogResult.OK) { _projectPath = dialog.SelectedPath; SaveSettings(); Log("Папка выбрана: " + _projectPath); }
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Выберите папку REZO MARKET", InitialDirectory = Directory.Exists(_projectPath) ? _projectPath : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) };
+        if (dialog.ShowDialog(this) == true) { _projectPath = dialog.FolderName; SaveSettings(); Log("Папка выбрана: " + _projectPath); }
     }
 
     private async void Install_Click(object sender, RoutedEventArgs e) => await RunBusy("Установка", async () =>
