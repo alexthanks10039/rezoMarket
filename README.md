@@ -87,6 +87,7 @@ RAG API: `http://127.0.0.1:8010/health`
 - [Branching & Release](docs/branching-and-release.md)
 - [Current session checkpoint](docs/session-checkpoint-2026-12-23.md)
 - [Database operations and migrations](docs/database-operations.md)
+- [Windows Launcher](tools/windows-launcher/README.md)
 - [P2–P3 virtual journey QA](docs/p2-p3-virtual-journey-qa-2026-12-19.md)
 - [P3 implementation](docs/p3-implementation-2026-12-19.md)
 - [P5 quality assurance plan](docs/p5-quality-assurance-plan.md)
