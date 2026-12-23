@@ -33,24 +33,41 @@ The backend /health/deep response includes database readiness, missing tables/co
 
 ## Safe local update
 
+Before updating, make sure the working tree has no uncommitted changes that need to be preserved. The migration fixes are currently maintained in the separate branch `fix/catalog-db-migrations-and-vendure-sync`; they are not assumed to be present in `main`.
+
 From the repository root in PowerShell:
 
+    git fetch origin
     git switch fix/catalog-db-migrations-and-vendure-sync
     git pull --ff-only origin fix/catalog-db-migrations-and-vendure-sync
     docker compose -f infra/docker-compose.yml --env-file infra/.env up -d --build backend-svet
     docker compose -f infra/docker-compose.yml --env-file infra/.env logs --tail=120 backend-svet
 
+If the local branch does not exist yet, create a tracking branch first:
+
+    git switch --track -c fix/catalog-db-migrations-and-vendure-sync origin/fix/catalog-db-migrations-and-vendure-sync
+
 The migration process is automatic on backend startup. It does not delete the PostgreSQL volume and does not drop existing tables. Do not use docker compose down -v as part of a normal update.
 
 ## Read-only verification
 
-Run:
+Run from the repository root:
 
     powershell -ExecutionPolicy Bypass -File infra/verify-database.ps1
 
 Or query the application catalog directly:
 
     docker exec rezomarket-postgres psql -X -U svet -d svet_ai_db -P pager=off -c "SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE is_active) AS active, COUNT(*) FILTER (WHERE is_demo = false AND is_active AND publication_status = 'published') AS published_real FROM public.shop_products;"
+
+The verification script is read-only. It checks the application database, the Vendure database and the backend deep-health endpoint. A successful script run is evidence about the environment it actually queried; it does not prove that Kaspi source products were imported correctly.
+
+## Current verification state (2026-12-23)
+
+- Code and Compose configuration have been updated in the work branch, but local migration execution has not yet been confirmed.
+- The first local attempt to run infra/verify-database.ps1 returned a PowerShell file-not-found error. This indicates the script was not available at the path used; it is not a PostgreSQL error. Confirm the repository root and update/switch to the work branch before retrying.
+- GitHub Actions run #51350725515 passed the syntax-and-compose job, including Compose validation, but the isolated checkout/account E2E journey failed. The database documentation does not treat this as a successful end-to-end acceptance.
+- Do not assume that catalog records exist just because migrations ran. Schema creation and source-product import are separate tasks.
+- Resume checklist and exact PowerShell commands: [session-checkpoint-2026-12-23.md](session-checkpoint-2026-12-23.md).
 
 ## Credentials
 
