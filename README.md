@@ -56,13 +56,14 @@ REZO MARKET — headless commerce-платформа с собственным s
 
 ## Статус проверки
 
-- Последний известный прогон [REZO MARKET isolated QA #51350725515](https://github.com/alexthanks10039/rezoMarket/actions/runs/51350725515) на commit `c7949bbce6970db187d229fed9f442762d6628a4` завершился с итогом `failure`.
-- Этап `syntax-and-compose` прошёл: backend unit tests (три повтора), JS syntax check, Python compile check, проверка Postgres init script и Docker Compose config успешны.
-- Изолированный стек запустился и прошёл ожидание сервисов, но полный путь `checkout/account` упал: тест ожидал commerce provider `vendure`, а приложение вернуло `neon` (`test/integration/commerce-flow.test.js`, assertion около строк 89–99). Последующие ошибки с отсутствующими полями заказа/клиента требуют повторной проверки после исправления provider selection.
-- Локальное применение SQL-миграций пока не подтверждено. Последняя попытка запустить `infra/verify-database.ps1` завершилась тем, что PowerShell не нашёл файл; сначала нужно обновить локальную рабочую копию до ветки миграционных исправлений и запускать скрипт из корня репозитория.
-- Реальный импорт товаров Kaspi также не считается проверенным или завершённым до отдельной проверки данных и связей.
+- Последний полный прогон [REZO MARKET isolated QA #51366864937](https://github.com/alexthanks10039/rezoMarket/actions/runs/51366864937) на commit `3a241f9f64060c8ccf0ccb046592fdaf087da4be` завершился с итогом `success`.
+- `syntax-and-compose` прошёл: backend unit tests (три повтора), JS syntax check, Python compile check, проверка Postgres init script и Docker Compose validation.
+- Полный isolated commerce E2E прошёл: **16/16 tests, 0 failed**. Проверены Vendure quote, создание и повторное чтение заказа, idempotency, account/OTP, tracking, Telegram dry-run, persistent order-to-Vendure link и синхронизация каталога с OpenSearch.
+- Исправлено: checkout quote предпочитает Vendure; Vendure metadata сохраняется в persistent order; admin commerce route читает заказ из PostgreSQL; account profile возвращает customer ID.
+- Локальное применение SQL-миграций в существующей БД пользователя пока не подтверждено. Обновите локальную рабочую копию до рабочей ветки и запустите `infra/verify-database.ps1` из корня репозитория.
+- Реальный импорт товаров Kaspi также не считается проверенным или завершённым до отдельной проверки dry-run и данных.
 - Подробная точка продолжения работ: [docs/session-checkpoint-2026-12-23.md](docs/session-checkpoint-2026-12-23.md).
-- Миграции, runtime-интеграции и Production не считаются применёнными только на основании наличия исходников.
+- Изолированный CI не означает, что миграции применены к локальной/Production БД или что Production готова.
 - Production-деплой не выполняется через GitHub Pages preview.
 
 ## Локальный запуск
