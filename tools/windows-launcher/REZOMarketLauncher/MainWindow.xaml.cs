@@ -101,11 +101,15 @@ public partial class MainWindow : Window
         return new ProcessResult(process.ExitCode, output.ToString());
     }
 
-    private async Task CheckGitDocker()
+    private async Task CheckGit()
     {
-        await RunProcess("git", new[] { "--version" });
-        await RunProcess("docker", new[] { "compose", "version" });
-        await RunProcess("docker", new[] { "info", "--format", "{{.ServerVersion}}" });
+        await RunProcess("git", new[] { "--version" }, Environment.CurrentDirectory);
+    }
+
+    private async Task CheckDocker()
+    {
+        await RunProcess("docker", new[] { "compose", "version" }, Environment.CurrentDirectory);
+        await RunProcess("docker", new[] { "info", "--format", "{{.ServerVersion}}" }, Environment.CurrentDirectory);
     }
 
     private bool IsProjectInstalled() => Directory.Exists(Path.Combine(_projectPath, ".git")) && File.Exists(Path.Combine(_projectPath, ComposeFile));
@@ -129,7 +133,7 @@ public partial class MainWindow : Window
 
     private async void Install_Click(object sender, RoutedEventArgs e) => await RunBusy("Установка", async () =>
     {
-        await CheckGitDocker();
+        await CheckGit();
         if (IsProjectInstalled()) { Log("Проект уже установлен. Повторное скачивание не требуется."); await EnsureEnvFile(); return; }
         if (Directory.Exists(_projectPath) && Directory.EnumerateFileSystemEntries(_projectPath).Any())
             throw new InvalidOperationException("Папка не пуста и не является клоном REZO MARKET. Выберите пустую папку, чтобы не затронуть файлы.");
@@ -144,7 +148,7 @@ public partial class MainWindow : Window
     private async void Update_Click(object sender, RoutedEventArgs e) => await RunBusy("Обновление GitHub", async () =>
     {
         if (!IsProjectInstalled()) throw new InvalidOperationException("Сначала установите проект или выберите существующую папку.");
-        await CheckGitDocker();
+        await CheckGit();
         var status = await RunProcess("git", new[] { "status", "--porcelain" }, _projectPath);
         if (!string.IsNullOrWhiteSpace(status.Output))
             throw new InvalidOperationException("Есть локальные изменения или новые файлы. Обновление остановлено, чтобы ничего не перезаписать. Сначала сохраните изменения в commit/stash.");
@@ -157,7 +161,7 @@ public partial class MainWindow : Window
     private async Task Compose(params string[] args)
     {
         if (!IsProjectInstalled()) throw new InvalidOperationException("Сначала установите проект.");
-        await CheckGitDocker();
+        await CheckDocker();
         var all = new List<string> { "compose", "-f", ComposeFile, "--env-file", EnvFile };
         all.AddRange(args); await RunProcess("docker", all, _projectPath);
     }
