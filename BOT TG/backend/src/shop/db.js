@@ -30,11 +30,11 @@ const mapProduct = (r) => ({
   createdAt: r.created_at, updatedAt: r.updated_at,
 });
 
-const selectProducts = `SELECT p.*, c.title AS category_title, c.slug AS category_slug, l.price, l.currency, l.stock_quantity, l.external_url, l.channel_id AS purchase_channel, l.price_observed_at, l.availability_observed_at FROM shop_products p LEFT JOIN shop_categories c ON c.id=p.category_id LEFT JOIN LATERAL (SELECT pcl.* FROM product_channel_listings pcl WHERE pcl.product_id=p.id AND pcl.channel_id IN ('website','kaspi') ORDER BY CASE WHEN pcl.channel_id='website' AND (pcl.price IS NOT NULL OR pcl.external_url IS NOT NULL) THEN 0 WHEN pcl.channel_id='kaspi' THEN 1 ELSE 2 END LIMIT 1) l ON true WHERE p.is_active=true AND p.is_demo=false AND COALESCE(p.publication_status,'published')='published'`;
+const selectProducts = `SELECT p.*, c.title AS category_title, c.slug AS category_slug, l.price, l.currency, l.stock_quantity, l.external_url, l.channel_id AS purchase_channel, l.price_observed_at, l.availability_observed_at FROM shop_products p LEFT JOIN shop_categories c ON c.id=p.category_id LEFT JOIN LATERAL (SELECT pcl.* FROM product_channel_listings pcl WHERE pcl.product_id=p.id AND pcl.channel_id IN ('website','kaspi') ORDER BY CASE WHEN pcl.channel_id='website' AND (pcl.price IS NOT NULL OR pcl.external_url IS NOT NULL) THEN 0 WHEN pcl.channel_id='kaspi' THEN 1 ELSE 2 END LIMIT 1) l ON true WHERE p.is_active=true AND COALESCE(p.publication_status,'published')='published'`;
 
 export const listCategories = async () => {
   if (!pool) return null;
-  const r = await pool.query("SELECT c.*, COUNT(p.id)::int AS products_count FROM shop_categories c LEFT JOIN shop_products p ON p.category_id=c.id AND p.is_active=true AND p.is_demo=false AND COALESCE(p.publication_status,'published')='published' WHERE c.is_active=true GROUP BY c.id ORDER BY c.sort_order,c.title");
+  const r = await pool.query("SELECT c.*, COUNT(p.id)::int AS products_count FROM shop_categories c LEFT JOIN shop_products p ON p.category_id=c.id AND p.is_active=true AND COALESCE(p.publication_status,'published')='published' WHERE c.is_active=true GROUP BY c.id ORDER BY c.sort_order,c.title");
   return r.rows.map(x => ({ ...x, productsCount: x.products_count }));
 };
 
@@ -46,7 +46,7 @@ export const getCategoryBySlug = async (slug) => {
 
 export const getCatalogFilters = async () => {
   if (!pool) return null;
-  const r = await pool.query("SELECT p.brand,p.material,p.appliance_type,p.compatibility,l.price FROM shop_products p LEFT JOIN LATERAL (SELECT pcl.price FROM product_channel_listings pcl WHERE pcl.product_id=p.id AND pcl.channel_id IN ('website','kaspi') ORDER BY CASE WHEN pcl.channel_id='website' THEN 0 ELSE 1 END LIMIT 1) l ON true WHERE p.is_active=true AND p.is_demo=false AND COALESCE(p.publication_status,'published')='published'");
+  const r = await pool.query("SELECT p.brand,p.material,p.appliance_type,p.compatibility,l.price FROM shop_products p LEFT JOIN LATERAL (SELECT pcl.price FROM product_channel_listings pcl WHERE pcl.product_id=p.id AND pcl.channel_id IN ('website','kaspi') ORDER BY CASE WHEN pcl.channel_id='website' THEN 0 ELSE 1 END LIMIT 1) l ON true WHERE p.is_active=true AND COALESCE(p.publication_status,'published')='published'");
   if (!r.rows.length) return { brands: [], materials: [], applianceTypes: [], compatibility: [], minPrice: 0, maxPrice: 0 };
   const unique = a => [...new Set(a.flat().filter(Boolean).map(String))].sort((a,b)=>a.localeCompare(b,'ru'));
   const prices = r.rows.filter(x=>x.price != null).map(x=>Number(x.price)).filter(Number.isFinite);
@@ -85,7 +85,7 @@ export const getProductBySlug = async (slug) => {
 const loadCart = async (sessionId) => {
   const cartResult = await pool.query('SELECT * FROM shop_carts WHERE session_id=$1', [sessionId]);
   if (!cartResult.rows[0]) return null;
-  const itemsResult = await pool.query("SELECT ci.id,ci.product_id,ci.quantity,p.title,p.slug,p.sku,l.price,l.currency FROM shop_cart_items ci JOIN shop_products p ON p.id=ci.product_id LEFT JOIN product_channel_listings l ON l.product_id=p.id AND l.channel_id='website' WHERE ci.session_id=$1 AND p.is_active=true AND p.is_demo=false AND COALESCE(p.publication_status,'published')='published' ORDER BY ci.created_at", [sessionId]);
+  const itemsResult = await pool.query("SELECT ci.id,ci.product_id,ci.quantity,p.title,p.slug,p.sku,l.price,l.currency FROM shop_cart_items ci JOIN shop_products p ON p.id=ci.product_id LEFT JOIN product_channel_listings l ON l.product_id=p.id AND l.channel_id='website' WHERE ci.session_id=$1 AND p.is_active=true AND COALESCE(p.publication_status,'published')='published' ORDER BY ci.created_at", [sessionId]);
   const items = itemsResult.rows.map(x => ({ id:x.id, productId:x.product_id, title:x.title, slug:x.slug, sku:x.sku, price:Number(x.price||0), quantity:Number(x.quantity), currency:x.currency||'KZT' }));
   return { id:cartResult.rows[0].id, sessionId, items, itemCount:items.reduce((s,x)=>s+x.quantity,0), totalAmount:items.reduce((s,x)=>s+x.price*x.quantity,0) };
 };
@@ -99,7 +99,7 @@ export const getOrCreateCart = async (sessionId) => {
 
 export const addCartItem = async (sessionId, productId, quantity=1) => {
   if (!pool) return null;
-  const found = await pool.query("SELECT id FROM shop_products WHERE (id=$1 OR slug=$1 OR sku=$1) AND is_active=true AND is_demo=false AND COALESCE(publication_status,'published')='published' LIMIT 1", [productId]);
+  const found = await pool.query("SELECT id FROM shop_products WHERE (id=$1 OR slug=$1 OR sku=$1) AND is_active=true AND COALESCE(publication_status,'published')='published' LIMIT 1", [productId]);
   if (!found.rows[0]) return null;
   const id = 'ci_' + Date.now() + '_' + Math.random().toString(36).slice(2,8);
   await pool.query('INSERT INTO shop_cart_items(id,session_id,product_id,quantity) VALUES($1,$2,$3,$4) ON CONFLICT(session_id,product_id) DO UPDATE SET quantity=shop_cart_items.quantity+EXCLUDED.quantity,updated_at=now()', [id,sessionId,found.rows[0].id,Math.max(1,Math.floor(Number(quantity)||1))]);
@@ -156,7 +156,7 @@ export const quoteCheckout = async (items=[]) => {
   const lines=[], unavailable=[];
   for (const item of Array.isArray(items)?items:[]) {
     const key=item.productId||item.slug||item.sku;
-    const r=await pool.query("SELECT p.id,p.slug,p.title,p.sku,l.price,l.currency,l.stock_quantity FROM shop_products p LEFT JOIN product_channel_listings l ON l.product_id=p.id AND l.channel_id='website' WHERE p.is_active=true AND p.is_demo=false AND COALESCE(p.publication_status,'published')='published' AND (p.id=$1 OR p.slug=$1 OR p.sku=$2) LIMIT 1",[key,item.sku||null]);
+    const r=await pool.query("SELECT p.id,p.slug,p.title,p.sku,l.price,l.currency,l.stock_quantity FROM shop_products p LEFT JOIN product_channel_listings l ON l.product_id=p.id AND l.channel_id='website' WHERE p.is_active=true AND COALESCE(p.publication_status,'published')='published' AND (p.id=$1 OR p.slug=$1 OR p.sku=$2) LIMIT 1",[key,item.sku||null]);
     const product=r.rows[0], quantity=Math.max(1,Math.floor(Number(item.quantity)||1));
     if(!product || product.price==null) { unavailable.push({productId:key,title:item.title,reason:'not_found_or_unpriced'}); continue; }
     const stockQty=product.stock_quantity == null ? null : Number(product.stock_quantity), inStock=stockQty == null ? null : stockQty>=quantity;
