@@ -7,6 +7,12 @@ export const searchRouter = Router();
 
 searchRouter.get('/api/shop/search', async (req, res) => {
   try {
+    // OpenSearch is the dedicated full-text search engine. Keep Neon as the
+    // authoritative catalog store, but do not bypass the search index here.
+    if (process.env.OPENSEARCH_NODE || process.env.OPENSEARCH_URL) {
+      const result = await searchCatalog(req.query || {});
+      return res.json({ success:true, ...result });
+    }
     const databaseResult = await shopDb.searchCatalog(req.query || {});
     if (databaseResult) return res.json({ success:true, ...databaseResult });
     const result = await searchCatalog(req.query || {});
