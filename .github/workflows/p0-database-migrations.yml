@@ -70,12 +70,27 @@ jobs:
         working-directory: BOT TG/backend
         env:
           DATABASE_URL: postgresql://svet:svet@127.0.0.1:5432/svet_ai_db
+          EXPECTED_DATABASE_NAME: svet_ai_db
           MIGRATIONS_DIR: ${{ github.workspace }}/database/migrations
         run: node src/migrate.js
+      - name: Refuse an incorrect migration database target
+        working-directory: BOT TG/backend
+        env:
+          DATABASE_URL: postgresql://svet:svet@127.0.0.1:5432/svet_ai_db
+          EXPECTED_DATABASE_NAME: vendure_db
+          MIGRATIONS_DIR: ${{ github.workspace }}/database/migrations
+        run: |
+          if node src/migrate.js; then
+            echo 'Migration runner unexpectedly accepted the wrong database.'
+            exit 1
+          else
+            echo 'Migration runner correctly rejected the wrong database.'
+          fi
       - name: Assert schema, migration checksums, foreign keys and indexes
         working-directory: BOT TG/backend
         env:
           DATABASE_URL: postgresql://svet:svet@127.0.0.1:5432/svet_ai_db
+          EXPECTED_DATABASE_NAME: svet_ai_db
         run: |
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
