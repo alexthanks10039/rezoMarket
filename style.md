@@ -1,103 +1,103 @@
-# STYLE GUIDE — REZO MARKET
+# СТАНДАРТЫ КОДА И СТИЛЯ — REZO MARKET
 
-Last reviewed: 2026-12-26  
-This repository contains multiple runtimes. Follow the local package configuration first; this guide defines cross-project defaults.
+Последняя проверка: 2026-12-26  
+В репозитории используются несколько сред выполнения. В первую очередь соблюдайте конфигурацию конкретного пакета; этот документ задаёт общие правила для всего проекта.
 
-## 1. General engineering rules
+## 1. Общие инженерные правила
 
-- Make small, cohesive, reviewable changes. Avoid broad refactors while fixing a specific defect.
-- Inspect the current file, its callers, tests and API/data contracts before editing.
-- Preserve existing public API behavior unless a versioned/explicit contract change is intended.
-- Separate input parsing, normalization, validation, business rules, persistence and external I/O.
-- Use stable identifiers. Do not use display names/titles as primary identity.
-- Handle errors with context and actionable messages; do not swallow exceptions silently.
-- Do not add duplicate services/routes for behavior that already has an owner.
-- Do not claim code is tested, deployed or working unless the relevant check actually ran.
+- Вносите небольшие, логически цельные и удобные для ревью изменения. Не проводите масштабный рефакторинг при исправлении конкретной ошибки.
+- Перед редактированием изучите текущий файл, места его вызова, тесты и контракты API/данных.
+- Сохраняйте поведение существующего публичного API, если явно не планируется изменение контракта с новой версией.
+- Разделяйте разбор входных данных, нормализацию, проверку, бизнес-правила, сохранение и внешние операции ввода-вывода.
+- Используйте стабильные идентификаторы. Не используйте отображаемые названия/заголовки как первичный идентификатор сущности.
+- Обрабатывайте ошибки с контекстом и понятными дальнейшими действиями; не подавляйте исключения молча.
+- Не добавляйте дублирующие сервисы/маршруты для функций, у которых уже есть владелец.
+- Не утверждайте, что код протестирован, развёрнут или работает, если соответствующая проверка фактически не запускалась.
 
 ## 2. JavaScript / Node.js backend
 
-- Backend package: `BOT TG/backend/`; ES modules are enabled with `"type": "module"`.
-- Runtime target is Node.js 22.x at repository root.
-- Use `import` / `export`; follow existing file naming and route/service separation.
-- Prefer async/await and explicit error handling.
-- Validate external inputs at the boundary: HTTP bodies, query params, webhook payloads, XML/CSV/JSON imports and environment variables.
-- Keep route handlers thin; place domain logic in service modules.
-- Use structured, consistent log prefixes for database, migrations, import and integrations.
-- Avoid process-global mutable in-memory stores for data that must survive restarts.
+- Backend-пакет: `BOT TG/backend/`; включены ES-модули через `"type": "module"`.
+- Целевая версия Node.js в корне репозитория — 22.x.
+- Используйте `import` / `export`; соблюдайте существующие соглашения об именовании файлов и разделении маршрутов/сервисов.
+- Предпочитайте async/await и явную обработку ошибок.
+- Проверяйте внешние входные данные на границе системы: HTTP body, query-параметры, payload webhook, XML/CSV/JSON-импорт и переменные окружения.
+- Обработчики маршрутов должны оставаться тонкими; бизнес-логику размещайте в сервисных модулях.
+- Используйте единообразные структурированные префиксы логов для БД, миграций, импорта и интеграций.
+- Не храните в глобальных переменных процесса данные, которые должны сохраняться после перезапуска.
 
-## 3. PostgreSQL and SQL
+## 3. PostgreSQL и SQL
 
-- Shop SQL migration files live in `database/migrations/` and use ordered names such as `001_initial_commerce.sql`.
-- Use PostgreSQL-compatible SQL and explicit types/defaults/nullability.
-- Use parameterized queries through `pg`; never concatenate user-provided values into SQL.
-- Wrap multi-step writes that must succeed or fail together in transactions.
-- Use foreign keys, unique constraints and check constraints for invariants that must be enforced under concurrency.
-- Add indexes for foreign-key joins and common filters/orderings; verify query plans for high-volume paths.
-- Name tables/columns consistently with the existing snake_case schema.
-- Treat migration files as append-only after shared application. Add a forward migration rather than editing an applied migration.
-- Make migration execution serialized and auditable; record filename/checksum and fail if an applied migration's checksum changes.
-- Test both empty-database bootstrap and upgrade from the previous schema.
-- Never run destructive migrations against a production database during exploratory work.
+- SQL-миграции магазина находятся в `database/migrations/` и имеют упорядоченные имена, например `001_initial_commerce.sql`.
+- Используйте совместимый с PostgreSQL SQL, явно задавайте типы, значения по умолчанию и допустимость NULL.
+- Выполняйте параметризованные запросы через `pg`; никогда не вставляйте пользовательские значения в SQL конкатенацией строк.
+- Объединяйте связанные многошаговые записи в транзакции, чтобы они либо выполнялись все вместе, либо полностью отменялись.
+- Используйте внешние ключи, уникальные ограничения и CHECK-ограничения для инвариантов, которые должны соблюдаться при конкурентных запросах.
+- Добавляйте индексы для JOIN по внешним ключам и часто используемых фильтров/сортировок; для высоконагруженных запросов проверяйте планы выполнения.
+- Имена таблиц и столбцов оформляйте последовательно в snake_case, как в существующей схеме.
+- После применения миграции в общей среде считайте её файл неизменяемым. Для дальнейших изменений добавляйте новую миграцию.
+- Выполнение миграций должно быть последовательным и аудируемым: сохраняйте имя файла и контрольную сумму; завершайте процесс ошибкой, если контрольная сумма уже применённой миграции изменилась.
+- Проверяйте как создание пустой БД с нуля, так и обновление с предыдущей версии схемы.
+- Не запускайте разрушающие миграции на production-БД в ходе исследовательской работы.
 
-## 4. Data ownership and integrations
+## 4. Владение данными и интеграции
 
-- Vendure owns authoritative commerce entities and checkout/order state.
-- PostgreSQL persists authoritative data; OpenSearch is a rebuildable search projection.
-- Backend «Свет» owns the storefront API facade and integrations.
-- RAG service owns document ingestion and retrieval.
-- Storefront must not connect directly to DB/cache/search/RAG infrastructure.
-- Validate price, stock, currency and order state with the authoritative service before checkout.
-- Use signed webhook verification, idempotency keys and retry-safe outbox patterns for external events.
+- Vendure владеет авторитетными коммерческими сущностями и состоянием оформления заказа.
+- PostgreSQL хранит авторитетные данные; OpenSearch является перестраиваемой поисковой проекцией.
+- Backend «Свет» владеет API-фасадом витрины и интеграциями.
+- RAG-сервис отвечает за загрузку документов и поиск по ним.
+- Витрина не должна подключаться напрямую к инфраструктуре БД/кэша/поиска/RAG.
+- Перед checkout проверяйте цену, остаток, валюту и состояние заказа через авторитетный сервис.
+- Для внешних событий используйте проверку подписи webhook, ключи идемпотентности и безопасные для повторов механизмы outbox.
 
-## 5. Catalog and Kaspi import
+## 5. Каталог и импорт Kaspi
 
-- Keep source identity and source observation metadata separate from the source-neutral product model.
-- Pipeline stages should remain explicit: acquire → parse → normalize → validate → preview → approve → persist/sync.
-- Preserve raw input or a reproducible fixture for debugging, subject to source terms and privacy requirements.
-- Produce row-level errors/warnings with stable error codes.
-- Do not publish invalid or unmapped rows silently.
-- Do not create duplicates on repeated imports; do not delete products because one scan failed to find them.
-- Keep source price/availability timestamps and never fabricate stock values.
-- Normalize currency carefully; test locale formats such as spaces, commas and decimal separators.
+- Храните идентификатор источника и метаданные наблюдения отдельно от универсальной модели товара.
+- Этапы конвейера должны быть явными: получение → разбор → нормализация → проверка → предварительный просмотр → подтверждение → сохранение/синхронизация.
+- Сохраняйте исходные данные или воспроизводимый тестовый пример для отладки с учётом условий источника и требований приватности.
+- Формируйте ошибки и предупреждения для каждой строки со стабильными кодами ошибок.
+- Не публикуйте некорректные строки или строки с нераспознанными категориями без предупреждения.
+- Повторный импорт не должен создавать дубликаты; не удаляйте товары из-за того, что один проход сканирования не обнаружил их.
+- Сохраняйте временные метки цены/наличия источника и никогда не выдумывайте значения остатков.
+- Аккуратно нормализуйте валюту; тестируйте локальные форматы с пробелами, запятыми и десятичными разделителями.
 
 ## 6. Frontend
 
-- The storefront uses a vanilla JavaScript SPA in root files and `src/`; preserve its existing module conventions.
-- Keep API access in the API client layer; UI components should not embed persistence credentials or direct DB calls.
-- Provide loading, empty, error and success states for asynchronous operations.
-- Escape untrusted text before inserting it into HTML; avoid unsafe `innerHTML` with external data.
-- Maintain responsive behavior, keyboard access, visible focus, semantic controls and reduced-motion support.
-- Keep the static GitHub Pages preview clearly labelled as a demo without live backend features.
+- Витрина использует SPA на чистом JavaScript в корневых файлах и `src/`; сохраняйте существующие соглашения модулей.
+- Размещайте обращения к API в слое API-клиента; UI-компоненты не должны содержать секреты доступа к хранилищу или напрямую обращаться к БД.
+- Для асинхронных операций предусматривайте состояния загрузки, пустого результата, ошибки и успеха.
+- Экранируйте недоверенный текст перед вставкой в HTML; избегайте небезопасного `innerHTML` с внешними данными.
+- Сохраняйте адаптивность, доступность с клавиатуры, видимый фокус, семантические элементы управления и поддержку настройки уменьшения анимации.
+- Статический предпросмотр GitHub Pages всегда должен быть явно обозначен как демонстрация без работающего backend.
 
-## 7. Vendure and Python RAG
+## 7. Vendure и Python RAG
 
-- Vendure implementation lives in `vendure-svet/`; follow its TypeScript configuration and established Vendure patterns.
-- Python RAG code lives in `rag/`; follow the package's pinned dependencies, formatting and typing conventions.
-- Keep embedding model dimension, database vector dimension and index configuration in sync.
-- Distinguish RAG API liveness from successful collection/index readiness.
+- Реализация Vendure находится в `vendure-svet/`; соблюдайте конфигурацию TypeScript и принятые в проекте подходы Vendure.
+- Код Python RAG находится в `rag/`; соблюдайте зафиксированные зависимости пакета, правила форматирования и типизации.
+- Поддерживайте соответствие размерности модели эмбеддингов, размерности векторного столбца БД и конфигурации индекса.
+- Различайте доступность RAG API и фактическую готовность коллекции/индекса.
 
-## 8. Windows launcher and infrastructure
+## 8. Windows-лаунчер и инфраструктура
 
-- Launcher source lives in `tools/windows-launcher/`; follow the existing .NET project target and C# conventions.
-- Launcher actions must report errors and must not destroy volumes or overwrite existing secrets.
-- Compose definitions and env templates live under `infra/`.
-- Keep secrets in local env/secret stores, not tracked files.
-- Use health checks for readiness and service DNS names for container-to-container calls.
-- Do not make production behavior depend on development defaults.
+- Исходники лаунчера находятся в `tools/windows-launcher/`; соблюдайте целевую версию .NET и соглашения C# существующего проекта.
+- Лаунчер должен сообщать об ошибках и не должен удалять volumes или перезаписывать существующие секреты.
+- Конфигурации Compose и шаблоны env находятся в `infra/`.
+- Храните секреты в локальных env-файлах/хранилищах секретов, а не в отслеживаемых Git файлах.
+- Используйте health checks для проверки готовности и DNS-имена сервисов для соединений между контейнерами.
+- Не делайте production-поведение зависимым от значений по умолчанию для разработки.
 
-## 9. Tests and CI
+## 9. Тесты и CI
 
-- Add a regression test for every fixed bug.
-- Test normal, boundary, invalid, duplicate, retry and concurrent cases where relevant.
-- Database tests must use disposable isolated databases/volumes and deterministic fixtures.
-- A skipped test must be reported as skipped, not passed.
-- Report exact commands, environment, commit SHA and results.
-- Separate syntax/lint, unit, contract, integration, browser E2E and production smoke tests.
+- На каждую исправленную ошибку добавляйте регрессионный тест.
+- По необходимости проверяйте обычные, граничные, некорректные, повторные, повторно запускаемые и конкурентные сценарии.
+- Тесты БД должны использовать отдельные временные базы/volumes и детерминированные тестовые данные.
+- Пропущенный тест должен обозначаться как пропущенный, а не как успешно пройденный.
+- Указывайте точные команды, окружение, SHA коммита и результаты.
+- Разделяйте проверки синтаксиса/lint, модульные, контрактные, интеграционные, браузерные E2E и production smoke-тесты.
 
-## 10. Git and documentation
+## 10. Git и документация
 
-- Branch from current `main`; use focused feature branches and pull requests.
-- Use imperative, scoped commit messages (for example: `fix: make Kaspi import idempotent`).
-- Review the full diff before committing. Do not include secrets, local env files, generated artifacts or unrelated formatting.
-- Update relevant docs and TODO/BUGS when behavior, architecture or known risks change.
-- Preserve dated backup and archive branches unless there is an explicit cleanup decision.
+- Создавайте ветки от актуального `main`; используйте узконаправленные feature-ветки и pull request.
+- Пишите коммиты в повелительной форме с указанием области изменения (например: `fix: make Kaspi import idempotent`).
+- Перед коммитом проверяйте полный diff. Не включайте секреты, локальные env-файлы, сгенерированные артефакты и несвязанные изменения форматирования.
+- При изменении поведения, архитектуры или известных рисков обновляйте соответствующую документацию, TODO и BUGS.
+- Сохраняйте датированные резервные и архивные ветки, пока нет отдельного решения об их очистке.
