@@ -98,6 +98,7 @@ jobs:
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
           import pg from 'pg';
+          import { getDatabaseHealth, pool as appPool } from './src/shop/db.js';
           const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
           const migrations = await pool.query('SELECT filename, checksum FROM public.app_schema_migrations ORDER BY filename');
           assert.equal(migrations.rowCount, 13, 'Expected all 13 numbered migrations to be recorded');
@@ -112,6 +113,9 @@ jobs:
           assert.ok(indexes.rows[0].count >= 10, 'Expected indexes');
           const extension = await pool.query("SELECT EXISTS(SELECT 1 FROM pg_extension WHERE extname='vector') AS present");
           assert.equal(extension.rows[0].present, true, 'pgvector extension must be enabled in the shop database');
+          const health = await getDatabaseHealth();
+          assert.equal(health.ok, true, JSON.stringify(health));
+          await appPool.end();
           await pool.end();
           console.log('P0 migration verification passed');
           NODE
