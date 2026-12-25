@@ -18,6 +18,8 @@ pool?.on('error', (error) => {
 
 export const isDatabaseConfigured = () => Boolean(pool);
 
+const EXPECTED_DATABASE_NAME = process.env.EXPECTED_DATABASE_NAME || 'svet_ai_db';
+
 const REQUIRED_TABLES = [
   'shop_categories',
   'shop_products',
@@ -97,13 +99,16 @@ export const getDatabaseHealth = async () => {
     const migrationsApplied = tableResult.rows.some((row) => row.table_name === 'app_schema_migrations' && row.exists)
       ? Number((await pool.query('SELECT COUNT(*)::int AS count FROM public.app_schema_migrations')).rows[0].count)
       : 0;
+    const databaseMatches = databaseResult.rows[0].database === EXPECTED_DATABASE_NAME;
     const vectorExtension = databaseResult.rows[0].vector_extension === true;
-    const ok = missingTables.length === 0 && missingColumns.length === 0 && vectorExtension;
+    const ok = missingTables.length === 0 && missingColumns.length === 0 && vectorExtension && databaseMatches;
 
     return {
       ok,
       status: ok ? 'ready' : 'schema_incomplete',
       database: databaseResult.rows[0].database,
+      expectedDatabase: EXPECTED_DATABASE_NAME,
+      databaseMatches,
       migrationsApplied,
       tablesChecked: REQUIRED_TABLES.length,
       missingTables,
