@@ -1,76 +1,76 @@
-# PROJECT DECISIONS — REZO MARKET
+# ПРИНЯТЫЕ РЕШЕНИЯ ПО ПРОЕКТУ — REZO MARKET
 
-Last reviewed: 2026-12-26  
-This file records decisions already supported by repository documentation or explicitly adopted for the consolidation work. Proposed decisions are labelled **Proposed** until accepted.
+Последняя проверка: 2026-12-26  
+В этом файле собраны решения, подтверждённые документацией репозитория или явно принятые в рамках консолидации. Предлагаемые решения помечены как **Предлагается** до их утверждения.
 
-## D-001 — canonical branch
-- **Decision:** `main` is the canonical source of truth.
-- **Evidence:** `README.md`, `docs/branching-and-release.md`.
-- **Rule:** create feature branches from current main; integrate through review; do not use branch recency as proof of product completeness.
+## D-001 — основная ветка проекта
+- **Решение:** канонический источник истины — ветка `main`.
+- **Основание:** `README.md`, `docs/branching-and-release.md`.
+- **Правило:** создавайте feature-ветки от актуальной main; интегрируйте изменения после ревью; не считайте свежесть ветки доказательством полноты продукта.
 
-## D-002 — preserve a dated backup before consolidation
-- **Decision:** keep `backup/rezo-market-main-2026-12-26` as the safety snapshot for this consolidation cycle.
-- **Evidence:** branch created from main head `fd9b3033808739f47089c73362e757d298858717`; comparison shows backup is 5 commits ahead, 0 behind, with only the five project documentation files added.
-- **Rule:** do not rewrite or delete this backup during routine work. It is a rollback reference, not a certified runnable release.
+## D-002 — сохранить датированную резервную копию перед консолидацией
+- **Решение:** сохранить `backup/rezo-market-main-2026-12-26` как резервный снимок на текущий цикл консолидации.
+- **Основание:** ветка создана от коммита main `fd9b3033808739f47089c73362e757d298858717`; сравнение показывает, что резервная ветка опережает main на 5 коммитов и отстаёт на 0, добавлены только пять файлов документации.
+- **Правило:** не переписывать и не удалять эту резервную ветку в ходе обычной работы. Это точка отката, а не сертифицированный рабочий релиз.
 
-## D-003 — commerce data ownership
-- **Decision:** Vendure owns commerce-core entities and authoritative checkout state; PostgreSQL is its persistent database.
-- **Evidence:** README and current architecture intent.
-- **Rule:** storefront must not calculate authoritative final prices or directly write commerce records. Backend obtains quote/order state through Vendure APIs and synchronizes through signed webhooks.
+## D-003 — владение коммерческими данными
+- **Решение:** Vendure владеет сущностями ядра электронной коммерции и является авторитетным источником состояния оформления заказа; PostgreSQL — его постоянная база данных.
+- **Основание:** README и текущее архитектурное направление.
+- **Правило:** витрина не должна самостоятельно рассчитывать окончательные цены или напрямую записывать коммерческие сущности. Backend получает расчёт/состояние заказа через API Vendure и синхронизирует данные через подписанные webhook.
 
-## D-004 — backend «Свет» is the integration/API facade
-- **Decision:** Express backend under `BOT TG/backend/` exposes the storefront API and coordinates Telegram, analytics, search, sync and other integrations.
-- **Rule:** keep external integration concerns out of the storefront and do not create competing API ownership without an ADR.
+## D-004 — backend «Свет» является API-фасадом и интеграционным слоем
+- **Решение:** Express backend в `BOT TG/backend/` предоставляет API витрины и координирует Telegram, аналитику, поиск, синхронизацию и другие интеграции.
+- **Правило:** не переносить интеграционную логику во frontend и не создавать конкурирующие API с теми же полномочиями без отдельного ADR (архитектурного решения).
 
-## D-005 — search is a projection, not the commerce source of truth
-- **Decision:** OpenSearch is the search/catalog projection; it must be rebuildable from authoritative catalog data.
-- **Rule:** checkout price, currency, stock and order state must be validated against Vendure, not trusted from a browser or stale search index.
+## D-005 — поиск является проекцией, а не источником коммерческих данных
+- **Решение:** OpenSearch — поисковая/каталожная проекция; её должно быть возможно перестроить из авторитетных данных каталога.
+- **Правило:** цена для checkout, валюта, остаток и состояние заказа должны проверяться через Vendure, а не приниматься на веру из браузера или устаревшего поискового индекса.
 
-## D-006 — RAG is a separate knowledge service
-- **Decision:** Python service in `rag/` owns document ingestion, embeddings and retrieval; ChromaDB is its vector store.
-- **Rule:** API health must distinguish service availability from index/collection readiness.
+## D-006 — RAG является отдельным сервисом знаний
+- **Решение:** Python-сервис в `rag/` отвечает за загрузку документов, эмбеддинги и поиск по знаниям; ChromaDB является его векторным хранилищем.
+- **Правило:** health API должен различать доступность сервиса и готовность индекса/коллекции.
 
-## D-007 — SQL migrations are the schema-change mechanism for the shop backend
-- **Decision:** numbered SQL files in `database/migrations/` are the tracked schema history for the persistent shop backend.
-- **Rule:** preserve applied migration files; add forward migrations for changes. Do not assume that a migration is applied because it is committed.
-- **Open implementation question:** the canonical migration runner/startup path must be established on main before adding further schema changes.
+## D-007 — SQL-миграции являются механизмом изменения схемы backend магазина
+- **Решение:** пронумерованные SQL-файлы в `database/migrations/` — отслеживаемая история схемы постоянного хранилища магазина.
+- **Правило:** сохранять уже применённые файлы миграций; изменения схемы добавлять новыми миграциями вперёд. Не считать миграцию применённой только потому, что она закоммичена.
+- **Открытый вопрос реализации:** до добавления новых изменений схемы нужно определить канонический исполнитель миграций/точку его запуска в main.
 
-## D-008 — database access in the Node backend
-- **Decision:** current shop data access in `BOT TG/backend/src/shop/db.js` uses `pg` Pool and parameterized SQL.
-- **Rule:** Prisma schema/CLI presence is not evidence that runtime uses Prisma Client. Do not introduce a second ORM path without an explicit architecture decision.
+## D-008 — доступ к БД из Node backend
+- **Решение:** текущий доступ к данным магазина в `BOT TG/backend/src/shop/db.js` использует `pg` Pool и параметризованные SQL-запросы.
+- **Правило:** наличие Prisma schema/CLI не доказывает, что приложение использует Prisma Client. Не добавлять второй ORM-механизм без явного архитектурного решения.
 
-## D-009 — Kaspi import must be preview-first and auditable
-- **Decision:** normalize and validate source rows, show row-level errors and duplicate candidates, then require explicit approval before publishing consequential changes.
-- **Rule:** stable source identity beats title matching; prices/stock are time-stamped observations; absence from one import run must not trigger deletion.
-- **Open:** decide and document the canonical supported input formats (CSV, JSON, XML, product-page enrichment) after comparing branch implementations.
+## D-009 — импорт Kaspi должен начинаться с предварительного просмотра и сохранять аудит
+- **Решение:** нормализовать и проверять строки источника, показывать ошибки на уровне строк и возможные дубликаты, а затем требовать явного подтверждения перед публикацией значимых изменений.
+- **Правило:** стабильный идентификатор источника важнее совпадения названий; цены и остатки — наблюдения с временными метками; отсутствие товара в одном запуске импорта не должно приводить к удалению.
+- **Открытый вопрос:** определить и задокументировать канонические поддерживаемые форматы (CSV, JSON, XML, обогащение данными со страницы товара) после сравнения реализаций в ветках.
 
-## D-010 — static preview is not production
-- **Decision:** GitHub Pages preview is a static demonstration and does not connect backend, DB, authentication, orders, Telegram delivery or payments.
-- **Rule:** never report Pages success as full-stack or production readiness.
+## D-010 — статический предпросмотр не является production
+- **Решение:** предпросмотр GitHub Pages — статическая демонстрация, не подключённая к backend, БД, авторизации, заказам, доставке Telegram или платежам.
+- **Правило:** никогда не выдавать успешную публикацию Pages за готовность full-stack или production.
 
-## D-011 — no destructive local recovery by default
-- **Decision:** normal launcher operations must preserve Docker volumes and local changes.
-- **Evidence:** `tools/windows-launcher/README.md`.
-- **Rule:** no `docker compose down -v`, volume deletion, automatic pruning, or forced Git reset as a routine action.
+## D-011 — по умолчанию запрещено разрушительное локальное восстановление
+- **Решение:** обычные операции лаунчера должны сохранять Docker volumes и локальные изменения.
+- **Основание:** `tools/windows-launcher/README.md`.
+- **Правило:** не использовать `docker compose down -v`, удаление volumes, автоматическую очистку или принудительный Git reset в качестве стандартных действий.
 
-## D-012 — test claims require evidence
-- **Decision:** distinguish static source review, syntax checks, unit tests, integration tests, browser E2E and production verification.
-- **Rule:** report exact commands/results and never mark a skipped/unrun test as passed.
+## D-012 — заявления о тестировании должны подтверждаться доказательствами
+- **Решение:** отдельно учитывать статический анализ исходников, проверки синтаксиса, модульные тесты, интеграционные тесты, браузерные E2E и production-проверки.
+- **Правило:** указывать точные результаты; не помечать пропущенные или незапущенные тесты как успешные.
 
-## Proposed decisions — require confirmation through implementation/ADR
+## Предлагаемые решения — требуют подтверждения реализацией/ADR
 
-1. **Proposed:** keep one canonical shop migration runner in main, with checksums, advisory lock, transactional per-file application and post-migration schema assertions. Review the implementation from `fix/catalog-db-migrations-and-vendure-sync` before adopting it.
-2. **Proposed:** maintain separate DBs/schemas and explicit credentials for Vendure and Svet/shop backend; migrations must assert the expected database identity before writing.
-3. **Proposed:** integrate branch features selectively through a dedicated integration branch and PR, not by merging all feature branches wholesale.
-4. **Proposed:** add disposable PostgreSQL bootstrap and upgrade tests to required CI checks.
+1. **Предлагается:** оставить в main один канонический исполнитель миграций магазина: с контрольными суммами, advisory lock, транзакционным применением каждого файла и проверкой схемы после миграции. Перед принятием изучить реализацию из `fix/catalog-db-migrations-and-vendure-sync`.
+2. **Предлагается:** использовать отдельные БД/схемы и явные учётные данные для Vendure и backend «Свет»/магазина; перед записью миграции должны проверять идентичность целевой БД.
+3. **Предлагается:** переносить функции из веток выборочно через отдельную integration-ветку и PR, а не сливать все feature-ветки целиком.
+4. **Предлагается:** добавить в обязательные CI-проверки создание схемы на пустой временной PostgreSQL БД и обновление с предыдущей версии.
 
-## Decision record template
+## Шаблон записи архитектурного решения
 
-- **ID / date:**
-- **Decision:**
-- **Status:** Accepted / Proposed / Superseded
-- **Context and problem:**
-- **Alternatives considered:**
-- **Consequences:**
-- **Affected components / migrations:**
-- **Verification:**
+- **ID / дата:**
+- **Решение:**
+- **Статус:** Принято / Предлагается / Заменено новым
+- **Контекст и проблема:**
+- **Рассмотренные альтернативы:**
+- **Последствия:**
+- **Затронутые компоненты / миграции:**
+- **Проверка:**
