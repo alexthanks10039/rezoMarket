@@ -2,10 +2,15 @@
 set -euo pipefail
 
 # Apply application SQL migrations only when an explicitly disposable stack opts in.
-# The normal development compose leaves APPLY_SHOP_MIGRATIONS unset and is unchanged.
+# Docker's Postgres entrypoint SOURCES non-executable .sh files. Returning (rather
+# than exiting) is essential here: exit would terminate the Postgres entrypoint.
 if [[ "${APPLY_SHOP_MIGRATIONS:-false}" != "true" ]]; then
   echo "Skipping REZO MARKET application migrations (APPLY_SHOP_MIGRATIONS is not true)."
-  exit 0
+  if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
+    return 0
+  else
+    exit 0
+  fi
 fi
 
 : "${POSTGRES_USER:=postgres}"
@@ -14,14 +19,14 @@ fi
 
 if [[ ! -d /migrations ]]; then
   echo "Migration directory /migrations is not mounted." >&2
-  exit 1
+  if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then return 1; else exit 1; fi
 fi
 
 shopt -s nullglob
 migration_files=(/migrations/[0-9][0-9][0-9]_*.sql)
 if [[ ${#migration_files[@]} -eq 0 ]]; then
   echo "No numbered SQL migrations found in /migrations." >&2
-  exit 1
+  if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then return 1; else exit 1; fi
 fi
 
 for migration in "${migration_files[@]}"; do
