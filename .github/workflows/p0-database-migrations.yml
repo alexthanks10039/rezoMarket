@@ -102,7 +102,7 @@ jobs:
           import { getDatabaseHealth, pool as appPool } from './src/shop/db.js';
           const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
           import fs from 'node:fs';
-          const expectedMigrationCount = fs.readdirSync('../../database/migrations').filter(name => /^[0-9]{3}_[a-z0-9_-]+\\.sql$/i.test(name)).length;
+          const expectedMigrationCount = fs.readdirSync('../../database/migrations').filter(name => /^[0-9]{3}_[a-z0-9_-]+\.sql$/i.test(name)).length;
           const migrations = await pool.query('SELECT filename, checksum FROM public.app_schema_migrations ORDER BY filename');
           assert.equal(migrations.rowCount, expectedMigrationCount, `Expected all ${expectedMigrationCount} numbered migrations to be recorded`);
           assert.ok(migrations.rows.every(row => /^[a-f0-9]{64}$/.test(row.checksum)), 'Every migration must have a SHA-256 checksum');
