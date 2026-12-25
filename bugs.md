@@ -1,93 +1,93 @@
-# BUGS AND TECHNICAL RISKS — REZO MARKET
+# ОШИБКИ И ТЕХНИЧЕСКИЕ РИСКИ — REZO MARKET
 
-Last reviewed: 2026-12-26  
-Target snapshot: `backup/rezo-market-main-2026-12-26`  
-Status labels: **Source-confirmed** = visible in tracked code/docs; **CI-reported** = documented result from a workflow; **Needs runtime reproduction** = not currently proven against a live local stack.
+Последняя проверка: 2026-12-26  
+Проверяемый снимок: `backup/rezo-market-main-2026-12-26`  
+Обозначения статусов: **Подтверждено исходным кодом** — видно в отслеживаемом коде/документации; **Зафиксировано CI** — результат записан в CI; **Требуется воспроизведение при запуске** — проблема пока не подтверждена на работающем локальном стеке.
 
-## P0 — blocks trustworthy end-to-end acceptance
+## P0 — блокирует надёжную сквозную приёмку
 
-### BUG-001 — catalog search provider mismatch
-- **Status:** CI-reported; needs runtime reproduction after fix.
-- **Evidence:** `README.md` and `docs/branching-and-release.md` record an isolated commerce E2E failure: the test expected catalog provider `opensearch`, but the API returned `neon`.
-- **Impact:** Search did not select the expected product; downstream checkout/account assertions failed and may be cascading.
-- **Acceptance:** provider configuration is deterministic; the test asserts the configured provider; product search returns a known fixture; complete checkout/account E2E passes.
-- **Likely related branch:** `fix/catalog-search-provider-routing` (diverged from main: 3 commits ahead, 12 behind at review). Do not merge without rebasing/reviewing.
+### BUG-001 — несоответствие провайдера поиска каталога
+- **Статус:** зафиксировано CI; после исправления требуется повторное воспроизведение.
+- **Доказательство:** в `README.md` и `docs/branching-and-release.md` записан сбой изолированного commerce E2E: тест ожидал провайдер каталога `opensearch`, но API вернул `neon`.
+- **Влияние:** поиск выбрал не тот продукт; последующие проверки checkout/account могли завершиться ошибкой как следствие.
+- **Критерии приёмки:** конфигурация провайдера детерминирована; тест проверяет выбранный провайдер; поиск возвращает заранее известный тестовый товар; полный checkout/account E2E проходит.
+- **Вероятно связанная ветка:** `fix/catalog-search-provider-routing` (на момент проверки разошлась с main: на 3 коммита впереди и на 12 позади). Не сливать без перебазирования и ревью.
 
-### BUG-002 — migration execution path on main is unclear
-- **Status:** Source-confirmed gap; runtime behavior needs verification.
-- **Evidence:** `database/migrations/` contains migrations 001–013, but `BOT TG/backend/src/migrate.js` was not found on the reviewed `main` snapshot. A migration runner is present on `fix/catalog-db-migrations-and-vendure-sync`.
-- **Impact:** A clean deployment may not apply the shop schema automatically, or may rely on an undocumented/manual path.
-- **Acceptance:** identify one canonical migration command/startup hook; prove clean bootstrap and upgrade from prior schema; verify migration ledger, checksums, tables, columns, constraints and indexes.
+### BUG-002 — неясно, как запускаются миграции в main
+- **Статус:** пробел подтверждён исходным кодом; поведение при запуске нужно проверить.
+- **Доказательство:** в `database/migrations/` находятся миграции 001–013, но в проверенном состоянии `main` не найден `BOT TG/backend/src/migrate.js`. Исполнитель миграций есть в `fix/catalog-db-migrations-and-vendure-sync`.
+- **Влияние:** при чистом развёртывании схема магазина может не создаваться автоматически либо зависит от недокументированного/ручного процесса.
+- **Критерии приёмки:** определена одна каноническая команда или точка запуска миграций; подтверждены создание чистой БД и обновление предыдущей схемы; проверены журнал миграций, контрольные суммы, таблицы, столбцы, ограничения и индексы.
 
-### BUG-003 — shop database persistence and Vendure data ownership need a verified boundary
-- **Status:** Source-confirmed architectural risk; full data-loss scenario needs runtime reproduction.
-- **Evidence:** backend uses `pg` pool and shop SQL tables; Vendure has its own commerce database configuration; architecture docs are older and partially contradictory.
-- **Impact:** data can be written to the wrong database, migrations can target the wrong DB, or local shop records can diverge from Vendure orders.
-- **Acceptance:** document exact database names/owners; test order creation, webhook sync, retries and restart recovery against isolated databases.
+### BUG-003 — граница между БД магазина и данными Vendure требует подтверждения
+- **Статус:** архитектурный риск подтверждён исходным кодом; сценарий полной потери данных требует воспроизведения.
+- **Доказательство:** backend использует пул `pg` и SQL-таблицы магазина; у Vendure своя конфигурация коммерческой БД; архитектурная документация устарела и частично противоречива.
+- **Влияние:** данные могут записываться не в ту БД, миграции могут применяться не туда, локальные записи магазина могут расходиться с заказами Vendure.
+- **Критерии приёмки:** документированы точные имена баз и владельцы данных; на изолированных БД проверены создание заказа, синхронизация webhook, повторные попытки и восстановление после перезапуска.
 
-## P1 — significant functionality or data-quality risks
+## P1 — существенные риски функциональности и качества данных
 
-### BUG-004 — documentation conflict about current architecture
-- **Status:** Source-confirmed.
-- **Evidence:** README describes Vendure + PostgreSQL + OpenSearch + Redis + backend + RAG; `PROJECT_ANALYSIS.md` describes an older in-memory prototype and says Prisma/PostgreSQL/Vendure are not connected; `docs/architecture-current.md` is dated 2026-06-12 and records a historical state.
-- **Impact:** AI agents and developers may implement against obsolete architecture and create duplicate storage or APIs.
-- **Acceptance:** reconcile architecture docs against the exact current commit and mark historical documents clearly.
+### BUG-004 — документация противоречит текущей архитектуре
+- **Статус:** подтверждено исходным кодом/документами.
+- **Доказательство:** README описывает Vendure + PostgreSQL + OpenSearch + Redis + backend + RAG; `PROJECT_ANALYSIS.md` описывает старый прототип с хранением в памяти и утверждает, что Prisma/PostgreSQL/Vendure не подключены; `docs/architecture-current.md` датирован 2026-06-12 и фиксирует историческое состояние.
+- **Влияние:** AI-агенты и разработчики могут реализовать функции поверх устаревшей архитектуры, создав дублирующее хранилище или API.
+- **Критерии приёмки:** архитектурные документы сверены с конкретным актуальным коммитом; исторические материалы явно помечены как устаревшие.
 
-### BUG-005 — Kaspi importer variants are spread across branches
-- **Status:** Source-confirmed.
-- **Evidence:** main has `catalog-import.service.js`; XML, single-product parser/probe and connector work appear in separate branches.
-- **Impact:** merging a whole branch can overwrite a newer importer or introduce duplicate routes/contracts.
-- **Acceptance:** choose one canonical pipeline and test CSV/JSON/XML or product-page ingestion as explicitly supported formats; idempotency and row-level error tests pass.
+### BUG-005 — реализации импорта Kaspi распределены по разным веткам
+- **Статус:** подтверждено исходным кодом.
+- **Доказательство:** в main есть `catalog-import.service.js`; XML-импорт, парсер одной карточки, проверка источника и connector-разработка находятся в отдельных ветках.
+- **Влияние:** слияние целой ветки может перезаписать более свежий импортёр или добавить дублирующие маршруты и контракты.
+- **Критерии приёмки:** выбран единый канонический конвейер; CSV/JSON/XML или загрузка страницы товара поддерживаются только в явно утверждённых форматах; проходят тесты идемпотентности и ошибок на уровне строк.
 
-### BUG-006 — RAG readiness is not equivalent to RAG index readiness
-- **Status:** Historical source documentation; current state needs runtime verification.
-- **Evidence:** `docs/architecture-current.md` records API health with `indexReady=false` and missing Chroma collection `mir_salnikov_project_knowledge`.
-- **Impact:** endpoint can be healthy while retrieval has no knowledge corpus.
-- **Acceptance:** health endpoint reports collection/index readiness; seed/rebuild is repeatable; retrieval test returns grounded documents.
+### BUG-006 — готовность RAG API не означает готовность поискового индекса
+- **Статус:** историческая запись в документации; текущее состояние требует проверки при запуске.
+- **Доказательство:** в `docs/architecture-current.md` записано, что API отвечал health-проверке при `indexReady=false`, а коллекция Chroma `mir_salnikov_project_knowledge` отсутствовала.
+- **Влияние:** endpoint может быть доступен, хотя в системе нет корпуса знаний для поиска.
+- **Критерии приёмки:** health endpoint отдельно сообщает доступность сервиса и готовность коллекции/индекса; начальное заполнение и перестроение повторяемы; тест retrieval возвращает документы с подтверждённым источником.
 
-### BUG-007 — currency/minor-unit conversion may be inconsistent
-- **Status:** Historical documented risk; current state needs runtime verification.
-- **Evidence:** architecture notes record 350 KZT being displayed as 3.50 in Vendure Admin UI.
-- **Impact:** incorrect price display or checkout amount.
-- **Acceptance:** define one currency unit contract; test 1, 10, 350, 1000, decimal and boundary amounts from import through storefront, API and Vendure Admin.
+### BUG-007 — возможная несогласованность конвертации валюты и минимальных единиц
+- **Статус:** исторический риск из документации; текущее состояние требует проверки.
+- **Доказательство:** в архитектурных заметках зафиксировано отображение 350 KZT как 3.50 в интерфейсе Vendure Admin.
+- **Влияние:** неверное отображение цены или сумма оплаты.
+- **Критерии приёмки:** определён единый контракт денежных единиц; проверены суммы 1, 10, 350, 1000, дробные и граничные значения от импорта до витрины, API и Vendure Admin.
 
-### BUG-008 — vector dimension configuration may mismatch embedding model
-- **Status:** Historical documented risk; current state needs runtime verification.
-- **Evidence:** architecture notes record Prisma vector(1536) versus MiniLM output dimension 384.
-- **Impact:** embedding writes or retrieval may fail, or use incompatible vectors.
-- **Acceptance:** model, embedding dimension, DB column and index configuration agree; migration and retrieval tests pass.
+### BUG-008 — размерность векторов может не совпадать с моделью эмбеддингов
+- **Статус:** исторический риск из документации; текущее состояние требует проверки.
+- **Доказательство:** в архитектурных заметках указано несовпадение Prisma vector(1536) и размерности 384 у MiniLM.
+- **Влияние:** запись эмбеддингов или поиск могут завершаться ошибкой либо использовать несовместимые векторы.
+- **Критерии приёмки:** модель, размерность эмбеддинга, столбец БД и настройки индекса согласованы; проходят миграционные и retrieval-тесты.
 
-## P2 — quality and operations
+## P2 — качество и эксплуатация
 
-- **BUG-009 — test coverage is incomplete.** Visible main backend tests cover admin auth and a commerce-flow integration suite; they do not prove all APIs, import edge cases, launcher actions, RAG or full browser journeys.
-- **BUG-010 — GitHub Pages can be mistaken for a working full-stack deployment.** It is a static preview only; keep this boundary explicit in UI/docs.
-- **BUG-011 — development defaults in env templates are unsafe for production.** Ensure production startup fails fast when placeholder secrets/default passwords are present.
-- **BUG-012 — launcher changes exist outside main.** The hard-reset/updater branch has not been merged; avoid claiming its behavior is in the main launcher until integrated and tested.
+- **BUG-009 — недостаточное покрытие тестами.** Видимые тесты backend в main проверяют авторизацию администратора и интеграционный коммерческий сценарий; они не доказывают корректность всех API, крайних случаев импорта, действий лаунчера, RAG и полных пользовательских сценариев в браузере.
+- **BUG-010 — GitHub Pages можно ошибочно принять за полноценное развёртывание.** Это только статический предпросмотр; границу нужно явно обозначать в интерфейсе и документации.
+- **BUG-011 — значения по умолчанию для разработки небезопасны в production.** При production-запуске приложение должно сразу завершаться с ошибкой, если используются секреты-заглушки или стандартные пароли.
+- **BUG-012 — изменения лаунчера находятся вне main.** Ветка hard-reset/updater не слита; нельзя утверждать, что её поведение есть в лаунчере main, пока изменения не перенесены и не проверены.
 
-## Verification ledger
+## Журнал проверок
 
-| Check | Current evidence | Status |
+| Проверка | Имеющиеся доказательства | Статус |
 |---|---|---|
-| Main migration bootstrap from empty DB | Not executed in this review | Not verified |
-| Main migration upgrade path | Not executed in this review | Not verified |
-| Schema/FK/index consistency | SQL files reviewed only partially | Not verified |
-| Docker Compose clean startup | Historical documentation only | Not verified on this review |
-| Full commerce E2E | Documented provider mismatch failure | Failed at documented baseline |
-| Kaspi real catalog import | No real import confirmed in docs | Not verified |
-| Windows launcher end-to-end | Source/docs reviewed; not run on Windows | Not verified |
-| RAG collection and retrieval | Historical missing-collection warning | Not verified |
-| Production deployment | No production validation performed | Not verified |
+| Создание схемы main на пустой БД | В рамках этой проверки не запускалось | Не проверено |
+| Обновление схемы main с предыдущей версии | В рамках этой проверки не запускалось | Не проверено |
+| Согласованность схемы/FK/индексов | SQL-файлы изучены лишь частично | Не проверено |
+| Чистый запуск Docker Compose | Только историческая документация | В этой проверке не проверено |
+| Полный commerce E2E | Зафиксирован сбой выбора провайдера | Не пройден на задокументированной базовой версии |
+| Реальный импорт каталога Kaspi | В документации нет подтверждения реального импорта | Не проверено |
+| Полный сценарий Windows-лаунчера | Изучены исходники/документы; на Windows не запускался | Не проверено |
+| Коллекция RAG и поиск | Историческое предупреждение об отсутствующей коллекции | Не проверено |
+| Production-развёртывание | Production-проверка не проводилась | Не проверено |
 
-## Bug report template
+## Шаблон описания ошибки
 
-- **ID / title:**
-- **Severity:** P0 / P1 / P2 / P3
-- **Branch + commit:**
-- **Status:** Open / In progress / Fixed / Verified
-- **Evidence:** source path, workflow URL, log, screenshot
-- **Steps to reproduce:**
-- **Expected / actual:**
-- **Root cause:**
-- **Fix commit:**
-- **Regression test:**
-- **Verification environment:**
+- **ID / название:**
+- **Приоритет:** P0 / P1 / P2 / P3
+- **Ветка и коммит:**
+- **Статус:** Открыта / В работе / Исправлена / Проверена
+- **Доказательства:** путь к исходнику, URL workflow, лог, скриншот
+- **Шаги воспроизведения:**
+- **Ожидаемое / фактическое поведение:**
+- **Корневая причина:**
+- **Коммит с исправлением:**
+- **Регрессионный тест:**
+- **Среда проверки:**
