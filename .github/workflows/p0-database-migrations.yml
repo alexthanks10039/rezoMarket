@@ -41,6 +41,9 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: BOT TG/backend/package-lock.json
+      - name: Reconcile backend lockfile
+        working-directory: BOT TG/backend
+        run: npm install --package-lock-only --ignore-scripts
       - name: Install backend dependencies
         working-directory: BOT TG/backend
         run: npm ci
