@@ -175,6 +175,7 @@ services:
       DIRECT_URL: postgresql://${SVET_DB_USER:-svet}:${SVET_DB_PASSWORD:-svet}@postgres:5432/${SVET_DB_NAME:-svet_ai_db}?schema=public
       DB_POOL_MAX: ${DB_POOL_MAX:-10}
       MIGRATIONS_DIR: /app/migrations
+      EXPECTED_DATABASE_NAME: ${SVET_DB_NAME:-svet_ai_db}
       REDIS_URL: redis://redis:6379
       OPENSEARCH_NODE: http://opensearch:9200
       OPENSEARCH_URL: http://opensearch:9200
