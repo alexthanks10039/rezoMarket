@@ -7,6 +7,7 @@ on:
   pull_request:
     branches:
       - main
+      - integration/p0-database-bootstrap-2026-12-26
     paths:
       - "database/migrations/**"
       - "BOT TG/backend/src/migrate.js"
@@ -100,8 +101,10 @@ jobs:
           import pg from 'pg';
           import { getDatabaseHealth, pool as appPool } from './src/shop/db.js';
           const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+          import fs from 'node:fs';
+          const expectedMigrationCount = fs.readdirSync('../../database/migrations').filter(name => /^[0-9]{3}_[a-z0-9_-]+\\.sql$/i.test(name)).length;
           const migrations = await pool.query('SELECT filename, checksum FROM public.app_schema_migrations ORDER BY filename');
-          assert.equal(migrations.rowCount, 13, 'Expected all 13 numbered migrations to be recorded');
+          assert.equal(migrations.rowCount, expectedMigrationCount, `Expected all ${expectedMigrationCount} numbered migrations to be recorded`);
           assert.ok(migrations.rows.every(row => /^[a-f0-9]{64}$/.test(row.checksum)), 'Every migration must have a SHA-256 checksum');
           const required = ['shop_categories','shop_products','sales_channels','product_channel_listings','shop_orders','shop_order_items','shop_carts','shop_cart_items','catalog_import_batches','catalog_import_rows','shop_customers','shop_notification_outbox','shop_manager_tasks'];
           const tables = await pool.query("SELECT tablename FROM pg_tables WHERE schemaname='public'");
