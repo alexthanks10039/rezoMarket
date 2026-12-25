@@ -63,6 +63,7 @@ jobs:
         working-directory: BOT TG/backend
         env:
           DATABASE_URL: postgresql://svet:svet@127.0.0.1:5432/svet_ai_db
+          EXPECTED_DATABASE_NAME: svet_ai_db
           MIGRATIONS_DIR: ${{ github.workspace }}/database/migrations
         run: node src/migrate.js
       - name: Re-run migrations to prove idempotency
