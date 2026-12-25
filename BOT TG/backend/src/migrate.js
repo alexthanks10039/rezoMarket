@@ -45,6 +45,12 @@ const run = async () => {
     await client.query('SELECT pg_advisory_lock($1, $2)', lockKey);
     lockAcquired = true;
 
+    const expectedDatabaseName = process.env.EXPECTED_DATABASE_NAME || 'svet_ai_db';
+    const databaseIdentity = await client.query('SELECT current_database() AS database');
+    if (databaseIdentity.rows[0].database !== expectedDatabaseName) {
+      throw new Error(`Refusing to migrate database "${databaseIdentity.rows[0].database}"; expected "${expectedDatabaseName}"`);
+    }
+
     await client.query(`
       CREATE TABLE IF NOT EXISTS public.app_schema_migrations (
         filename text PRIMARY KEY,
