@@ -380,7 +380,7 @@ wait_for_url "Backend" "http://127.0.0.1:3000/health" "$HEALTH_TIMEOUT"
 wait_for_url "Frontend" "$FRONTEND_HEALTH_URL" "$HEALTH_TIMEOUT"
 wait_for_url "RAG API" "http://127.0.0.1:8010/health" "$HEALTH_TIMEOUT"
 wait_for_url "OpenSearch" "http://127.0.0.1:9201/_cluster/health" "$HEALTH_TIMEOUT"
-wait_for_json_success "Backend deep health" "http://127.0.0.1:3000/health/deep" "$HEALTH_TIMEOUT" || true
+wait_for_json_success "Backend deep health" "http://127.0.0.1:3000/health/deep" "$HEALTH_TIMEOUT" || fail "Backend deep health failed. Inspect backend-svet migration and database logs."
 
 ADMIN_KEY_VALUE="$(dotenv_get ADMIN_KEY)"
 
