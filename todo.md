@@ -1,58 +1,58 @@
-# TODO — REZO MARKET
+# ПЛАН РАБОТ — REZO MARKET
 
-Last reviewed: 2026-12-26  
-Execution order: complete P0 baseline before broad feature consolidation. Do not mark an item done without a commit or test evidence.
+Последняя проверка: 2026-12-26  
+Порядок выполнения: сначала завершить базовую проверку P0, затем переходить к масштабной консолидации функций. Не отмечать задачу выполненной без коммита или доказательства тестирования.
 
-## P0 — establish a reliable, reproducible baseline
+## P0 — сформировать надёжную и воспроизводимую базовую версию
 
-- [ ] Record exact main head SHA and confirm backup branch remains available.
-- [x] Create dated backup branch from main: `backup/rezo-market-main-2026-12-26`.
-- [x] Add initial project working documents on backup branch.
-- [ ] Reconcile `PROJECT_ANALYSIS.md`, `docs/architecture-current.md`, README and source so there is one accurate current architecture description.
-- [ ] Trace backend startup and determine exactly how migrations 001–013 are applied on main.
-- [ ] Compare main with `fix/catalog-db-migrations-and-vendure-sync`; review migration runner, health checks, pool settings, sync and tests file by file.
-- [ ] Verify actual PostgreSQL targets: Vendure DB vs Svet/shop DB; document database names, owners and migration directories.
-- [ ] Run clean bootstrap against a disposable empty PostgreSQL volume/database.
-- [ ] Run upgrade path against a disposable database containing the previous migration state.
-- [ ] Assert all required tables, columns, PK/FK/UNIQUE/CHECK constraints, indexes, extensions and migration checksums.
-- [ ] Fix catalog provider mismatch (documented expected `opensearch`, actual `neon`) and rerun complete isolated commerce E2E.
-- [ ] Run Compose config validation and clean stack startup; capture container health and logs.
-- [ ] Run backend unit and integration tests; make critical DB tests fail rather than silently skip when configuration is missing.
-- [ ] Confirm storefront, backend, Vendure, OpenSearch, Redis and RAG health separately.
-- [ ] Confirm RAG collection exists, embedding dimension matches model, and retrieval returns grounded results.
-- [ ] Verify currency/minor-unit conversion end-to-end using known KZT values.
-- [ ] Import a small permitted Kaspi fixture in preview mode; test duplicate, invalid row, unmapped category, price/stock and repeat import.
-- [ ] Test Windows launcher actions on Windows: install/clone, env template creation, update with clean tree, update blocked with dirty tree, start, restart, stop and status. Verify volumes remain intact.
+- [ ] Зафиксировать точный SHA текущего main и убедиться, что резервная ветка доступна.
+- [x] Создать датированную резервную ветку от main: `backup/rezo-market-main-2026-12-26`.
+- [x] Добавить первоначальные рабочие документы проекта в резервную ветку.
+- [ ] Согласовать `PROJECT_ANALYSIS.md`, `docs/architecture-current.md`, README и исходный код, чтобы осталось одно точное описание текущей архитектуры.
+- [ ] Проследить запуск backend и точно определить, как в main применяются миграции 001–013.
+- [ ] Сравнить main с `fix/catalog-db-migrations-and-vendure-sync`; проверить исполнитель миграций, health checks, настройки пула соединений, синхронизацию и тесты пофайлово.
+- [ ] Проверить фактические целевые базы PostgreSQL: БД Vendure и БД «Свет»/магазина; задокументировать имена баз, владельцев данных и каталоги миграций.
+- [ ] Выполнить создание схемы с нуля на отдельной пустой PostgreSQL БД/volume.
+- [ ] Проверить обновление схемы на отдельной БД с предыдущим состоянием миграций.
+- [ ] Проверить все обязательные таблицы, столбцы, PK/FK/UNIQUE/CHECK-ограничения, индексы, расширения и контрольные суммы миграций.
+- [ ] Исправить несоответствие провайдера каталога (ожидался `opensearch`, фактически возвращался `neon`) и повторно запустить полный изолированный commerce E2E.
+- [ ] Проверить конфигурацию Compose и чистый запуск стека; сохранить сведения о состоянии контейнеров и логах.
+- [ ] Запустить модульные и интеграционные тесты backend; критические DB-тесты должны завершаться ошибкой, а не молча пропускаться при отсутствии конфигурации.
+- [ ] Отдельно проверить доступность витрины, backend, Vendure, OpenSearch, Redis и RAG.
+- [ ] Убедиться, что коллекция RAG существует, размерность эмбеддингов соответствует модели, а поиск возвращает документы с подтверждёнными источниками.
+- [ ] Проверить конвертацию валюты/минимальных денежных единиц сквозным тестом на известных суммах в KZT.
+- [ ] Импортировать небольшой разрешённый тестовый набор Kaspi в режиме предварительного просмотра; проверить дубликаты, некорректные строки, нераспознанные категории, цену/остаток и повторный импорт.
+- [ ] Проверить операции Windows-лаунчера в Windows: установка/клонирование, создание шаблона env, обновление при чистом Git-дереве, блокировка обновления при локальных изменениях, запуск, перезапуск, остановка и просмотр статуса. Убедиться, что volumes сохраняются.
 
-## P1 — select and consolidate feature branches
+## P1 — выбрать и объединить изменения из feature-веток
 
-- [ ] Build a branch-to-feature matrix with branch SHA, ahead/behind counts, changed files, tests and dependencies.
-- [ ] Review `feat/p0-database-integrity-100` (diverged; 118 ahead / 41 behind at review) for useful DB checks and workflow changes; do not merge wholesale.
-- [ ] Review `feature/admin-p0-1-persistence` (diverged; 68 ahead / 41 behind) for persistence and admin work.
-- [ ] Review `feature/import-kaspi-catalog-dec19` (diverged; 20 ahead / 41 behind).
-- [ ] Compare `feature/kaspi-xml-import-p0` (diverged; 42 ahead / 41 behind) with main's CSV/JSON batch importer.
-- [ ] Compare `feature/kaspi-single-product-pipeline` and `feature/rezo-kaspi-connector-p0` (both diverged; 128/130 ahead and 12 behind) and identify overlapping parser/probe implementations.
-- [ ] Review `feature/launcher-hard-reset-kaspi-updater` (11 ahead / 0 behind; five files) and merge only after Windows tests.
-- [ ] Review `feature/windows-launcher` (diverged; 11 ahead / 1 behind) against the launcher currently in main.
-- [ ] Review `fix/catalog-search-provider-routing` (diverged; 3 ahead / 12 behind) for the provider mismatch fix.
-- [ ] Create a dedicated integration branch from current main; cherry-pick or manually port only approved changes.
-- [ ] Open PR into main with conflict review, test matrix, migration notes and rollback procedure.
+- [ ] Составить матрицу веток и функций: SHA ветки, количество коммитов впереди/позади, изменённые файлы, тесты и зависимости.
+- [ ] Изучить `feat/p0-database-integrity-100` (на момент проверки разошлась с main: 118 коммитов впереди / 41 позади) на предмет полезных проверок БД и изменений workflow; не сливать ветку целиком.
+- [ ] Изучить `feature/admin-p0-1-persistence` (68 впереди / 41 позади) на предмет постоянного хранения данных и административных функций.
+- [ ] Изучить `feature/import-kaspi-catalog-dec19` (20 впереди / 41 позади).
+- [ ] Сравнить `feature/kaspi-xml-import-p0` (42 впереди / 41 позади) с CSV/JSON-пакетным импортом в main.
+- [ ] Сравнить `feature/kaspi-single-product-pipeline` и `feature/rezo-kaspi-connector-p0` (обе разошлись с main: 128/130 коммитов впереди и 12 позади) и выявить пересекающиеся реализации парсера/проверки источника.
+- [ ] Изучить `feature/launcher-hard-reset-kaspi-updater` (11 коммитов впереди / 0 позади; пять файлов) и переносить изменения только после тестов в Windows.
+- [ ] Сравнить `feature/windows-launcher` (11 впереди / 1 позади) с лаунчером в main.
+- [ ] Изучить `fix/catalog-search-provider-routing` (3 впереди / 12 позади) на предмет исправления несоответствия провайдера.
+- [ ] Создать отдельную integration-ветку от актуального main; переносить только одобренные изменения через cherry-pick или вручную.
+- [ ] Открыть PR в main с анализом конфликтов, матрицей тестов, заметками о миграциях и процедурой отката.
 
-## P2 — reliability and product completeness
+## P2 — надёжность и полнота продукта
 
-- [ ] Expand test coverage for all backend routes and shop services.
-- [ ] Add API contract tests for storefront ↔ backend ↔ Vendure.
-- [ ] Add import fixtures and parser tests for every officially supported format.
-- [ ] Add browser E2E for browse, search, cart, checkout, selection request, customer account, admin/CMS and Telegram outbox.
-- [ ] Add CI migration bootstrap/upgrade checks and schema drift detection.
-- [ ] Add observability for DB pool errors, migration status, OpenSearch indexing, webhook delivery and outbox retries.
-- [ ] Make health endpoints distinguish liveness, readiness and dependency/index readiness.
-- [ ] Document local setup for Windows PowerShell/Docker Desktop and Bash/WSL separately.
-- [ ] Ensure production configuration rejects development defaults and disabled/unsafe authentication modes.
+- [ ] Расширить покрытие тестами всех backend-маршрутов и сервисов магазина.
+- [ ] Добавить тесты API-контрактов для связки витрина ↔ backend ↔ Vendure.
+- [ ] Добавить тестовые наборы и тесты парсеров для каждого официально поддерживаемого формата импорта.
+- [ ] Добавить браузерные E2E для просмотра каталога, поиска, корзины, checkout, заявки на подбор, личного кабинета, админки/CMS и Telegram outbox.
+- [ ] Добавить в CI проверки создания/обновления схемы миграциями и обнаружение расхождений схемы.
+- [ ] Добавить мониторинг ошибок пула БД, статуса миграций, индексации OpenSearch, доставки webhook и повторных попыток outbox.
+- [ ] Разделить в health endpoints проверки liveness, readiness и готовности зависимостей/индексов.
+- [ ] Отдельно описать локальную настройку для Windows PowerShell/Docker Desktop и Bash/WSL.
+- [ ] Обеспечить, чтобы production-конфигурация отклоняла значения разработки по умолчанию и отключённые/небезопасные режимы авторизации.
 
-## P3 — cleanup after stable baseline
+## P3 — очистка после стабилизации базовой версии
 
-- [ ] Archive obsolete branches only after a written decision; preserve history and recovery references.
-- [ ] Remove stale documentation only after replacement docs are reviewed.
-- [ ] Consolidate duplicated scripts and importers after behavior is covered by tests.
-- [ ] Review dependency versions, lockfiles and security advisories.
+- [ ] Архивировать устаревшие ветки только после письменного решения; сохранить историю и точки восстановления.
+- [ ] Удалять устаревшую документацию только после ревью документов, которые её заменяют.
+- [ ] Объединить дублирующиеся скрипты и импортёры после покрытия их поведения тестами.
+- [ ] Проверить версии зависимостей, lock-файлы и уведомления об уязвимостях.
