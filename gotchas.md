@@ -1,76 +1,76 @@
-# GOTCHAS — REZO MARKET
+# ВАЖНЫЕ ОСОБЕННОСТИ И ПОДВОДНЫЕ КАМНИ — REZO MARKET
 
-Last reviewed: 2026-12-26  
-Review target: `main` snapshot copied to `backup/rezo-market-main-2026-12-26`.  
-Rule: source-code observations are not runtime proof. Keep **verified in source**, **reported by CI**, and **runtime-tested** separate.
+Последняя проверка: 2026-12-26  
+Проверяемый снимок: ветка `main`, скопированная в `backup/rezo-market-main-2026-12-26`.  
+Правило: наблюдения по исходному коду не являются доказательством работоспособности во время запуска. Разделяйте **подтверждено исходным кодом**, **зафиксировано CI** и **проверено во время выполнения**.
 
-## 1. Repository identity and sources of truth
+## 1. Репозиторий и источники достоверной информации
 
-- Canonical product branch is `main` (see `README.md` and `docs/branching-and-release.md`).
-- The dated backup branch was created from the current `main` head. The five documentation files are the only changes currently ahead of `main` on this backup branch.
-- Do not treat the newest-looking branch as the newest product baseline. Compare it with `main` first.
-- `PROJECT_ANALYSIS.md` and `docs/architecture-current.md` contain older descriptions that conflict with the newer README and source. In particular, they describe in-memory catalog/orders and claim Prisma/Vendure are not connected. Re-check those statements before relying on them.
-- Current architecture must be derived from the code in the target commit, not from stale documents or a branch name.
+- Каноническая ветка продукта — `main` (см. `README.md` и `docs/branching-and-release.md`).
+- Резервная ветка с датой создана от текущего состояния `main`. На момент проверки единственные изменения относительно `main` — пять файлов документации.
+- Не считайте ветку с самым свежим названием или датой самой полной версией продукта. Сначала сравните её с `main`.
+- `PROJECT_ANALYSIS.md` и `docs/architecture-current.md` содержат устаревшие описания, противоречащие более свежему README и исходному коду. В частности, там говорится о хранении каталога и заказов только в памяти и утверждается, что Prisma/Vendure не подключены. Перед использованием этих утверждений перепроверьте их.
+- Текущую архитектуру нужно определять по коду конкретного коммита, а не по устаревшей документации или названию ветки.
 
-## 2. Database architecture
+## 2. Архитектура базы данных
 
-- The stack uses PostgreSQL (image `pgvector/pgvector:pg16`). Compose config creates a shared PostgreSQL service and passes separate database names/credentials for Vendure and the Svet backend.
-- The backend runtime uses the `pg` package and a `Pool` in `BOT TG/backend/src/shop/db.js`. The presence of a Prisma schema and Prisma CLI scripts does **not** prove runtime code uses Prisma Client.
-- SQL migrations are in `database/migrations/`. On `main`, the visible numbered set is `001` through `013`.
-- On the reviewed `main` snapshot, `BOT TG/backend/src/migrate.js` was not found, although a migration runner exists on `fix/catalog-db-migrations-and-vendure-sync`. Do not assume the `main` migrations are automatically applied until the actual startup/entrypoint path is traced.
-- A migration file existing in Git is not evidence that it ran against a database. Check the migration ledger and actual schema.
-- Do not apply the shop migrations to the Vendure database by mistake. Confirm the effective `DATABASE_URL`, database name, schema, and container environment.
-- Do not delete Docker volumes or run destructive reset commands to “fix” schema issues. Back up data first and use a disposable test database for bootstrap/upgrade tests.
-- The migration files include demo/seed content in the early schema history. Keep demo records distinguishable from real catalog data.
+- В стеке используется PostgreSQL (образ `pgvector/pgvector:pg16`). Конфигурация Compose создаёт общий сервис PostgreSQL и передаёт отдельные имена баз и учётные данные для Vendure и backend «Свет».
+- Backend во время выполнения использует пакет `pg` и пул соединений `Pool` в `BOT TG/backend/src/shop/db.js`. Наличие Prisma-схемы и скриптов Prisma CLI **не доказывает**, что приложение использует Prisma Client во время выполнения.
+- SQL-миграции находятся в `database/migrations/`. В проверенном состоянии `main` виден пронумерованный набор с `001` по `013`.
+- В проверенном снимке `main` файл `BOT TG/backend/src/migrate.js` не найден, хотя исполнитель миграций существует в ветке `fix/catalog-db-migrations-and-vendure-sync`. Не предполагайте, что миграции `main` применяются автоматически, пока не прослежен реальный путь запуска приложения.
+- Наличие файла миграции в Git не означает, что она была применена к базе. Проверяйте журнал миграций и фактическую схему БД.
+- Не применяйте миграции backend магазина к базе Vendure по ошибке. Проверьте фактический `DATABASE_URL`, имя базы, схему и переменные окружения контейнера.
+- Не удаляйте Docker volumes и не запускайте разрушающие команды сброса ради «исправления» схемы. Сначала сделайте резервную копию, а bootstrap/upgrade проверяйте на отдельной тестовой базе.
+- В ранних миграциях схемы есть демонстрационные/начальные данные. Не смешивайте демонстрационные записи с реальными данными каталога.
 
-## 3. Docker and configuration
+## 3. Docker и конфигурация
 
-- Compose file: `infra/docker-compose.yml`; env template: `infra/.env.example`.
-- Host ports in the reviewed Compose file include PostgreSQL 5433, Redis 6380, OpenSearch 9201/9601, Vendure 3002, backend 3000, RAG 8010, and frontend 4173. Container-to-container connections use service names and container ports, not host-mapped ports.
-- Compose health checks and `depends_on: condition: service_healthy` are part of startup behavior. A running container is not necessarily a healthy application.
-- The example environment contains development defaults and placeholder credentials. Never reuse them in production.
-- Check environment variables from inside the running container; a host `.env` file does not prove that a service received the intended values.
-- Do not commit real `.env` files, API keys, Telegram tokens, database passwords, admin keys, or production credentials.
+- Файл Compose: `infra/docker-compose.yml`; шаблон переменных окружения: `infra/.env.example`.
+- Порты хоста в проверенном Compose: PostgreSQL 5433, Redis 6380, OpenSearch 9201/9601, Vendure 3002, backend 3000, RAG 8010 и frontend 4173. Для соединений между контейнерами используются имена сервисов и внутренние порты контейнеров, а не опубликованные порты хоста.
+- Health check в Compose и `depends_on: condition: service_healthy` влияют на порядок запуска. Запущенный контейнер не обязательно означает, что приложение внутри него исправно.
+- В примере окружения указаны значения для разработки и учётные данные-заглушки. Никогда не используйте их в production.
+- Проверяйте переменные окружения изнутри работающего контейнера: наличие файла `.env` на хосте не доказывает, что сервис получил нужные значения.
+- Не коммитьте настоящие файлы `.env`, API-ключи, Telegram-токены, пароли БД, ключи администратора и production-секреты.
 
-## 4. Catalog and Kaspi import
+## 4. Каталог и импорт Kaspi
 
-- The current `main` catalog import service is `BOT TG/backend/src/shop/catalog-import.service.js`. It normalizes rows, validates Kaspi URLs, title, category, price/currency, images, attributes and stock, and uses persistent import-batch tables.
-- Import behavior is not interchangeable across branches. `feature/kaspi-single-product-pipeline` and `feature/rezo-kaspi-connector-p0` contain additional parser/probe/dry-run work; these branches are not automatically part of `main`.
-- `feature/kaspi-xml-import-p0` contains a separate XML importer/test direction. Review its contract before merging it with the CSV/JSON batch importer.
-- Do not identify products by title alone. Prefer a stable Kaspi external ID; retain canonical source URL and seller identity where available.
-- Prices and availability are observations with timestamps, not timeless facts. Do not infer stock when the source does not provide it.
-- Do not auto-delete products missing from one import run. Use a review state.
-- Keep preview and validation separate from approval/persistence. Repeated imports must be idempotent.
-- Do not bypass Kaspi login, anti-bot controls, CAPTCHA, or access restrictions. Use permitted exports or authorized source access.
+- Текущий сервис импорта каталога в `main`: `BOT TG/backend/src/shop/catalog-import.service.js`. Он нормализует строки, проверяет Kaspi URL, название, категорию, цену/валюту, изображения, атрибуты и остатки, а также использует постоянные таблицы пакетов импорта.
+- Поведение импорта в разных ветках не взаимозаменяемо. В `feature/kaspi-single-product-pipeline` и `feature/rezo-kaspi-connector-p0` есть дополнительная работа над парсером, проверкой источника и предварительным запуском (dry-run); эти изменения автоматически не входят в `main`.
+- Ветка `feature/kaspi-xml-import-p0` содержит отдельную реализацию XML-импорта и соответствующий подход к тестированию. Перед объединением с пакетным CSV/JSON-импортом изучите её контракт.
+- Не идентифицируйте товары только по названию. Предпочтителен стабильный внешний ID Kaspi; если доступно, сохраняйте канонический URL источника и идентификатор продавца.
+- Цена и наличие — наблюдения с временной меткой, а не неизменные факты. Не определяйте остаток, если источник его не предоставляет.
+- Не удаляйте автоматически товары, отсутствующие в одном запуске импорта. Переводите их в состояние, требующее проверки.
+- Разделяйте предварительный просмотр и проверку данных от подтверждения и сохранения. Повторный импорт должен быть идемпотентным.
+- Не обходите авторизацию Kaspi, антибот-защиту, CAPTCHA или ограничения доступа. Используйте разрешённые выгрузки или авторизованный доступ к источнику.
 
-## 5. Vendure, search and RAG
+## 5. Vendure, поиск и RAG
 
-- Vendure is the commerce core and PostgreSQL is its persistent store. OpenSearch is a rebuildable search projection, not the source of truth for checkout price/order state.
-- The Svet backend is the storefront API/integration facade. Storefront code must not connect directly to PostgreSQL, Redis, OpenSearch, or RAG.
-- RAG uses the Python service under `rag/` and ChromaDB. A healthy HTTP endpoint does not prove that the knowledge collection exists or contains current data.
-- The architecture notes record a historical embedding-dimension mismatch (Prisma vector(1536) versus a MiniLM model producing 384 dimensions). Re-check current model/config before changing vector schema.
-- Currency/minor-unit handling has a documented historical discrepancy: an amount of 350 KZT was displayed as 3.50 in Vendure Admin UI. Verify the current conversion path before changing price calculations.
+- Vendure — ядро электронной коммерции, PostgreSQL — его постоянное хранилище. OpenSearch — перестраиваемая поисковая проекция, а не источник истины для цены при оформлении заказа или состояния заказа.
+- Backend «Свет» — API-фасад витрины и интеграционный слой. Код витрины не должен подключаться напрямую к PostgreSQL, Redis, OpenSearch или RAG.
+- RAG использует Python-сервис в `rag/` и ChromaDB. Исправный HTTP endpoint не доказывает, что коллекция знаний существует и содержит актуальные данные.
+- В заметках по архитектуре зафиксировано историческое несовпадение размерности эмбеддингов: Prisma vector(1536) против 384 измерений у модели MiniLM. Перед изменением схемы векторов перепроверьте текущую модель и конфигурацию.
+- Для валюты и минимальных денежных единиц задокументировано историческое расхождение: сумма 350 KZT отображалась как 3.50 в интерфейсе Vendure Admin. Перед изменением расчётов проверьте текущую цепочку конвертации.
 
-## 6. Launcher
+## 6. Лаунчер
 
-- Windows launcher source is under `tools/windows-launcher/REZOMarketLauncher/`.
-- Launcher README says updates use `git fetch` + `git pull --ff-only` and block updates when local modifications/untracked files exist.
-- Launcher stop/restart must not delete volumes. Never add `docker compose down -v`, database reset, or automatic pruning to normal launcher actions.
-- The separate `feature/launcher-hard-reset-kaspi-updater` branch is 11 commits ahead of `main` and changes five launcher/workflow files. It has not been merged into this backup snapshot.
+- Исходный код Windows-лаунчера находится в `tools/windows-launcher/REZOMarketLauncher/`.
+- В README лаунчера указано, что обновление выполняется через `git fetch` и `git pull --ff-only`; обновление блокируется при наличии локальных изменений или неотслеживаемых файлов.
+- Остановка и перезапуск лаунчера не должны удалять volumes. Не добавляйте `docker compose down -v`, сброс базы или автоматическую очистку в обычные операции лаунчера.
+- Отдельная ветка `feature/launcher-hard-reset-kaspi-updater` опережает `main` на 11 коммитов и меняет пять файлов лаунчера/рабочего процесса. В проверенный резервный снимок эти изменения не включены.
 
-## 7. Testing and acceptance
+## 7. Тестирование и критерии приёмки
 
-- On the documented promotion baseline, `syntax-and-compose` passed but `isolated-commerce-e2e` failed at catalog-provider selection (`neon` returned where `opensearch` was expected). Later checkout/account failures may be cascading.
-- The current main backend test inventory visible in the repository is small: unit tests for admin auth and an integration commerce-flow suite. This is not comprehensive feature coverage.
-- A green syntax check, a healthy container, or static GitHub Pages preview is not proof that the complete shop works end-to-end.
-- GitHub Pages preview is static. Backend API, database writes, auth, Telegram delivery, checkout and payments are not connected there.
+- Для задокументированной базовой версии продвижения `syntax-and-compose` завершился успешно, но `isolated-commerce-e2e` завершился ошибкой выбора провайдера каталога: вместо ожидаемого `opensearch` вернулся `neon`. Последующие ошибки checkout/account могут быть следствием этой первичной ошибки.
+- Видимый набор тестов backend в текущем репозитории `main` невелик: модульные тесты авторизации администратора и интеграционный набор для коммерческого потока. Это не полноценное покрытие функций.
+- Успешная проверка синтаксиса, исправный контейнер или статический предпросмотр GitHub Pages не доказывают, что весь магазин работает от начала до конца.
+- Предпросмотр GitHub Pages статический. Backend API, запись в БД, авторизация, отправка Telegram-сообщений, оформление заказа и платежи там не подключены.
 
-## 8. Safe change protocol
+## 8. Безопасный порядок внесения изменений
 
-1. Record branch and commit SHA.
-2. Read the current implementation and the relevant tests.
-3. Check migrations and data ownership before editing persistence.
-4. Make one cohesive change in a feature branch.
-5. Run the narrow test, then the relevant integration/E2E checks.
-6. Review the diff and update `bugs.md`, `todo.md`, and this file.
-7. Merge only through review into `main`; never claim unrun checks passed.
+1. Зафиксируйте ветку и SHA коммита.
+2. Изучите текущую реализацию, места её вызова и относящиеся к ней тесты.
+3. Перед изменением хранения данных проверьте миграции и принадлежность данных конкретным сервисам.
+4. Внесите одно логически цельное изменение в отдельную feature-ветку.
+5. Запустите узконаправленный тест, затем соответствующие интеграционные/E2E-проверки.
+6. Проверьте diff и обновите `bugs.md`, `todo.md` и этот файл.
+7. Сливайте изменения в `main` только после проверки. Не заявляйте об успешном прохождении проверок, которые не запускались.
