@@ -21,7 +21,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -113,8 +113,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      backend-svet:
-        condition: service_healthy
+      # Vendure is the catalog source; it must start independently of the backend.
 
   vendure-worker:
     build:
@@ -174,6 +173,9 @@ services:
       SITE_ORIGIN: ${SITE_ORIGIN:-http://127.0.0.1:4173}
       DATABASE_URL: postgresql://${SVET_DB_USER:-svet}:${SVET_DB_PASSWORD:-svet}@postgres:5432/${SVET_DB_NAME:-svet_ai_db}?schema=public
       DIRECT_URL: postgresql://${SVET_DB_USER:-svet}:${SVET_DB_PASSWORD:-svet}@postgres:5432/${SVET_DB_NAME:-svet_ai_db}?schema=public
+      DB_POOL_MAX: ${DB_POOL_MAX:-10}
+      MIGRATIONS_DIR: /app/migrations
+      EXPECTED_DATABASE_NAME: ${SVET_DB_NAME:-svet_ai_db}
       REDIS_URL: redis://redis:6379
       OPENSEARCH_NODE: http://opensearch:9200
       OPENSEARCH_URL: http://opensearch:9200
@@ -182,6 +184,9 @@ services:
       VENDURE_ADMIN_API_URL: http://vendure-server:3002/admin-api
       VENDURE_ADMIN_URL: http://localhost:3002/admin
       RAG_SERVICE_URL: http://rag-api:8010
+    command: ["sh", "-lc", "node src/migrate.js && node src/index.js"]
+    volumes:
+      - ../database/migrations:/app/migrations:ro
     ports:
       - "127.0.0.1:3000:3000"
     healthcheck:
@@ -195,6 +200,8 @@ services:
       redis:
         condition: service_healthy
       opensearch:
+        condition: service_healthy
+      vendure-server:
         condition: service_healthy
 
   rag-api:

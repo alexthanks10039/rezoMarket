@@ -1,0 +1,124 @@
+name: P0 database migration verification
+
+on:
+  push:
+    branches:
+      - integration/p0-database-bootstrap-2026-12-26
+  pull_request:
+    branches:
+      - main
+      - integration/p0-database-bootstrap-2026-12-26
+    paths:
+      - "database/migrations/**"
+      - "BOT TG/backend/src/migrate.js"
+      - "infra/docker-compose.yml"
+      - "infra/postgres/initdb/**"
+      - ".github/workflows/p0-database-migrations.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-migrations:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: BOT TG/backend/package-lock.json
+      - name: Reconcile backend lockfile
+        working-directory: BOT TG/backend
+        run: npm install --package-lock-only --ignore-scripts
+      - name: Install backend dependencies
+        working-directory: BOT TG/backend
+        run: npm ci
+      - name: Create isolated shop database and vector extension
+        working-directory: BOT TG/backend
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+        run: |
+          node --input-type=module <<'NODE'
+          import pg from 'pg';
+          const admin = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+          await admin.query("CREATE ROLE svet LOGIN PASSWORD 'svet'");
+          await admin.query("CREATE DATABASE svet_ai_db OWNER svet");
+          await admin.end();
+          const shopAdmin = new pg.Pool({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/svet_ai_db' });
+          await shopAdmin.query('CREATE EXTENSION IF NOT EXISTS vector');
+          await shopAdmin.end();
+          NODE
+      - name: Apply all SQL migrations
+        working-directory: BOT TG/backend
+        env:
+          DATABASE_URL: postgresql://svet:svet@127.0.0.1:5432/svet_ai_db
+          EXPECTED_DATABASE_NAME: svet_ai_db
+          MIGRATIONS_DIR: ${{ github.workspace }}/database/migrations
+        run: node src/migrate.js
+      - name: Re-run migrations to prove idempotency
+        working-directory: BOT TG/backend
+        env:
+          DATABASE_URL: postgresql://svet:svet@127.0.0.1:5432/svet_ai_db
+          EXPECTED_DATABASE_NAME: svet_ai_db
+          MIGRATIONS_DIR: ${{ github.workspace }}/database/migrations
+        run: node src/migrate.js
+      - name: Refuse an incorrect migration database target
+        working-directory: BOT TG/backend
+        env:
+          DATABASE_URL: postgresql://svet:svet@127.0.0.1:5432/svet_ai_db
+          EXPECTED_DATABASE_NAME: vendure_db
+          MIGRATIONS_DIR: ${{ github.workspace }}/database/migrations
+        run: |
+          if node src/migrate.js; then
+            echo 'Migration runner unexpectedly accepted the wrong database.'
+            exit 1
+          else
+            echo 'Migration runner correctly rejected the wrong database.'
+          fi
+      - name: Assert schema, migration checksums, foreign keys and indexes
+        working-directory: BOT TG/backend
+        env:
+          DATABASE_URL: postgresql://svet:svet@127.0.0.1:5432/svet_ai_db
+          EXPECTED_DATABASE_NAME: svet_ai_db
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import pg from 'pg';
+          import { getDatabaseHealth, pool as appPool } from './src/shop/db.js';
+          const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+          import fs from 'node:fs';
+          const expectedMigrationCount = fs.readdirSync('../../database/migrations').filter(name => /^[0-9]{3}_[a-z0-9_-]+\.sql$/i.test(name)).length;
+          const migrations = await pool.query('SELECT filename, checksum FROM public.app_schema_migrations ORDER BY filename');
+          assert.equal(migrations.rowCount, expectedMigrationCount, `Expected all ${expectedMigrationCount} numbered migrations to be recorded`);
+          assert.ok(migrations.rows.every(row => /^[a-f0-9]{64}$/.test(row.checksum)), 'Every migration must have a SHA-256 checksum');
+          const required = ['shop_categories','shop_products','sales_channels','product_channel_listings','shop_orders','shop_order_items','shop_carts','shop_cart_items','catalog_import_batches','catalog_import_rows','shop_customers','shop_notification_outbox','shop_manager_tasks'];
+          const tables = await pool.query("SELECT tablename FROM pg_tables WHERE schemaname='public'");
+          const actual = new Set(tables.rows.map(row => row.tablename));
+          assert.deepEqual(required.filter(name => !actual.has(name)), [], 'Required schema tables are missing');
+          const fks = await pool.query("SELECT count(*)::int AS count FROM pg_constraint WHERE contype='f' AND connamespace='public'::regnamespace");
+          const indexes = await pool.query("SELECT count(*)::int AS count FROM pg_indexes WHERE schemaname='public'");
+          assert.ok(fks.rows[0].count >= 5, 'Expected foreign-key constraints');
+          assert.ok(indexes.rows[0].count >= 10, 'Expected indexes');
+          const extension = await pool.query("SELECT EXISTS(SELECT 1 FROM pg_extension WHERE extname='vector') AS present");
+          assert.equal(extension.rows[0].present, true, 'pgvector extension must be enabled in the shop database');
+          const health = await getDatabaseHealth();
+          assert.equal(health.ok, true, JSON.stringify(health));
+          await appPool.end();
+          await pool.end();
+          console.log('P0 migration verification passed');
+          NODE
